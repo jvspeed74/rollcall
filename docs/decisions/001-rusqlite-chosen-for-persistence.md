@@ -30,8 +30,8 @@ the schema, connection settings, or the backup mechanism; [store-design](../stor
 * sqlx 0.9.1 with `sqlite-bundled`, used asynchronously
 * libsqlite3-sys 0.41.0 called directly through its C bindings
 
-All results below are from SQLite 3.55.0 on Windows 11 Home 10.0.26300, built with rustc 1.100.0, recorded on
-2026-12-11. The programs that produced them are on branch `probes/store-design`, under `probes/store-design/`.
+All results below were recorded on 2026-12-11 on Windows 11 Home 10.0.26300 with rustc 1.100.0: the rusqlite results
+against SQLite 3.55.0, and the sqlx results against SQLite 3.54.1, the newest release sqlx 0.9.1 can bundle. The programs that produced them are on branch `probes/store-design`, under `probes/store-design/`.
 "Measured" and "executed" results come from those programs; "source" results were read from the cited crate source.
 
 | Requirement                                                       | rusqlite 0.44.0                                                             | sqlx 0.9.1                                                                                                                      | libsqlite3-sys 0.41.0 directly                     |

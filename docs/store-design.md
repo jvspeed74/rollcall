@@ -4,7 +4,7 @@
 |------------|--------------------------------------------------------------------------------------------------------|
 | **Status** | Preliminary; not yet reviewed                                                                          |
 | **Date**   | 2026-12-11                                                                                             |
-| **Basis**  | [`technical-proposal.md`](technical-proposal.md) at `a432871`, with the amendments of O-A (Section 11.1); [`codebase-design.md`](codebase-design.md) |
+| **Basis**  | [`technical-proposal.md`](technical-proposal.md) at `d8d83bb`, which includes the amendments of O-A (Section 11.1); [`codebase-design.md`](codebase-design.md) |
 | **Scope**  | The store's logical record model, physical schema, connection configuration, transactions, backup, and queries |
 
 The store is the one place where Rollcall's evidence lives, and the proposal fixes what it must guarantee
@@ -14,7 +14,9 @@ store's structure to detailed design ([§19](technical-proposal.md#19-deferred-t
 supplies that structure for the `rollcall-persistence` crate
 ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)).
 
-**References.** "§N" cites a section of the technical proposal; "Section N" cites a section of this document.
+**References.** "§N" cites a section of the technical proposal; "Section N" cites a section of this document. D1–D19,
+O1, and O2 are the open decisions of [codebase-design §9](codebase-design.md#9-open-decisions); O-A to O-F and G1 to G3
+are this document's objections (Section 11).
 
 **Evidence.** Every factual claim is labelled **executed**, **measured**, **source**, or **inferred**. Section 14
 defines the labels and states the host on which the measurements ran.
@@ -28,7 +30,7 @@ defines the labels and states the host on which the measurements ran.
 - **Tables.** 8 `STRICT` tables, 18 triggers, and 1 secondary index (Section 4).
 - **Snapshots.** Each snapshot is stored as one canonical BLOB in a `snapshot` table. An observation reuses the newest
   snapshot row when its encoding is byte-identical. Measured for one year of 105,120 observations, under the conditions
-  of Section 10.1:
+  of Section 4.5:
 
   | Case                                         | File size     |
   |----------------------------------------------|---------------|
@@ -44,8 +46,8 @@ defines the labels and states the host on which the measurements ran.
   `unsafe` code or another crate.
 - **Bounded wait (D12).** An invocation deadline of 10,000 ms, not a per-statement timeout.
 - **Proposal correction.** The proposal stated that the switch into live mode fails at once, without waiting. An
-  executed test showed that it waits for readers. Sections 9.6, 13.3, and R-5 of the proposal are amended accordingly
-  (Section 11, O-A).
+  executed test showed that it waits for readers. [§9.6](technical-proposal.md#96-concurrent-invocations),
+  [§13.3](technical-proposal.md#133-storage-facts), and R-5 are amended accordingly (O-A, Section 11.1).
 
 ---
 
@@ -125,7 +127,7 @@ Enforcement codes:
 | I3  | No observation, snapshot, profile, pattern, or exclusion is updated or deleted               | D (`*_no_update`, `*_no_delete`, `*_insert` triggers). Another tool's DDL, such as `DROP TRIGGER`, is not prevented; the structure check at the next open detects it |
 | I4  | Offset within $\pm 93{,}599$ s                                                               | T (`jiff::tz::Offset`) + D                                                                                                          |
 | I5  | Captured instant within the representable range                                              | T + D (Section 4.3)                                                                                                                 |
-| I6  | `local_date` is the civil date of the captured instant at its offset                        | T only: computed by `local_date()` and rechecked on every read of the row, including in reports (Section 9)                         |
+| I6  | `local_date` is the civil date of the captured instant at its offset                        | T only: computed by `local_date()` and rechecked on every read of the row, including in reports (Section 10.1)                         |
 | I7  | Snapshot present ⇔ no inspection failure                                                    | T (`Evidence` enum) + D (CHECK)                                                                                                     |
 | I8  | Positions under each parent are exactly $0..n-1$                                             | Snapshot: structural in the BLOB encoding. Profile children: D (`*_insert` triggers) + T                                            |
 | I9  | Matched positions all present or all absent; failure ⇒ absent                               | T + D (CHECK)                                                                                                                       |
@@ -155,7 +157,7 @@ erDiagram
     detection_profile ||--|{ profile_pattern : "ordered patterns"
     detection_profile ||--o{ profile_exclusion : "ordered exclusions"
     detection_profile ||--o{ observation : "classified under"
-    snapshot ||--o{ observation : "evidence of (shared by equal consecutive snapshots)"
+    snapshot |o--o{ observation : "evidence of (one row shared by consecutive equal snapshots)"
     profile_pattern |o--o{ observation : "matched pattern"
     observation {
         int observation_number PK
@@ -336,7 +338,7 @@ BEGIN SELECT RAISE(ABORT, 'rollcall: backup_reservation is never deleted'); END;
 | Decision                     | Choice                                                                                                                                         | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 |------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Captured instant             | (`captured_second`, `captured_nanosecond`). **Convention:** the second is floor-divided and the nanosecond is in $0..999{,}999{,}999$, also for instants before 1970. | A single `i64` of nanoseconds covers only 1677-09-21 to 2262-04-11, and Windows FILETIME reaches 30828, so a mis-set clock would make a sample unstorable. jiff's `subsec_nanosecond` takes the sign of the timestamp (−1.5 s gives `sec = -1`, `sub = -500000000`; executed). The codec must therefore convert to the floor convention on write, and `jiff::Timestamp::new(second, nanosecond)` accepts the pair on read. Extra cost: about 1 byte per row (inferred). |
-| Local date                   | ISO-8601 `TEXT`, `YYYY-MM-DD`                                                                                                                  | Sorts correctly, matches the date keys of corrections and holidays, and is readable for audit. `date(x) IS x` validates it, and it works with `trusted_schema = OFF` (executed). Rejected (executed): `2026-02-30`, `2026-1-01`, `2026-01-01T00`, integer `20260101`. Accepted: `2024-02-29`. Cost against an integer day number: about 7 bytes per row and per index entry, about 1.5 MB per year (inferred).                                                                                                                                                   |
+| Local date                   | ISO-8601 `TEXT`, `YYYY-MM-DD`                                                                                                                  | Sorts in date order for years 0000–9999, the only years the CHECK admits (G1), matches the date keys of corrections and holidays, and is readable for audit. `date(x) IS x` validates it, and it works with `trusted_schema = OFF` (executed). Rejected (executed): `2026-02-30`, `2026-1-01`, `2026-01-01T00`, integer `20260101`. Accepted: `2024-02-29`. Cost against an integer day number: about 7 bytes per row and per index entry, about 1.5 MB per year (inferred).                                                                                                                                                   |
 | `OsText`                     | UTF-16LE code units inside the snapshot BLOB                                                                                                   | Lossless for any `u16` sequence, with no transcoder. `OsStr::as_encoded_bytes` is unspecified across releases and must not be persisted. WTF-8 would shrink an ASCII-heavy BLOB by about 47% (inferred); with run-length deduplication that saves about 6 MB per year (inferred).                                                                                                                                                                                                                                                                                    |
 | Snapshot                     | One canonical BLOB per distinct consecutive snapshot (Section 4.4)                                                                             | See Section 4.5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Detection profile            | Normalized rows plus a canonical `content_key` with a `UNIQUE` constraint                                                                      | Profiles change only when the configuration changes, so row overhead is immaterial. Normalized patterns let the composite foreign key enforce I11.                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -368,7 +370,7 @@ The decoder rejects:
 Because the decoder accepts only minimal, canonical input, the encoding is injective: equal bytes mean equal snapshot
 values. Run-length reuse by byte comparison depends on this property.
 
-The measured codec differed from format 1 only in decoding less strictly.
+The measured probe implemented only the encoder of format 1; the strict decoder has not been executed.
 
 **Profile `content_key`, format 1.**
 
@@ -376,7 +378,8 @@ The measured codec differed from format 1 only in decoding less strictly.
 - Then `varint n_patterns`, then (`varint length`, UTF-8 bytes) for each pattern.
 - Then `varint n_exclusions`, then (target byte, `varint length`, UTF-8 bytes) for each exclusion.
 
-That `content_key` agrees with the child rows is checked in Rust on decode (R).
+That `content_key` agrees with the child rows is checked in Rust on decode (R). The probes used an ad hoc key, so
+this format has not been executed.
 
 **Ownership.** The canonical snapshot and profile encodings belong to `rollcall-persistence::codec`. They decode only
 through core constructors ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)).
@@ -519,7 +522,7 @@ invocations performing their identity read, which takes milliseconds. A timeout 
 |--------------------------------------------------------------------|-------------|---------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `journal_mode`                                                     | File        | `WAL` (live mode)                           | Readers proceed while one writer writes. Requires shared memory, hence a local file system ([§9.1](technical-proposal.md#91-the-store)). Adds `-wal` and `-shm` companion files.       |
 | `application_id`, `user_version`, `page_size`, `encoding`          | File        | `0x524F4C4C`, 1, 4,096, UTF-8; fixed at creation | —                                                                                                                                                                                 |
-| `synchronous`                                                      | Connection  | `NORMAL`; `FULL` around the reservation     | Section 8                                                                                                                                                                              |
+| `synchronous`                                                      | Connection  | `NORMAL`; `FULL` from the reservation to the end of the backup invocation | Section 8                                                                                                                                                                              |
 | `busy_timeout`                                                     | Connection  | Remaining invocation deadline (Section 7.2) | Waits instead of failing                                                                                                                                                               |
 | `foreign_keys` (`SQLITE_DBCONFIG_ENABLE_FKEY`)                     | Connection  | On                                          | The bundled build defaults to 1 (`SQLITE_DEFAULT_FOREIGN_KEYS=1`); set and verified anyway, because the default is a compile option                                                    |
 | `SQLITE_DBCONFIG_TRUSTED_SCHEMA`                                   | Connection  | Off                                         | CHECKs that call `date()` still work (executed)                                                                                                                                         |
@@ -530,7 +533,7 @@ invocations performing their identity read, which takes milliseconds. A timeout 
 | `wal_autocheckpoint`                                               | Connection  | Default, 1,000 pages                        | An occasional slow commit; the longest measured lock hold, 496 ms, is attributed to a checkpoint (inferred)                                                                             |
 | `recursive_triggers`                                               | Connection  | Default, off                                | REPLACE is blocked by the `*_insert` triggers instead (Section 4.2)                                                                                                                      |
 | Extension loading                                                  | —           | Never enabled                               | Compiled in by the bundled build (`SQLITE_ENABLE_LOAD_EXTENSION=1`); `load_extension` is never called                                                                                   |
-| `ANALYZE`, `PRAGMA optimize`                                       | —           | Never run                                   | Every plan in Section 9 needs no statistics. The structure check excludes `sqlite_stat1` and `sqlite_stat4` in case a user runs `ANALYZE`                                              |
+| `ANALYZE`, `PRAGMA optimize`                                       | —           | Never run                                   | Every plan in Section 10.1 needs no statistics. The structure check excludes `sqlite_stat1` and `sqlite_stat4` in case a user runs `ANALYZE`                                              |
 
 ---
 
@@ -564,7 +567,7 @@ invocations performing their identity read, which takes milliseconds. A timeout 
 
 - **Criterion.** A single instant, fixed when the store is opened at stage 4 of
   [§10.2](technical-proposal.md#102-order-of-work), 10,000 ms later.
-- **How it is applied.** Before each statement that can wait, the shell calls `busy_timeout(remaining)`. Those
+- **How it is applied.** Before each statement that can wait, persistence calls `busy_timeout(remaining)`. Those
   statements are the identity read, the switch into live mode, every `BEGIN IMMEDIATE`, and the creation commit.
 - **Expected bound.** About $1.1 \times 10$ s of wall-clock time, given the measured overshoot.
 - **Scope.** Every invocation that opens the store.
@@ -583,12 +586,13 @@ The deadline is a persistence constant, not a configuration setting.
 
 | Commit                  | `synchronous` | p50       | p99    | Max     | n   |
 |-------------------------|---------------|-----------|--------|---------|-----|
-| Sample transaction      | `NORMAL`      | 0.053 ms  | —      | —       | —   |
-| Sample transaction      | `FULL`        | 0.940 ms  | 9.4 ms | 23.1 ms | —   |
+| Sample transaction      | `NORMAL`      | 0.053 ms  | —      | —       | 200 |
+| Sample transaction      | `FULL`        | 0.940 ms  | 9.4 ms | 23.1 ms | 100 |
 | Backup reservation      | `NORMAL`      | 0.15 ms   | —      | —       | 100 |
 | Backup reservation      | `FULL`        | 1.25 ms   | —      | 2.96 ms | 100 |
 
-Cells marked "—" were not reported by the measurement. O-D, in Section 11, questions whether NORMAL is worth its loss
+The sample-transaction rows were measured on the variant with snapshots inline in `observation`; Section 10.1 gives
+the sample latency of this design under `NORMAL`. Cells marked "—" were not reported by the measurement. O-D, in Section 11, questions whether NORMAL is worth its loss
 window.
 
 **Backup reservation.**
@@ -596,7 +600,8 @@ window.
 1. `PRAGMA synchronous = FULL` is executed **before** `BEGIN IMMEDIATE`. Inside a transaction it fails with "Safety
    level may not be changed inside a transaction" (executed).
 2. Commit.
-3. Keep `FULL` for the rest of the backup invocation. This also makes `VACUUM INTO` sync the artifact (Section 9.2).
+3. Keep `FULL` for the rest of the backup invocation. This also makes `VACUUM INTO` sync the artifact (O-C, Section
+   11.1).
 
 **Why a reservation is durable on return (source).**
 
@@ -654,14 +659,14 @@ read-write switched it to WAL and created a `-wal` file (executed), so it is not
 
 ### 9.2 Failure cleanup
 
-**Rollcall removes the destination only while it can prove the path still names its file.**
-
-- If the copy or the integrity check fails, Rollcall removes the file by path, immediately after releasing its handle.
+- If the copy or the integrity check fails, Rollcall removes the file by path immediately after releasing its handle.
+  Its own handle denies deletion, so removal cannot happen while it is held. Between the release and the removal,
+  another process could replace the file at that path; this window is not closed (Section 12, question 8).
 - If the identity confirmation of step 4 fails, Rollcall does **not** remove the file. It reports the path and the
-  backup sequence number instead.
+  backup sequence number instead, because the path no longer provably names the file Rollcall created (O-F).
 
-This keeps the proposal's "attempts to remove that file and no other" ([§9.4](technical-proposal.md#94-backup-guarantees)) true. Removing by path a file whose
-identity was not confirmed could delete a file that Rollcall did not create (O-F).
+Both rules serve the proposal's "attempts to remove that file and no other"
+([§9.4](technical-proposal.md#94-backup-guarantees)); the window in the first rule is the residual exposure.
 
 ---
 
@@ -674,7 +679,7 @@ Section 4.5.
 
 | Operation                                        | Statement (abridged)                                                                                                                                                                                                       | Plan                                                                                                                                 | Measured                                                                       |
 |--------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| Sample (`BEGIN IMMEDIATE` … `COMMIT`)            | Profile lookup by `content_key`, inserting the profile if absent; `SELECT snapshot_id, content FROM snapshot ORDER BY snapshot_id DESC LIMIT 1`; an optional snapshot insert; `INSERT INTO observation (…) VALUES ((SELECT coalesce(max(observation_number), 0) + 1 FROM observation), …) RETURNING observation_number`; that date's rows | `SEARCH detection_profile USING COVERING INDEX sqlite_autoindex_detection_profile_1 (content_key=?)`; a reverse rowid scan of `snapshot` that stops at the first row; `SEARCH observation` for the maximum | `NORMAL`: p50 0.030 ms, p99 0.079 ms, max 0.092 ms ($n = 200$)                 |
+| Sample (`BEGIN IMMEDIATE` … `COMMIT`), this design | Profile lookup by `content_key`, inserting the profile if absent; `SELECT snapshot_id, content FROM snapshot ORDER BY snapshot_id DESC LIMIT 1`; an optional snapshot insert; `INSERT INTO observation (…) VALUES ((SELECT coalesce(max(observation_number), 0) + 1 FROM observation), …) RETURNING observation_number`; that date's rows | `SEARCH detection_profile USING COVERING INDEX sqlite_autoindex_detection_profile_1 (content_key=?)`; a reverse rowid scan of `snapshot` that stops at the first row; `SEARCH observation` for the maximum | `NORMAL`: p50 0.030 ms, p99 0.079 ms, max 0.092 ms ($n = 200$)                 |
 | One date's rows                                  | `… FROM observation WHERE local_date = ?1 ORDER BY observation_number`                                                                                                                                                     | `SEARCH observation USING COVERING INDEX observation_by_local_date (local_date=?)`; executed for the `count(*)` form of this statement, inferred for the row form from the index column order | —                                                                              |
 | Rows in a date range (daily history, quarter summary) | `SELECT local_date, observation_number, captured_second, captured_nanosecond, offset_seconds, matched_adapter_position IS NOT NULL FROM observation WHERE local_date BETWEEN ?1 AND ?2 ORDER BY local_date, observation_number` | `SEARCH … USING COVERING INDEX observation_by_local_date (local_date>? AND local_date<?)`, no temporary B-tree                       | A quarter (26,496 rows), with corrections and holidays, in one read transaction: p50 3.49 ms. One year: p50 20.6 ms |
 | Corrections, bounded or not                      | `WHERE correction_date BETWEEN ?1 AND ?2`, `>= ?1`, `<= ?2`, or none; `ORDER BY correction_date`                                                                                                                          | `SEARCH manual_correction USING PRIMARY KEY`, or a `SCAN` in key order with no sort                                                  | —                                                                              |
@@ -731,7 +736,7 @@ other secondary index.
 | O-C | Proposal [§9.4](technical-proposal.md#94-backup-guarantees) says a reported success "does not guarantee that the backup artifact itself survives a loss of power", which understates the engine's behavior.                                                              | Verified: source, `vacuum.c`: `pgflags = db->aDb[iDb].safety_level`. VACUUM documentation.                                                                             | Source connection `synchronous` ≥ NORMAL                                      | The user is told less than the engine provides                                                                                                                       | Reversible                    | Kept as stated: the artifact's directory entry is not confirmed durable, so the statement remains true |
 | O-D | Proposal [§9.3](technical-proposal.md#93-durability) and R-6 accept a loss window for ordinary changes to avoid forcing commits, but the measured saving is at most 23.1 ms per commit.                                                                          | Measured (Section 8)                                                                                                                                                   | The motive for `NORMAL` is cost                                               | Risk R-6 is accepted to save ≤ 23.1 ms per invocation                                                                                                                | Reversible                    | **Open** for the proposal owner (Section 12, question 6)                                        |
 | O-E | Codebase-design objection 2 and O2 (`same-file`) are unnecessary.                                                                                                                                                         | Verified: executed. Share-mode pinning returned OS error 32 on rename and delete; the held-handle header check followed                                                 | `OpenOptionsExt::share_mode` is safe and stable                               | An extra dependency, and an after-the-fact comparison that would still race                                                                                          | Reversible                    | **Applied** to the codebase design                                                              |
-| O-F | Removing "the file this backup created" by path after a failed identity confirmation may delete another file.                                                                                                            | Inferred: once the handle is released, the path may name another file                                                                                                  | Cleanup removes by path after an identity mismatch                            | Deletion of a file Rollcall did not create                                                                                                                           | Irreversible (deleted data)   | **Resolved** by Section 9.2                                                                     |
+| O-F | Removing "the file this backup created" by path after a failed identity confirmation may delete another file.                                                                                                            | Inferred: once the handle is released, the path may name another file                                                                                                  | Cleanup removes by path after an identity mismatch                            | Deletion of a file Rollcall did not create                                                                                                                           | Irreversible (deleted data)   | **Narrowed** by Section 9.2: no removal after a failed identity confirmation; a window between release and removal remains (Section 12, question 8) |
 
 ### 11.2 Raised by the data-model review of this design
 
@@ -754,6 +759,7 @@ other secondary index.
 | 5  | Does a page size of 8,192 or 16,384 bytes reduce the 17% unused space in the `snapshot` table?                                                                     | A measurement, before the first release, because `page_size` is fixed at creation                                    |
 | 6  | Should ordinary changes use `synchronous = FULL`, which removes R-6 at a measured cost of at most 23.1 ms per commit (O-D)?                                          | The proposal owner. Accepting it amends [§9.3](technical-proposal.md#93-durability) and R-6                                                                 |
 | 7  | A Q-3 purge would need reference-aware deletion of shared snapshot rows.                                                                                            | The Q-3 design, if one is undertaken                                                                                 |
+| 8  | Can a failed backup remove its file without the window between releasing the handle and removing by path?                                                          | Whether a safe, stable API can delete through the held handle; `std` offers none (inferred)                          |
 
 ---
 
