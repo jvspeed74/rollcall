@@ -4,7 +4,7 @@
 |--------------|-----------------------------------------------------------------------------------------|
 | **Status**   | Preliminary                                                                             |
 | **Date**     | 2026-12-10; revised 2026-12-11                                                          |
-| **Basis**    | [`technical-proposal.md`](technical-proposal.md) at `de3eca4`; [`store-design.md`](store-design.md) |
+| **Basis**    | [`technical-proposal.md`](technical-proposal.md) at `de3eca4`; [`store-design.md`](store-design.md); test placement from [`test-plan.md`](test-plan.md) §10 |
 | **Scope**    | Crate and module structure, seams, error types, invocation flow, and open decisions     |
 
 Line references of the form "l.N" refer to lines of [`technical-proposal.md`](technical-proposal.md) at `de3eca4`.
@@ -25,12 +25,13 @@ naming `crate::persistence::*`.
 ## 2. Workspace layout
 
 ```
-Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], resolver = "3",
+Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], exclude = ["fuzz"], resolver = "3",
                                 [workspace.package], [workspace.dependencies], [workspace.lints]
 crates/rollcall-core/           Decision core        (§12.1 l.841)
 crates/rollcall-inspection/     Network inspection   (§12.1 l.843)
 crates/rollcall-persistence/    Persistence          (§12.1 l.842)
 crates/rollcall/                Invocation shell     (§12.1 l.844), lib + bin "rollcall"
+fuzz/                           cargo-fuzz targets; own workspace (test-plan §10.6)
 ```
 
 Edition 2024 requires an explicit `resolver = "3"` in a virtual manifest.
@@ -76,7 +77,8 @@ traits; the core parses the configuration text; persistence calls the core's loc
 
 ### 3.1 `rollcall-core`
 
-Performs no input or output, never reads the clock, and contains no `cfg` attributes.
+Performs no input or output, never reads the clock, and contains no target-dependent `cfg` attribute; its only `cfg`
+predicates are `test` and `feature = "test-util"` ([test-plan §10](test-plan.md#10-placement-in-the-workspace)).
 
 | Module                                         | Contents                                                                                                                                                           | Proposal       |
 |------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
@@ -96,6 +98,7 @@ Performs no input or output, never reads the clock, and contains no `cfg` attrib
 | `config::document` (private)                   | Deserialization mirror with `deny_unknown_fields`                                                                                                                  | §11.2 rule 3   |
 | `report`                                       | `RecordView` (headers, corrections, and holidays from persistence; no snapshots); `SampleReport`, `DiagnoseReport`, `QuarterSummary`, `DailyHistory`, `CorrectionList`, `HolidayList`, `BackupReport`; `assemble_*()` | §5, §12.1 |
 | `backup`                                       | `BackupSequenceNumber` (`next_after` refuses overflow), `artifact_file_name(seq, &RecordedInstant)` | §8 l.647–648   |
+| `test_util`                                    | `#[cfg(any(test, feature = "test-util"))]`: value builders and strategies S-1 to S-4, built only through public constructors | test-plan §10.3 |
 
 **Record types.** The types that carry the proposal's record invariants, as a sketch. Every field is private and every
 constructor is fallible; the comments state what each constructor checks.
@@ -160,8 +163,8 @@ states the invariants these types carry and which of them the database also enfo
 | Module      | Contents                                                                                                                                         | Compiled on    |
 |-------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
 | `lib`       | `#[cfg(windows)] pub fn inspect() -> rollcall_core::detection::Inspection`; a partial read becomes an `InspectionFailure` (l.203–204)             | Windows        |
-| `raw`       | `pub(crate) RawReport`, `RawAdapter` (operational status, names as `Vec<u16>`, interface search list, enumeration suffixes, IPv4), `ReadError` | every host     |
-| `translate` | `pub(crate) fn translate(RawReport) -> Snapshot`: active filter, space split, source assignment, order preserved, empties and repeats retained | every host     |
+| `raw`       | `pub(crate) RawReport`, `RawAdapter` (operational status, names as `Vec<u16>`, interface search list, enumeration suffixes, IPv4), `ReadError` | `cfg(any(windows, test))` |
+| `translate` | `pub(crate) fn translate(RawReport) -> Snapshot`: active filter, space split, source assignment, order preserved, empties and repeats retained | `cfg(any(windows, test))` |
 | `reader`    | `GetAdaptersAddresses`, `GetInterfaceDnsSettings`, `FreeInterfaceDnsSettings` → `RawReport` or `ReadError`                                        | `cfg(windows)` |
 
 - `[lints]`: `unsafe_code = "deny"` (so that `reader` can carry a module-level `allow`),
@@ -178,7 +181,10 @@ connection settings, transactions, backup mechanism, and queries.
   pinned so that the engine behavior of [Section 13.3](technical-proposal.md#133-storage-facts) holds for the copy that
   runs ([Section 12.4](technical-proposal.md#124-technology-choices)). The persistence crate is synchronous: it uses no
   async runtime and spawns no thread ([store-design §2](store-design.md#2-persistence-client)).
-  No `rusqlite` type appears in a public signature.
+  No `rusqlite` type appears in a public signature. Seams for tests, all `pub(crate)` and on the production path:
+  `Store::open_with_deadline`, the trait `BackupSteps`, and `record_view_with_hook`. `#[cfg(fuzzing)] #[doc(hidden)]
+  pub mod fuzzing` wraps the codec over bytes and core types
+  ([test-plan §10.5–10.6](test-plan.md#10-placement-in-the-workspace)).
 - Public surface: `Store` (private `Connection`; `Send`, not `Sync`), `StoreError`, `BackupError`, `BackupArtifact`,
   `Removal { Removed, Absent }`.
 - Every transactional method of `Store` takes `&mut self` and uses `transaction_with_behavior`, never
@@ -203,14 +209,14 @@ in a temporary directory.
 | Module                                         | Contents                                                                                                                             |
 |------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
 | `main.rs`                                      | Composition root: `SystemClock`, `SystemNetwork`, `HostEnvironment::read()`, `run()`, mapping to `ExitCode`; on non-Windows targets, an unsupported-platform failure before stage 1 |
-| `lib.rs`                                       | `pub fn run(args, &HostEnvironment, &dyn Clock, &mut dyn NetworkSource) -> Outcome`                                                  |
+| `lib.rs`                                       | `pub fn run(args, &HostEnvironment, &dyn Clock, &mut dyn NetworkSource) -> Outcome`; `Outcome` exposes the typed result with `InvocationError` before presentation                                                  |
 | `cli`                                          | clap derive `Cli` and `Command` (11 subcommands) → `OperationRequest`                                                                |
 | `sources`                                      | `trait Clock`, `trait NetworkSource`; `SystemClock` (`Timestamp::now` with `TimeZone::try_system`); `#[cfg(windows)] SystemNetwork` |
-| `environment`                                  | `HostEnvironment { working_dir, profile_dir: Option<_> }`; reads `USERPROFILE` (A-5)                                                 |
+| `environment`                                  | `HostEnvironment { working_dir, profile_dir: Option<_> }`; `pub fn new(working_dir, profile_dir)` for tests and `read()` for `main`, which reads `USERPROFILE` (A-5)                                                 |
 | `invocation`                                   | Stage ordering of [Section 10.2](technical-proposal.md#102-order-of-work)                                                           |
 | `ops::{evidence, reports, calendar, protection}` | One module per operation group of [Section 5](technical-proposal.md#5-operations)                                                 |
 | `present`, `error`                             | Presentation of results and failures; `InvocationError`, `ClockError`                                                                |
-| `tests/`                                       | Every operation, with a fixed clock, a fake network, and a temporary store, on any host                                              |
+| `tests/`                                       | `invocation/` (one binary: harness, operations, least access, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store, on any host                                              |
 
 `#![forbid(unsafe_code)]`. A root `clippy.toml` bans `jiff::ZonedDateTime::now` and `jiff::tz::TimeZone::system`
 (see objection 1 in [Section 8](#8-objections-to-the-proposals-architecture)).
@@ -264,8 +270,8 @@ failure to be presented.
 
 | Crate       | Windows-specific content                              | Gating                                       | Testable on any host                       |
 |-------------|-------------------------------------------------------|----------------------------------------------|--------------------------------------------|
-| core        | None                                                  | `forbid(unsafe_code)`, no `cfg`, `disallowed-methods` | All                                  |
-| inspection  | `reader`                                              | `cfg(windows)` module and target dependency   | `raw`, `translate`                         |
+| core        | None                                                  | `forbid(unsafe_code)`, no target-dependent `cfg`, `disallowed-methods` | All                                  |
+| inspection  | `reader`                                              | `cfg(windows)` module and target dependency   | `raw`, `translate` (`cfg(any(windows, test))`) |
 | persistence | Share mode of the backup destination ([store-design §9](store-design.md#9-backup)) | `cfg(windows)` around `OpenOptionsExt::share_mode` only | All except the facts of assumption A-7 |
 | shell       | `SystemNetwork`, `USERPROFILE`, system time-zone read | `cfg(windows)` in `sources` and `main`        | All of `run()` through the fakes           |
 
@@ -302,8 +308,8 @@ transaction; on an inspection failure the shell then returns `InspectionFailed {
 
 Mitigations in this design: the root `clippy.toml` bans the fallback APIs of objection 1 ([Section 3.4](#34-rollcall-invocation-shell)), and
 D16 decides the `TZ` case; `paths` implements the Windows path grammar explicitly for objection 2
-([Section 3.1](#31-rollcall-core)) and D6 decides the ambiguous forms; step S3 adds the dependency-edge check for
-objection 3 and the job matrix for objection 4 ([Section 10](#10-scaffolding-order)).
+([Section 3.1](#31-rollcall-core)) and D6 decides the ambiguous forms; step S2 adds the dependency-edge check for
+objection 3, and step S3 the job matrix for objection 4 ([Section 10](#10-scaffolding-order)).
 
 ---
 
@@ -327,7 +333,7 @@ objection 3 and the job matrix for objection 4 ([Section 10](#10-scaffolding-ord
 | D12 | Bounded waiting time for store access                                                    | l.1051          | **Resolved:** an invocation deadline of 10,000 ms, a persistence constant; SQLite's busy timeout is per statement, so it is reset to the remaining time before each statement that can wait ([store-design §7.2](store-design.md#72-bounded-wait-d12)) |
 | D13 | Creation of a missing backup destination directory                                       | l.472, l.659    | Refuse; Section 9.1 creates only the store directory                                                  |
 | D14 | Application of rule 4 to a per-invocation backup destination                             | l.816, l.825    | Yes, through `rollcall_core::paths`                                                                   |
-| D15 | Library selection                                                                        | l.890, l.1052   | Keep `clap`, `thiserror`, `jiff`; add `rusqlite = "=0.44.0"` (`bundled`), `libsqlite3-sys = "=0.41.0"`, and `windows-sys`. sqlx is rejected ([store-design §2](store-design.md#2-persistence-client)) |
+| D15 | Library selection                                                                        | l.890, l.1052   | Keep `clap`, `thiserror`, `jiff`; add `rusqlite = "=0.44.0"` (`bundled`), `libsqlite3-sys = "=0.41.0"`, and `windows-sys`. sqlx is rejected ([store-design §2](store-design.md#2-persistence-client)). Test-only: `proptest` (also optional in core behind `test-util`), `proptest-state-machine`, `tempfile`, `serde_json` ([test-plan §10.3](test-plan.md#103-shared-test-support), [§10.9](test-plan.md#109-dependency-edge-check)) |
 | D16 | Treatment of the `TZ` environment variable (objection 1)                                 | l.159–160, l.642 | Undecided: refuse an invocation in which `TZ` is set, or record the timezone name with each observation (a proposal amendment, because l.252 excludes it) |
 | D17 | Validity of an empty adapter-exclusion text                                              | l.228–230       | Reject: it would exclude every adapter whose name or kind is empty                                    |
 | D18 | Empty manual-correction reason                                                           | l.280           | Normalize empty input to an absent reason                                                             |
@@ -342,8 +348,8 @@ Each step leaves `cargo build --workspace --locked` and `cargo test --workspace 
 | Step | Action                                                                                         | Property that holds afterward                               |
 |------|------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
 | S1   | Convert to a virtual manifest; move the package to `crates/rollcall`                           | Binary name `rollcall` unchanged                            |
-| S2   | Add the three library crates with the Section 12.2 edges, lints, and `clippy.toml`             | `cargo tree` equals the Section 12.2 graph                  |
-| S3   | Continuous integration: Windows matrix, a Linux test job, and a dependency-edge check          | Forbidden edges fail the build                              |
+| S2   | Add the three library crates with the Section 12.2 edges, lints, and `clippy.toml`; the dependency-edge test ([test-plan §10.9](test-plan.md#109-dependency-edge-check)) | `cargo tree` equals the Section 12.2 graph; forbidden edges fail `cargo test` |
+| S3   | Continuous integration: Windows matrix and a Linux test job                                     | Every required job runs the edge test                       |
 | S4   | Core types and rules, with `todo!()` scaffolds                                                 | Core tests pass on Linux and Windows                        |
 | S5   | Inspection: `raw` and `translate`, then `reader`                                               | Translation tests pass on every host                        |
 | S6   | Persistence per [`store-design.md`](store-design.md); adding `rusqlite` changes `Cargo.lock` in a `build` commit | Store tests pass on every host                              |
