@@ -1,0 +1,13 @@
+[package]
+name = "sqlx-client-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Shows where sqlx runs SQLite work and whether a dropped transaction releases its lock; docs/store-design.md Section 2. Not shipped."
+
+# Its own workspace, so the root workspace neither builds nor lints it.
+[workspace]
+
+[dependencies]
+sqlx = { version = "=0.9.1", default-features = false, features = ["sqlite-bundled"] }
+futures-executor = "0.3"

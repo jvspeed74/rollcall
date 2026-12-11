@@ -1,0 +1,12 @@
+[package]
+name = "rusqlite-bundled"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Counts the packages rusqlite with bundled SQLite adds to Cargo.lock; docs/store-design.md Section 2. Not shipped."
+
+# Its own workspace, so the root workspace neither builds nor lints it.
+[workspace]
+
+[dependencies]
+rusqlite = { version = "=0.44.0", features = ["bundled"] }

@@ -1,0 +1,12 @@
+[package]
+name = "sqlite-store-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Measures the store schema, locking, durability, and backup facts behind docs/store-design.md. Not shipped."
+
+# Its own workspace, so the root workspace neither builds nor lints it.
+[workspace]
+
+[dependencies]
+rusqlite = { version = "=0.44.0", features = ["bundled", "backup"] }

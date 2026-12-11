@@ -1,0 +1,13 @@
+[package]
+name = "sqlx-tokio-minimal"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Counts the packages sqlx (SQLite, no default features) with a tokio runtime adds to Cargo.lock; docs/store-design.md Section 2. Not shipped."
+
+# Its own workspace, so the root workspace neither builds nor lints it.
+[workspace]
+
+[dependencies]
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
+tokio = { version = "1", features = ["rt"] }

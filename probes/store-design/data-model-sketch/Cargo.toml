@@ -1,0 +1,12 @@
+[package]
+name = "data-model-sketch"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Compiles the load-bearing core record types of docs/codebase-design.md Section 3.1. Not shipped."
+
+# Its own workspace, so the root workspace neither builds nor lints it.
+[workspace]
+
+[dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
