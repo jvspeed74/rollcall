@@ -4,7 +4,7 @@
 |------------|--------------------------------------------------------------------------------------------------------|
 | **Status** | Preliminary; not yet reviewed                                                                          |
 | **Date**   | 2026-12-11                                                                                             |
-| **Basis**  | [`technical-proposal.md`](technical-proposal.md) and [`codebase-design.md`](codebase-design.md) at `db2169b` |
+| **Basis**  | [`technical-proposal.md`](technical-proposal.md) and [`codebase-design.md`](codebase-design.md) at `db2169b`; test seams from [`test-plan.md`](test-plan.md) §10 |
 | **Scope**  | The store's logical record model, physical schema, connection configuration, transactions, backup, and queries |
 
 The store is the one place where Rollcall's evidence lives, and the proposal fixes what it must guarantee
@@ -15,7 +15,7 @@ supplies that structure for the `rollcall-persistence` crate
 ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)).
 
 **References.** "§N" cites a section of the technical proposal; "Section N" cites a section of this document. D1–D19,
-O1, and O2 are the open decisions of [codebase-design §9](codebase-design.md#9-open-decisions); O-1 to O-4 are this
+O1, and O2 are the open decisions of [codebase-design §9](codebase-design.md#9-open-decisions); O-1 to O-5 are this
 document's objections (Section 11).
 
 **Evidence.** Every factual claim is labelled **executed**, **measured**, **source**, or **inferred**. Section 14
@@ -68,8 +68,9 @@ defines the labels and states the host on which the measurements ran.
   used, so overlapping transactions on one connection are a compile-time error.
 - `Store::close` reports a failed close and handles the connection that `Err((Connection, Error))` returns. Dropping
   that connection would close it a second time and discard the second error (`inner_connection.rs:405-410`).
-- A dependency-edge check in continuous integration rejects `tokio`, `async-std`, `smol`, `rayon`, and `sqlx`
-  ([codebase-design S3](codebase-design.md#10-scaffolding-order)).
+- The dependency-edge test rejects `tokio`, `async-std`, `smol`, `rayon`, and `sqlx`. It runs in `cargo test`, so in
+  the pre-commit hook and in every CI job ([codebase-design S2](codebase-design.md#10-scaffolding-order);
+  [test-plan §8.3](test-plan.md#83-dependency-edge-check-s2)).
 
 ---
 
@@ -378,7 +379,9 @@ That `content_key` agrees with the child rows is checked in Rust on decode (R). 
 this format has not been executed.
 
 **Ownership.** The canonical snapshot and profile encodings belong to `rollcall-persistence::codec`. They decode only
-through core constructors ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)).
+through core constructors ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)). Fuzz targets reach
+the codec only through `#[cfg(fuzzing)] #[doc(hidden)] pub mod fuzzing`, which a release build does not contain
+([test-plan §10.6](test-plan.md#106-fuzz-targets-t-13)).
 
 ### 4.5 Why one BLOB per snapshot, and run-length deduplication
 
@@ -572,7 +575,9 @@ invocations performing their identity read, which takes milliseconds. A timeout 
 - **If the value moves.** A shorter deadline turns long checkpoints into contention failures. A longer one only delays
   the report of genuine contention.
 
-The deadline is a persistence constant, not a configuration setting.
+The deadline is a persistence constant, not a configuration setting. Tests substitute a shorter deadline through the
+`pub(crate)` constructor `Store::open_with_deadline`, which `Store::open` calls with the constant
+([test-plan §10.5](test-plan.md#105-persistence-seams-t-3-t-4)).
 
 ---
 
@@ -662,7 +667,9 @@ read-write switched it to WAL and created a `-wal` file (executed), so it is not
   backup sequence number instead, because the path no longer provably names the file Rollcall created.
 
 Both rules serve the proposal's "attempts to remove that file and no other"
-([§9.4](technical-proposal.md#94-backup-guarantees)); the window in the first rule is the residual exposure.
+([§9.4](technical-proposal.md#94-backup-guarantees)); the window in the first rule is the residual exposure. Tests
+reach both rules through the `pub(crate)` trait `BackupSteps`, whose default methods perform the steps of Section 9.1
+([test-plan §10.5](test-plan.md#105-persistence-seams-t-3-t-4)).
 
 ---
 
@@ -729,6 +736,7 @@ other secondary index.
 | O-2 | [§9.3](technical-proposal.md#93-durability) and R-6 accept a loss window for ordinary changes to avoid forcing commits, but the measured saving is at most 23.1 ms per commit.              | Measured (Section 8)                                                                                                                        | The motive for `NORMAL` is cost                                                           | Risk R-6 is accepted to save ≤ 23.1 ms per invocation                                                                                    | Reversible                  | Open for the proposal owner (Section 12, question 6)                                                                                                                       |
 | O-3 | After a failed copy or integrity check, Rollcall removes the destination by path after releasing its handle, so the path can name another file when the removal runs.                     | Inferred: the handle denies deletion while held, and nothing pins the path once it is released                                              | Another process replaces the file at that path between the release and the removal       | Deletion of a file Rollcall did not create                                                                                               | Irreversible (deleted data) | Open (Section 12, question 8)                                                                                                                                              |
 | O-4 | I10 (provenance names an existing candidate) is enforced only in Rust, and reports never decode the snapshot.                                                                             | Inferred: the BLOB is opaque to SQL, and the report query reads only index columns                                                          | A writer other than Rollcall, or a codec defect, stores out-of-range positions           | An office count includes an observation whose provenance does not exist, and no failure is reported until an audit decodes the snapshot | Reversible                  | Accepted: [§9.2](technical-proposal.md#92-record-guarantees) item 4 applies to values that are read, and N-4 rules out other writers. The Q-2 audit must decode every snapshot it reads |
+| O-5 | The CHECKs `length(reason) >= 1` and `length(pattern_text) >= 1` reject nonempty text that begins with U+0000, because `length()` counts characters only up to the first NUL. The core constructors accept such text. | Executed on SQLite 3.47.1 by `rust-property-tester` ([test-plan §13](test-plan.md#13-method-and-evidence)); SQLite documents that `length(X)` counts characters "prior to the first NUL character" (source); not executed on 3.55.0 | U+0000 is valid in a correction reason (I15) and in a pattern ([§2.4](technical-proposal.md#24-network-evidence)) | A set-correction with such a reason fails with a store error; a configured pattern beginning with U+0000 makes every sample fail to store its profile | Costly to reverse after the first release: a DDL change bumps the structure version, and stores are never migrated (Section 13) | Open (Section 12, question 9; test-plan PT-8) |
 
 ---
 
@@ -744,6 +752,8 @@ other secondary index.
 | 6  | Should ordinary changes use `synchronous = FULL`, which removes R-6 at a measured cost of at most 23.1 ms per commit (O-2)?                                          | The proposal owner. Accepting it amends [§9.3](technical-proposal.md#93-durability) and R-6                                                                 |
 | 7  | A Q-3 purge would need reference-aware deletion of shared snapshot rows.                                                                                            | The Q-3 design, if one is undertaken                                                                                 |
 | 8  | Can a failed backup remove its file without the window between releasing the handle and removing by path?                                                          | Whether a safe, stable API can delete through the held handle; `std` offers none (inferred)                          |
+| 9  | Is U+0000 valid in a correction reason and in a pattern? If it is, the `length()` CHECKs of O-5 must change, for example to `CHECK (reason <> '')` (inferred, not executed); if not, the core constructors must reject it | The proposal owner, then an execution on 3.55.0 of the tests `ddl_and_core_agree_on_*_beginning_with_u0000` ([test-plan §4.2](test-plan.md#42-store-invariants-store-design-33)) |
+| 10 | Does the pre-open header check (Section 5.1, step 2) refuse a store whose creation transaction was interrupted, before SQLite can recover its hot rollback journal? | The test `open_after_interrupted_creation`, with a fabricated file and journal ([test-plan T-7](test-plan.md#11-objections)) |
 
 ---
 

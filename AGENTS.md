@@ -2,8 +2,8 @@
 
 | Purpose                                                   | Command                                                               |
 |-----------------------------------------------------------|-----------------------------------------------------------------------|
-| Build                                                     | `cargo build --workspace`                                             |
-| Test                                                      | `cargo test --workspace`                                              |
+| Build                                                     | `cargo build --workspace --locked`                                    |
+| Test                                                      | `cargo test --workspace --locked`                                     |
 | Count the `todo!()` sites left, in library code and tests | `cargo clippy --workspace --tests -- -W clippy::todo`                 |
 | Run only the scaffolded tests                             | `cargo test --workspace -- --ignored`                                 |
 | Format check                                              | `cargo fmt --all --check`                                             |

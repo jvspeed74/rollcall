@@ -93,7 +93,8 @@ The choice fixes the following:
 
 Compliance is checked by:
 
-* the dependency-edge check of [codebase-design S3](../codebase-design.md#10-scaffolding-order), which rejects
+* the dependency-edge test of [codebase-design S2](../codebase-design.md#10-scaffolding-order) and
+  [test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2), which rejects
   `sqlx`, `tokio`, `async-std`, `smol`, and `rayon` anywhere in the workspace, and `rusqlite` outside
   `rollcall-persistence`;
 * `cargo tree -i libsqlite3-sys --locked`, which must show exactly version 0.41.0;
