@@ -26,7 +26,8 @@ naming `crate::persistence::*`.
 
 ```
 Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], exclude = ["fuzz"], resolver = "3",
-                                [workspace.package], [workspace.dependencies], [workspace.lints]
+                                [workspace.package], [workspace.dependencies],
+                                [workspace.lints] with check-cfg = ['cfg(fuzzing)'] (test-plan §10.6)
 crates/rollcall-core/           Decision core        (§12.1 l.841)
 crates/rollcall-inspection/     Network inspection   (§12.1 l.843)
 crates/rollcall-persistence/    Persistence          (§12.1 l.842)
