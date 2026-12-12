@@ -1,0 +1,380 @@
+# Rollcall: Codebase Design
+
+| ---          | ---                                                                                     |
+|--------------|-----------------------------------------------------------------------------------------|
+| **Status**   | Approved                                                                                |
+| **Date**     | 2026-12-11                                                                              |
+| **Basis**    | [`technical-proposal.md`](technical-proposal.md); [`store-design.md`](store-design.md); test placement from [`test-plan.md`](test-plan.md) §10 |
+| **Scope**    | Crate and module structure, seams, error types, invocation flow, and decisions          |
+
+---
+
+## 1. Summary
+
+The workspace has four crates, one per component of
+[Section 12.1](technical-proposal.md#121-components), under a virtual manifest. The crate dependency graph is
+edge-for-edge identical to [Section 12.2](technical-proposal.md#122-dependencies): five edges, no edge between persistence
+and inspection. Four is the minimum compliant count, because Section 12.2 requires that "each component is built as a
+separate unit"; within one crate, `pub(crate)` items are visible everywhere, so nothing prevents core code from
+naming `crate::persistence::*`.
+
+---
+
+## 2. Workspace layout
+
+```
+Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], exclude = ["fuzz"], resolver = "3",
+                                [workspace.package], [workspace.dependencies],
+                                [workspace.lints] with check-cfg = ['cfg(fuzzing)'] (test-plan §10.6)
+crates/rollcall-core/           Decision core        (§12.1)
+crates/rollcall-inspection/     Network inspection   (§12.1)
+crates/rollcall-persistence/    Persistence          (§12.1)
+crates/rollcall/                Invocation shell     (§12.1), lib + bin "rollcall"
+fuzz/                           cargo-fuzz targets; own workspace (test-plan §10.6)
+```
+
+Edition 2024 requires an explicit `resolver = "3"` in a virtual manifest.
+
+```mermaid
+flowchart TD
+    shell["rollcall"]
+    persistence["rollcall-persistence"]
+    inspection["rollcall-inspection"]
+    core["rollcall-core"]
+    shell --> persistence
+    shell --> inspection
+    shell --> core
+    persistence --> core
+    inspection --> core
+```
+
+Instability $I = C_e / (C_a + C_e)$, counting workspace edges only:
+
+| Crate                  | $C_a$ | $C_e$ | $I$ |
+|------------------------|-------|-------|-----|
+| `rollcall`             | 0     | 3     | 1   |
+| `rollcall-persistence` | 1     | 1     | 0.5 |
+| `rollcall-inspection`  | 1     | 1     | 0.5 |
+| `rollcall-core`        | 3     | 0     | 0   |
+
+Every edge points toward lower $I$.
+
+| Boundary    | Rationale carried (Section 12.3)                                              |
+|-------------|-------------------------------------------------------------------------------|
+| core        | Item 1: every rule testable with no network and no database                   |
+| inspection  | Items 2 and 4: the only `unsafe` code and the only Windows network code       |
+| persistence | Item 3: the only crate that depends on the database engine (`rusqlite`)       |
+| shell       | Item 5: owns the replaceable clock and network sources                        |
+
+The graph does not deviate from Section 12. The following refinements fill matters that
+[Section 19](technical-proposal.md#19-deferred-to-detailed-design) leaves open: the shell owns the clock and network
+traits; the core parses the configuration text; persistence calls the core's local-date and backup-naming functions.
+
+---
+
+## 3. Per-crate design
+
+### 3.1 `rollcall-core`
+
+Performs no input or output, never reads the clock, and contains no target-dependent `cfg` attribute; its only `cfg`
+predicates are `test` and `feature = "test-util"` ([test-plan §10](test-plan.md#10-placement-in-the-workspace)).
+
+| Module                                         | Contents                                                                                                                                                           | Proposal       |
+|------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
+| `time`                                         | `RecordedInstant`, `ClockReading`, `local_date()` (the single local-date rule) | §8             |
+| `detection::snapshot`                          | `Snapshot`, `Adapter`, `SuffixCandidate`, `SuffixSource`, `OsText`, `Inspection`, `InspectionFailure`, `InspectionStep`, `Win32ErrorCode` | §2.4           |
+| `detection::profile`                           | `DetectionProfile`, `OfficePattern`, `PatternList`, `AdmissionPolicy`, `AdmittedSources`, `AdapterExclusion` | §2.4           |
+| `detection::classify`                          | `classify(&Snapshot, &DetectionProfile) -> Classification`: a trace per adapter and candidate, and `matched: Option<Provenance>`; `verdict()` is derived from `matched` | §6.2, SC-2     |
+| `detection::rules::{mod, v1}`                  | `MatchingRulesVersion`, `CURRENT`, dispatch by version; each `vN` owns its pattern grammar, suffix normalization, comparison, and admission semantics, including its treatment of ill-formed `OsText` | §6.4, R-4      |
+| `observation`                                  | `ObservationNumber`, `Evidence`, `Provenance`, `NewObservation`, `ObservationHeader` | §2.4           |
+| `attendance::qualification`                    | `DayCounts`, `DailyQualification`, `qualify()`                                                                                                                     | §2.5, §7.1     |
+| `attendance::effective`                        | `AttendanceStatus`, `effective_attendance()`                                                                                                                       | §2.5, SC-3     |
+| `attendance::quarter`                          | `Quarter`, `Quarter::containing()`, `days_left()`                                                                                                                  | §5.2, §7.3     |
+| `attendance::regression`                       | `timestamp_regressions()` over headers in ingestion order                                                                                                          | §7.4           |
+| `calendar`                                     | `ManualCorrection`, `CorrectionReason`, `DateRange` (rejects inverted ranges), `CorrectionBounds`; holidays are a `BTreeSet<civil::Date>` | §5.3           |
+| `paths`                                        | `DirectorySetting`, `HostPaths { config_dir, working_dir, profile_dir: Option<_> }` (settings resolve against `config_dir`, command-line paths against `working_dir`), `ResolvedDirectory`, `DirectoryError` | §11.2 rule 4   |
+| `config`                                       | `Configuration`, `ReportingPolicy`, `QuarterlyQuota`, `DailyThreshold`, `DetectionSettings`, `ResolvedLocations`; `parse_and_validate(text, &HostPaths) -> Result<Configuration, ConfigError>` | §11            |
+| `config::document` (private)                   | Deserialization mirror with `deny_unknown_fields`                                                                                                                  | §11.2 rule 3   |
+| `report`                                       | `RecordView` (headers, corrections, and holidays from persistence; no snapshots); `SampleReport`, `DiagnoseReport`, `QuarterSummary`, `DailyHistory`, `CorrectionList`, `HolidayList`, `BackupReport`; `assemble_*()` | §5, §12.1 |
+| `backup`                                       | `BackupSequenceNumber` (`next_after` refuses overflow), `artifact_file_name(seq, &RecordedInstant)` | §8             |
+| `test_util`                                    | `#[cfg(any(test, feature = "test-util"))]`: value builders and strategies S-1 to S-4, built only through public constructors | test-plan §10.3 |
+
+**Record types.** The types that carry the proposal's record invariants, as a sketch. Every field is private and every
+constructor is fallible; the comments state what each constructor checks.
+
+```rust
+// time
+pub struct RecordedInstant { timestamp: jiff::Timestamp, offset: jiff::tz::Offset } // stored; local date in 0000-01-01..=9999-12-31
+pub struct ClockReading { instant: RecordedInstant, tz_name: Option<TimeZoneName> } // read by the shell; tz_name is never stored
+
+// detection::snapshot
+pub struct OsText(Box<[u16]>);               // lossless: may be empty or ill-formed UTF-16
+pub struct Adapter { name: OsText, kind: OsText, candidates: Vec<SuffixCandidate>, ipv4: Vec<Ipv4Addr> }
+pub struct SuffixCandidate { value: OsText, source: SuffixSource }
+pub struct InspectionFailure { step: InspectionStep, os_error: Option<Win32ErrorCode> }
+pub struct InspectionStep(String);           // 1–64 bytes of [a-z0-9_.-]; never renamed once emitted
+pub struct Win32ErrorCode(NonZeroU32);       // 0 is NO_ERROR, so it is not a failure cause
+
+// detection::profile; profile identity is equality of full content
+pub struct DetectionProfile { rules: MatchingRulesVersion, patterns: PatternList, admission: AdmissionPolicy }
+pub struct OfficePattern(String);            // the text exactly as supplied; rules::vN computes the normalized form
+pub struct PatternList(Vec<OfficePattern>);  // nonempty
+pub enum AdmittedSources { PrimaryOnly, SearchOnly, Both }
+pub enum AdapterExclusion { Name(String), Kind(String) }
+
+// observation
+pub struct ObservationNumber(NonZeroU64);
+pub struct Provenance { adapter: u32, candidate: u32, pattern: u32 } // 0-based positions; values are looked up, never copied
+pub enum Evidence { Completed { snapshot: Snapshot, matched: Option<Provenance> }, Failed(InspectionFailure) }
+pub struct NewObservation { at: RecordedInstant, profile: DetectionProfile, evidence: Evidence } // positions range-checked
+pub struct ObservationHeader { number: ObservationNumber, at: RecordedInstant, local_date: civil::Date, office: bool }
+                                             // decoding rechecks local_date against at
+
+// calendar and config
+pub struct ManualCorrection { status: AttendanceStatus, reason: Option<CorrectionReason> }
+pub struct CorrectionReason(String);         // nonempty
+pub struct QuarterlyQuota(u8);               // 0..=92
+pub struct DailyThreshold(NonZeroU32);
+```
+
+The verdict is office exactly when `Evidence::Completed` has `matched: Some(_)`; no type stores it separately.
+The invariants these types carry, and which of them the database also enforces, are stated in
+[store-design §3](store-design.md#3-logical-record-model).
+
+**Enforcement.**
+
+- `#![forbid(unsafe_code)]`.
+- `crates/rollcall-core/clippy.toml` sets `disallowed-methods` for `std::time::SystemTime::now`,
+  `std::time::Instant::now`, `jiff::Timestamp::now`, `jiff::Zoned::now`, `jiff::tz::TimeZone::system`,
+  `jiff::tz::TimeZone::try_system`, `std::env::var`, `std::env::var_os`, and `std::env::current_dir`, and
+  `disallowed-types` for `std::fs::File`. Feature selection cannot achieve this, because Cargo unifies the features of
+  `jiff` across the workspace.
+- Every validated type has private fields and a fallible constructor and does not implement `Default`. Because
+  persistence is a separate crate, every value it decodes must pass core validation
+  ([Section 9.2](technical-proposal.md#92-record-guarantees) item 4).
+- `rules::v1` is frozen once a release stores observations under it. Configuration validation calls `rules::CURRENT`;
+  stored profiles are re-parsed under their recorded version.
+- `paths` implements the Windows path grammar explicitly (drive-absolute, UNC, verbatim) instead of calling
+  `Path::is_absolute`, so its behavior does not depend on the build target.
+
+### 3.2 `rollcall-inspection`
+
+| Module      | Contents                                                                                                                                         | Compiled on    |
+|-------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
+| `lib`       | `#[cfg(windows)] pub fn inspect() -> rollcall_core::detection::Inspection`; a partial read becomes an `InspectionFailure` (§2.4)             | Windows        |
+| `raw`       | `pub(crate) RawReport`, `RawAdapter` (operational status, names as `Vec<u16>`, interface search list, enumeration suffixes, IPv4), `ReadError` | `cfg(any(windows, test))` |
+| `translate` | `pub(crate) fn translate(RawReport) -> Snapshot`: active filter, space split, source assignment, order preserved, empties and repeats retained | `cfg(any(windows, test))` |
+| `reader`    | `GetAdaptersAddresses`, `GetInterfaceDnsSettings`, `FreeInterfaceDnsSettings` → `RawReport` or `ReadError`                                        | `cfg(windows)` |
+
+- `[lints]`: `unsafe_code = "deny"` (so that `reader` can carry a module-level `allow`),
+  `unsafe_op_in_unsafe_fn = "deny"`, `clippy::undocumented_unsafe_blocks = "deny"`,
+  `clippy::multiple_unsafe_ops_per_block = "deny"`, matching the lints of branch `ci/windows-platform-probe`.
+- `windows-sys` is declared only under `[target.'cfg(windows)'.dependencies]`.
+
+### 3.3 `rollcall-persistence`
+
+[`store-design.md`](store-design.md) specifies the store this crate owns: the record model, DDL, open sequence,
+connection settings, transactions, backup mechanism, and queries.
+
+- `#![forbid(unsafe_code)]`; `rusqlite = "=0.44.0"` with `bundled`, and `libsqlite3-sys = "=0.41.0"` (SQLite 3.55.0),
+  pinned so that the engine behavior of [Section 13.3](technical-proposal.md#133-storage-facts) holds for the copy that
+  runs ([Section 12.4](technical-proposal.md#124-technology-choices)). The persistence crate is synchronous: it uses no
+  async runtime and spawns no thread ([store-design §2](store-design.md#2-persistence-client)).
+  No `rusqlite` type appears in a public signature. Seams for tests, all `pub(crate)` and on the production path:
+  `Store::open_with_deadline`, the trait `BackupSteps`, and `record_view_with_hook`. `#[cfg(fuzzing)] #[doc(hidden)]
+  pub mod fuzzing` wraps the codec over bytes and core types
+  ([test-plan §10.5–10.6](test-plan.md#10-placement-in-the-workspace)).
+- Public surface: `Store` (private `Connection`; `Send`, not `Sync`), `StoreError`, `BackupError`, `BackupArtifact`,
+  `Removal { Removed, Absent }`.
+- Every transactional method of `Store` takes `&mut self` and uses `transaction_with_behavior`, never
+  `unchecked_transaction`. Every write is `BEGIN IMMEDIATE`; every read is one `BEGIN DEFERRED` transaction.
+
+| Module                   | Contents                                                                                                                         |
+|--------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| `store`                  | `Store::open(&ResolvedDirectory)`, `Store::close(self) -> Result<(), StoreError>`; on a failed close, `close` handles the connection that rusqlite returns and reports the failure |
+| `open` (private)         | Directory and file creation; the pre-open header check with `std::fs`; the identity and `sqlite_schema` comparison; creation; the switch into live mode; connection settings; the invocation deadline (§9.1, §9.5, §9.6; [store-design §5–7](store-design.md#5-opening-the-store)) |
+| `schema` (private)       | The identity constants (`application_id` `0x524F4C4C`, `user_version` 1), the file name `rollcall.sqlite3`, and the DDL of [store-design §4](store-design.md#4-physical-schema) as text constants, used both to create and to compare |
+| `codec` (private)        | The canonical snapshot encoding (format 1) and the profile `content_key`; decoding goes only through core constructors and is aware of the matching-rules version |
+| `observations`           | `append_observation(&NewObservation) -> (ObservationNumber, DayCounts)` in one write transaction: profile insert-or-find, run-length snapshot reuse, insert, then the date's headers, counted by the core |
+| `calendar`               | `set_correction`, `remove_correction -> Removal`, `list_corrections(CorrectionBounds)`, `add_holiday`, `remove_holiday -> Removal`, `list_holidays` |
+| `view`                   | `record_view(DateRange) -> RecordView` in one read transaction (§9.2 item 3); row queries only, each header decoded and its `local_date` rechecked |
+| `backup`                 | `backup(&ResolvedDirectory, &RecordedInstant) -> Result<BackupArtifact, BackupError>`: reserve under `synchronous = FULL`, name via core, create exclusively with a share mode that forbids deletion and renaming, `VACUUM INTO`, confirm identity through the held handle, `integrity_check`, clean up, release (§9.4; [store-design §9](store-design.md#9-backup)) |
+
+There is no trait over `Store`. Section 12.3 item 5 makes only the clock and the network replaceable; tests use a store
+in a temporary directory.
+
+### 3.4 `rollcall` (invocation shell)
+
+| Module                                         | Contents                                                                                                                             |
+|------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| `main.rs`                                      | Composition root: `SystemClock`, `SystemNetwork`, `HostEnvironment::read()`, `run()`, mapping to `ExitCode`; on non-Windows targets, an unsupported-platform failure before stage 1 |
+| `lib.rs`                                       | `pub fn run(args, &HostEnvironment, &dyn Clock, &mut dyn NetworkSource) -> Outcome`; `Outcome` exposes the typed result with `InvocationError` before presentation                                                  |
+| `cli`                                          | clap derive `Cli` and `Command` (11 subcommands) → `OperationRequest`                                                                |
+| `sources`                                      | `trait Clock`, `trait NetworkSource`; `SystemClock` (`Timestamp::now` with `TimeZone::try_system`); `#[cfg(windows)] SystemNetwork` |
+| `environment`                                  | `HostEnvironment { working_dir, profile_dir: Option<_>, exe_dir, tz_set: bool }`; `pub fn new(working_dir, profile_dir, exe_dir, tz_set)` for tests and `read()` for `main`, which reads `USERPROFILE` (A-5), sets `tz_set` when `TZ` is present with any value, including empty (D16), and takes `exe_dir` from `std::env::current_exe` (D20). `invocation` locates the configuration document: `--config` if given, resolved against `working_dir`; otherwise `exe_dir\rollcall.toml`, with no other fallback |
+| `invocation`                                   | Stage ordering of [Section 10.2](technical-proposal.md#102-order-of-work)                                                           |
+| `ops::{evidence, reports, calendar, protection}` | One module per operation group of [Section 5](technical-proposal.md#5-operations)                                                 |
+| `present`, `error`                             | Presentation of results and failures; `InvocationError`, `ClockError`                                                                |
+| `tests/`                                       | `invocation/` (one binary: harness, operations, least access, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store, on any host                                              |
+
+`#![forbid(unsafe_code)]`. A root `clippy.toml` bans `jiff::Zoned::now` and `jiff::tz::TimeZone::system`
+(see objection 1 in [Section 8](#8-objections-to-the-proposals-architecture)).
+
+---
+
+## 4. Seams between the core and input/output
+
+| Seam                  | Mechanism                                                                    | Owner                         | Implementations                                                    |
+|-----------------------|------------------------------------------------------------------------------|-------------------------------|--------------------------------------------------------------------|
+| Clock                 | `trait Clock { fn capture(&self) -> Result<ClockReading, ClockError>; }`     | shell                         | `SystemClock`; test `FixedClock`, which can also fail              |
+| Network               | `trait NetworkSource { fn inspect(&mut self) -> Inspection; }`               | shell                         | `SystemNetwork` (delegates to `rollcall_inspection::inspect`); test `FakeNetwork` |
+| Host directories      | `HostEnvironment` → `HostPaths`                                              | shell reads, core consumes    | —                                                                  |
+| Configuration         | `&str`                                                                       | shell reads, core parses      | —                                                                  |
+| Store and rules       | Core value types (`NewObservation`, `RecordView`, `DayCounts`); no trait     | core defines, persistence produces and consumes | —                                                |
+| OS report and translation | `pub(crate) RawReport`                                                   | inspection                    | `reader` produces, `translate` consumes                            |
+
+- The clock and network are traits rather than values because reading them must be lazy and ordered: operations that
+  do not use them ([Section 5.5](technical-proposal.md#55-resource-access-by-operation)) must not read them, and
+  reads occur at stages 2 and 3.
+- `NetworkSource` cannot live in the inspection crate: that would require an edge from inspection to the shell, which
+  Section 12.2 forbids. In the core it would be a port with one production implementation.
+
+---
+
+## 5. Error types
+
+| Crate       | Types                                                                                                                                                                                                      | Conversion                                                   |
+|-------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------|
+| core        | Per module: `ConfigError { violations: Vec<SettingViolation> }`, `ValueError`, `DirectoryError`, `InputError`, `UnknownRulesVersion`                                                                       | No umbrella type                                             |
+| inspection  | None public; the internal `ReadError` becomes the core value `InspectionFailure`                                                                                                                           | —                                                            |
+| persistence | `StoreError { Open, NotARollcallStore, IncompatibleStructure, LiveModeBusy, Contention, InvalidStoredValue { record, field, cause }, Engine(_), Io }`; `BackupError { ReservationNotConfirmed, DestinationExists { path, seq }, CopyFailed { path, seq, cause }, CopyAndRemovalFailed { path, seq, copy, removal }, ArtifactUnconfirmed { path, seq }, Release }`; `CopyFailed` includes a failed `integrity_check` of the artifact, and `ArtifactUnconfirmed` leaves the file in place ([store-design §9.2](store-design.md#92-failure-cleanup)) | `From` core errors                                           |
+| shell       | `ClockError::UnresolvableTimezone`; `InvocationError`, one variant per source, plus `ConfigDocument { path, io }`, `TzSet` (D16), and `InspectionFailed { observation: Option<ObservationNumber>, failure }`               | `From` every source error **except** `InspectionFailure`     |
+
+`thiserror` is used in the three library crates. No type-erased error crosses a crate boundary. No error enum is
+`#[non_exhaustive]`, because every crate has `publish = false` and exhaustive matches in the shell force every new
+failure to be presented.
+
+| [Section 14](technical-proposal.md#14-failure-handling-principles) principle | Mechanism                                                                                                                         |
+|----------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| 1. No effect before validation | `Store::open` takes a `ResolvedDirectory`, which only a validated `Configuration` provides                                      |
+| 2. No partial results      | Operations return `Result<Report, InvocationError>`; `BackupArtifact` is built only after `close()` succeeds                      |
+| 3. Inspection failure is evidence | No `From<InspectionFailure> for InvocationError`; the failure variant carries the observation number, so `?` cannot report it before it is stored |
+| 4. Refusal over repair     | Decoding goes only through core constructors; core value types do not implement `Default`                                        |
+| 5. Defects interrupt       | No `catch_unwind`, no "internal error" variant; invariant breaches panic                                                         |
+| 6. Failures are specific   | Every variant carries its resource: path, setting, observation number, or step with operating-system code                         |
+
+---
+
+## 6. Containment of Windows-specific code
+
+| Crate       | Windows-specific content                              | Gating                                       | Testable on any host                       |
+|-------------|-------------------------------------------------------|----------------------------------------------|--------------------------------------------|
+| core        | None                                                  | `forbid(unsafe_code)`, no target-dependent `cfg`, `disallowed-methods` | All                                  |
+| inspection  | `reader`                                              | `cfg(windows)` module and target dependency   | `raw`, `translate` (`cfg(any(windows, test))`) |
+| persistence | Share mode of the backup destination ([store-design §9](store-design.md#9-backup)) | `cfg(windows)` around `OpenOptionsExt::share_mode` only | All except the facts of assumption A-7 |
+| shell       | `SystemNetwork`, `USERPROFILE`, system time-zone read | `cfg(windows)` in `sources` and `main`        | All of `run()` through the fakes           |
+
+---
+
+## 7. Invocation flow
+
+| Stage ([Section 10.2](technical-proposal.md#102-order-of-work))       | Owner                                                                                      | Operations                                 |
+|-----------------------------------------------------|--------------------------------------------------------------------------------------------|--------------------------------------------|
+| 1a. Read the working, profile, and executable directories and whether `TZ` is set | `rollcall::environment` (`HostEnvironment::read` in `main`)              | all                                        |
+| 1b. Refuse when `TZ` is set (D16)                   | `rollcall::invocation`                                                                     | all                                        |
+| 1c. Locate and read the configuration document (D2) | `rollcall::invocation`                                                                     | all                                        |
+| 1d. Parse, validate, resolve every directory        | `rollcall_core::config`, `rollcall_core::paths`                                            | all                                        |
+| 1e. Validate operation inputs                       | `rollcall::cli` → `rollcall_core::calendar`, `rollcall_core::paths`                        | per operation                              |
+| 2. Capture the instant                              | `rollcall::sources::Clock`; `rollcall_core::time::local_date`                              | sample, diagnose, quarter summary, backup  |
+| 3. Inspect, then classify                           | `NetworkSource` → `rollcall_inspection::inspect` → `rollcall_core::detection::classify`    | sample, diagnose                           |
+| 4. Open the store                                   | `rollcall_persistence::Store::open`                                                        | all except diagnose                        |
+| 5. Perform the operation                            | `rollcall::ops::*` → `Store` methods and `rollcall_core::report::assemble_*`               | —                                          |
+| 6. Release resources, deliver the result            | `Store::close`, `rollcall::present`, `main` → `ExitCode`                                   | all                                        |
+
+Classification completes before the store opens, so a sample never holds the store open while waiting on the operating
+system. In stage 5 of a sample, `append_observation` returns the observation number and the day's counts from one
+transaction; on an inspection failure the shell then returns `InspectionFailed { observation: Some(n), .. }`.
+
+---
+
+## 8. Objections to the proposal's architecture
+
+| # | Flaw                                                                                                                                                                         | Basis                                                                                                                                                   | Premise                                                                                     | Consequence                                                                                                                                 | Reversibility                               |
+|---|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| 1 | The declared time library does not read exactly "the host's timezone rules" (§2.3). `TimeZone::system()` falls back to `Etc/Unknown` instead of failing, and `Zoned::now()` uses it; `TimeZone::try_system()` consults the `TZ` environment variable before the Windows timezone setting. | Verified: `jiff-1.1.1/src/tz/timezone.rs:334` and the fallback that follows; `try_system()` at line 402; `jiff-1.1.1/src/tz/system/mod.rs:184–195`. `jiff = "1.0.1"` resolves to 1.1.1. Proposal §3.3 principle 5, §8. | A code path calls the API without the `try_` prefix, or a scheduled task's environment and a terminal's environment differ in `TZ`. | UTC offsets, or offsets that differ between invocations on one host, are stored permanently in append-only evidence, violating principle 5. | Costly to reverse (append-only records)     |
+| 2 | Directory resolution is placed in the core (§12.1), but `std::path` semantics depend on the build target; rule 4 (§11.2) does not classify root-relative (`\dir`), drive-relative (`C:dir`), or UNC paths. | Inferred from the `std::path` documentation; §3.4 (SC-6), §3.3.                                                                                              | At least one development computer is not Windows.                                          | Core tests diverge by host, or ambiguous path forms are guessed, violating principle 5.                                                     | Reversible                                  |
+| 3 | The dependency rules (§12.2) and component restrictions (§12.1) are enforced only by review.                                                                         | Verified: Cargo allows any workspace member to declare any dependency.                                                                                  | No continuous-integration check exists.                                                     | A dependency on `rusqlite` outside persistence, or an edge between persistence and inspection, can merge.                                  | Reversible                                  |
+| 4 | A workflow with no Windows job leaves the Windows reader and the Windows targets of SC-6 untested.                                                                          | Verified: `.github/workflows/ci.yml:20–21` on `main` (`runs-on: ubuntu-latest`); branch listing.                                                         | The required jobs run on Linux only.                                                         | The Windows reader and the Windows build go untested.                                                                                       | Reversible                                  |
+
+Mitigations in this design: the root `clippy.toml` bans the fallback APIs of objection 1 ([Section 3.4](#34-rollcall-invocation-shell)), and
+D16 refuses an invocation in which `TZ` is set ([ADR 002](decisions/002-jiff-chosen-for-time.md)); `paths` implements the Windows path grammar explicitly for objection 2
+([Section 3.1](#31-rollcall-core)) and D6 rejects the ambiguous forms; step S2 adds the dependency-edge check for
+objection 3, and step S3 the Windows job matrix for objection 4 ([Section 10](#10-scaffolding-order)). CI runs on
+Windows only (O1), so the explicit grammar, not CI, prevents objection 2's divergence on another development computer.
+
+---
+
+## 9. Decisions
+
+| ID  | Subject                                                                                  | Proposal        | Decision                                                                                              |
+|-----|------------------------------------------------------------------------------------------|-----------------|-------------------------------------------------------------------------------------------------------|
+| O1  | Operating systems of the development computers                                           | SC-6 (§3.4)     | Every required CI job runs on Windows: the three Windows jobs of `origin/ci/windows-matrix`. The non-required `mutants`, `fuzz`, and `properties-deep` jobs run on `ubuntu-latest` ([test-plan §8.1](test-plan.md#81-job-matrix)). Rollcall ships only for Windows 11 (N-7), and CI is the source of truth, so a test that passes only off Windows proves nothing about the shipped program. Development on other computers is possible and is not checked |
+| O2  | Third-party crate for file identity, or omission of the check                            | §9.4, §12.1     | Neither. Hold the created file open with `FILE_SHARE_READ \| FILE_SHARE_WRITE` (safe `std::os::windows::fs::OpenOptionsExt::share_mode`) for the whole copy, and check its header through that handle ([store-design §9](store-design.md#9-backup)) |
+| D1  | Component that reads the timezone rules                                                  | §8, §12.1       | The shell's `SystemClock`, as part of reading the clock                                              |
+| D2  | Component that parses the configuration text, and its format                             | §12.1, §19      | The core parses TOML through `serde` and `toml`. `--config <path>` is optional; without it the document is `rollcall.toml` beside the executable, and a missing file fails with the path checked. Relative directories in the document resolve against its directory ([§11](technical-proposal.md#11-configuration)) |
+| D3  | Report every configuration violation or only the first                                   | §11.2           | Every violation                                                                                       |
+| D4  | Encoding of the matching-rules version                                                   | §2.4            | Positive `u32` mapped to `enum MatchingRulesVersion` through `TryFrom<u32>`, no wildcard; never reused; an unknown value is an invalid stored value. A new version needs no store structure change ([store-design §13](store-design.md#13-evolution)) |
+| D5  | Representation of inspection step identifiers                                            | §2.4            | Opaque text owned by the inspection crate, validated by core newtype `InspectionStep`: 1–64 bytes of `[a-z0-9_.-]` (bounds arbitrary; they give decoding a rule to check). A step once emitted is never renamed; the grammar is only ever widened |
+| D6  | Root-relative, drive-relative, and UNC directory settings; profile-reference syntax       | §11.2           | A setting may begin with `~` or `%USERPROFILE%` (letter case ignored), followed by `\` or `/` and a relative path; it resolves against `HostPaths.profile_dir`, and fails when that is `None`. The token is recognized only at the start; no other variable is expanded, and any other `%…%` token is rejected with an error that names the two recognized tokens. A bare token, `~user`, and a token with no separator after it are rejected. Root-relative (`\dir`), drive-relative (`C:dir`), and device (`\\.\`) paths are rejected. UNC paths, including `\\?\UNC\`, are rejected for the store directory (§9.1) and accepted for the backup directory and a per-invocation backup destination |
+| D7  | Operating-system text that is not valid UTF-16                                           | §2.4            | `OsText(Box<[u16]>)`, stored as UTF-16LE code units; never substitute U+FFFD. Matching-rules v1 must state that ill-formed text is malformed (D19) |
+| D8  | Local date stored, or derived at read                                                    | §8, §19         | Stored as ISO-8601 text; computed only by `rollcall_core::time::local_date`; rechecked on every read, including reports; never derived in SQL |
+| D9  | Result of a sample whose inspection failed                                               | §5.1, §6.5      | The failure and its observation number. `append_observation` returns the counts in either case; whether the result shows them is a result-format decision |
+| D10 | Behavior of the binary on hosts other than Windows                                       | N-7 (§3.2), SC-6 (§3.4) | Libraries compile everywhere; `main` exits with an unsupported-platform failure                  |
+| D11 | Store file name within the store directory                                               | §9.1            | The persistence constant `rollcall.sqlite3`                                            |
+| D12 | Bounded waiting time for store access                                                    | §19             | An invocation deadline of 10,000 ms, a persistence constant; SQLite's busy timeout is per statement, so it is reset to the remaining time before each statement that can wait ([store-design §7.2](store-design.md#72-bounded-wait-d12)) |
+| D13 | Creation of a missing backup destination directory                                       | §5.4, §9.1      | Refuse; Section 9.1 creates only the store directory                                                  |
+| D14 | Application of rule 4 to a per-invocation backup destination                             | §11.1, §11.2    | Yes, through `rollcall_core::paths`                                                                   |
+| D15 | Library selection                                                                        | §12.4, §19      | Keep `clap`, `thiserror`, `jiff`; add `serde` (`derive`) and `toml` to the core (D2); add `rusqlite = "=0.44.0"` (`bundled`), `libsqlite3-sys = "=0.41.0"`, and `windows-sys`. sqlx is rejected ([store-design §2](store-design.md#2-persistence-client)). Test-only: `proptest` (also optional in core behind `test-util`), `proptest-state-machine`, `tempfile`, `serde_json` ([test-plan §10.3](test-plan.md#103-shared-test-support), [§10.9](test-plan.md#109-dependency-edge-check)) |
+| D16 | Treatment of the `TZ` environment variable (objection 1)                                 | §2.3, §8        | Refuse. When `HostEnvironment.tz_set` is true, stage 1 fails with `InvocationError::TzSet` before the clock, the network, or the store is read; `SystemClock` then reads the Windows setting through `TimeZone::try_system()`. jiff is the only time library ([ADR 002](decisions/002-jiff-chosen-for-time.md)) |
+| D17 | Validity of an empty adapter-exclusion text                                              | §2.4            | Reject: it would exclude every adapter whose name or kind is empty                                    |
+| D18 | Empty manual-correction reason                                                           | §2.5            | Normalize empty input to an absent reason                                                             |
+| D19 | Matching-rules v1 treatment of ill-formed UTF-16 suffixes, and the definition of whitespace in patterns | §2.4 | Ill-formed text is malformed and matches no pattern; whitespace definition undecided (Unicode `White_Space` or ASCII). Fix both before v1 stores observations (R-4) |
+| D20 | Layout of the distributable                                                              | §11.1, §19      | Flat. One zip per target triple holds `rollcall.exe`, `rollcall.example.toml`, `README.txt`, and the license files at its root, with no top-level folder, and never a `rollcall.toml`. The user unpacks it into a per-user folder such as `%LOCALAPPDATA%\Programs\rollcall` (no elevation, G-6) and upgrades by extracting over that folder, never deleting it, which would delete the configuration. The store directory must lie outside it. `cargo install` is not a channel, because its default configuration would sit in `~\.cargo\bin`; winget, an installer, checksums, and signing are deferred to a release design. Rollcall must run in place: started through a hard link, it looks beside the link (measured on 2026-12-11 by a probe program on a Windows 11 Home 10.0.26300 host, rustc 1.100.0, whose `std::env::current_exe` returned the link's path). Behavior through a symbolic link is unknown. No environment variable names the configuration, because environment differs between scheduled and terminal invocations |
+
+---
+
+## 10. Scaffolding order
+
+Each step leaves `cargo build --workspace --locked` and `cargo test --workspace --locked` passing.
+
+| Step | Action                                                                                         | Property that holds afterward                               |
+|------|------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
+| S1   | Convert to a virtual manifest; move the package to `crates/rollcall`                           | Binary name `rollcall` unchanged                            |
+| S2   | Add the three library crates with the Section 12.2 edges, lints, and `clippy.toml`; the dependency-edge test ([test-plan §10.9](test-plan.md#109-dependency-edge-check)) | `cargo tree` equals the Section 12.2 graph; forbidden edges fail `cargo test` |
+| S3   | Continuous integration: the Windows matrix (O1)                                                 | Every required job runs the edge test                       |
+| S4   | Core types and rules, with `todo!()` scaffolds                                                 | Core tests pass on the three Windows jobs                   |
+| S5   | Inspection: `raw` and `translate`, then `reader`                                               | Translation tests pass on the three Windows jobs            |
+| S6   | Persistence per [`store-design.md`](store-design.md); adding `rusqlite` changes `Cargo.lock` in a `build` commit | Store tests pass on the three Windows jobs                  |
+| S7   | Shell operations with fake clock and network                                                   | All eleven operations exercised on any host                 |
+
+---
+
+## 11. Expected change cost
+
+A model, not a measurement: no domain code exists. One touched module counts as one unit.
+
+| Change                                         | Modules touched | Crates touched |
+|------------------------------------------------|-----------------|----------------|
+| New matching-rules version                     | 2               | 1              |
+| Translation change (A-2 or A-4 false)          | 1–2             | 1              |
+| New profile-directory source (A-5 false)       | 1               | 1              |
+| Restore operation (Q-5)                        | 5               | 3              |
+| Alternative-profile audit operation (Q-2)      | 5–6             | 3              |
+| Store structure change                         | 3               | 1              |
+| Failure classification and exit statuses       | 2–3             | 1–2            |
+| Command-line or result-format change           | 1–2             | 1–2            |
+| New configuration setting                      | 2–3             | 1–2            |
+| New detection signal (N-5)                     | 6               | 3              |
+
+A single crate with the same modules yields the same counts; the crate split changes enforcement, not change cost.
+Result-format changes in `rollcall_core::report` recompile all four crates; the build-time cost is unmeasured.

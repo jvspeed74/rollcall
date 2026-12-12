@@ -2,14 +2,25 @@
 
 | Purpose                                                   | Command                                                               |
 |-----------------------------------------------------------|-----------------------------------------------------------------------|
-| Build                                                     | `cargo build --workspace`                                             |
-| Test                                                      | `cargo test --workspace`                                              |
+| Build                                                     | `cargo build --workspace --locked`                                    |
+| Test                                                      | `cargo test --workspace --locked`                                     |
 | Count the `todo!()` sites left, in library code and tests | `cargo clippy --workspace --tests -- -W clippy::todo`                 |
 | Run only the scaffolded tests                             | `cargo test --workspace -- --ignored`                                 |
 | Format check                                              | `cargo fmt --all --check`                                             |
 | Lint, with warnings denied                                | `cargo clippy --workspace --all-targets --locked -- -D warnings`      |
 | Documentation build, with warnings denied                 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` |
 | Enable the pre-commit hook, once per clone                | `git config core.hooksPath .githooks`                                 |
+
+---
+
+## Documents
+
+- Write everything under `docs/` as current fact: state the rule as it holds, never the change that produced it or a
+  pending one (no "now", "no longer", "until X merges", "retired", "resolved"). Git history and commit messages record
+  the change. Evidence tied to a date, such as a repository state "as read on" a date, keeps that date.
+- When a question, objection, or decision is settled, delete the entry if it only records the settlement, along with
+  references to it; otherwise state the decision or mechanism it carries, without a "resolved" label. Keep the IDs
+  of entries that remain, so cross-references hold.
 
 ---
 
