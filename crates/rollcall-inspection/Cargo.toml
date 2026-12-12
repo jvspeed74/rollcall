@@ -1,0 +1,18 @@
+[package]
+name = "rollcall-inspection"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rollcall-core = {
+    path = "../rollcall-core"
+}
+
+[lints.clippy]
+undocumented_unsafe_blocks = { level = "deny" }
+multiple_unsafe_ops_per_block = { level = "deny" }
+
+[lints.rust]
+unsafe_code = { level = "deny" }
+unsafe_op_in_unsafe_fn = { level = "deny" }

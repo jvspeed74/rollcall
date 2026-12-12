@@ -1,0 +1,13 @@
+[package]
+name = "rollcall-persistence"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rollcall-core = {
+    path = "../rollcall-core"
+}
+
+[lints]
+workspace = true
