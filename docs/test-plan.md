@@ -959,8 +959,8 @@ that bound is arbitrary. Mutant counts and durations are unknown until S4 code e
 
 - The three `lint-build-test` contexts are required. No workflow carrying a required context has a path filter. A
   required check skipped by a path filter never reports, and the pull request stays blocked.
-- The three `lint-build-test` contexts that `main`'s protection already requires are exactly the jobs of
-  `ci/windows-matrix`, so merging that branch makes the required set and the defined jobs agree (T-1).
+- The required contexts are exactly the three `lint-build-test` jobs of Section 8.1, which `ci/windows-matrix`
+  defines (T-1).
 
 ### 8.10 Cost
 
@@ -1292,7 +1292,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 
 | ID   | Flaw | Basis | Premise | Consequence | Reversibility | Status |
 |------|------|-------|---------|-------------|---------------|--------|
-| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. | Reversible | Resolved by O1: merge #6 as it stands. Its three jobs are the required set, and the Linux job is retired |
+| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. | Reversible | Resolved (O1): the required set is the three Windows jobs that `ci/windows-matrix` defines (Section 8.9) |
 | T-2  | The required test step can pass vacuously: with 0 tests today, and with `#[ignore]` scaffolds through S4–S7. | Verified: 0 tests in 3 runs (executed); `AGENTS.md:7–8`; `ci.yml:48` does not run ignored tests | Scaffolds are `#[ignore]`, as `AGENTS.md` describes | Green required checks assert no behavior. | Reversible | Open: Section 8.5 |
 | T-3  | Persistence has no fault-injection or interleaving seam. The backup failure branches cannot be reached through the public API: `CopyFailed` cleanup, `CopyAndRemovalFailed`, `ArtifactUnconfirmed`, `ReservationNotConfirmed`, and `Release`. Neither can the pinned-path window, nor a deterministic test of §9.2 item 3. | Inferred: [codebase-design §3.3](codebase-design.md#33-rollcall-persistence) runs the backup steps in one function, and [§4](codebase-design.md#4-seams-between-the-core-and-inputoutput) lists no persistence seam; `VACUUM INTO` and `integrity_check` cannot be made to fail from outside on demand | No test-only hook is added | The branches that implement "remove that file and no other" ship untested. A defect there deletes a file Rollcall did not create (O-3: irreversible). | Reversible | Resolved in design (Section 10.5): `pub(crate)` trait `BackupSteps` and `record_view_with_hook`, both on the production path |
 | T-4  | The 10,000 ms invocation deadline is a constant with no override. | Inferred from [store-design §7.2](store-design.md#72-bounded-wait-d12) ("a persistence constant") | Tests reach the deadline through the public API | Each of the 4 deadline-reaching tests of Section 5.3 waits at least 10,000 ms, and up to about 11,000 ms by the measured overshoot: about 44 s in all instead of about 13 s with $D = 3{,}000$ ms (inferred). The alternative is fewer contention tests. | Reversible | Resolved in design (Section 10.5): `pub(crate) Store::open_with_deadline` |
