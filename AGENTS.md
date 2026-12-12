@@ -13,6 +13,14 @@
 
 ---
 
+## Documents
+
+- Write everything under `docs/` as current fact: state the rule as it holds, never the change that produced it or a
+  pending one (no "now", "no longer", "until X merges", "retired"). Git history and commit messages record the change.
+  Evidence tied to a date, such as a repository state "as read on" a date, keeps that date.
+
+---
+
 ## Commits and pull requests
 
 **Pull requests.**
