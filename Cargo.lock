@@ -139,6 +139,27 @@ name = "rollcall"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "rollcall-core",
+ "rollcall-inspection",
+ "rollcall-persistence",
+]
+
+[[package]]
+name = "rollcall-core"
+version = "0.1.0"
+
+[[package]]
+name = "rollcall-inspection"
+version = "0.1.0"
+dependencies = [
+ "rollcall-core",
+]
+
+[[package]]
+name = "rollcall-persistence"
+version = "0.1.0"
+dependencies = [
+ "rollcall-core",
 ]
 
 [[package]]

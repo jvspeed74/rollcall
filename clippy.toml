@@ -1,0 +1,4 @@
+disallowed-methods = [
+    "jiff::Zoned::now",
+    "jiff::tz::TimeZone::system"
+]

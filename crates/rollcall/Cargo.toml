@@ -6,3 +6,15 @@ publish.workspace = true
 
 [dependencies]
 clap.workspace = true
+rollcall-core = {
+    path = "../rollcall-core"
+}
+rollcall-inspection = {
+    path = "../rollcall-inspection"
+}
+rollcall-persistence = {
+    path = "../rollcall-persistence"
+}
+
+[lints]
+workspace = true

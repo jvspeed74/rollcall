@@ -25,7 +25,8 @@ naming `crate::persistence::*`.
 ```
 Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], exclude = ["fuzz"], resolver = "3",
                                 [workspace.package], [workspace.dependencies],
-                                [workspace.lints] with check-cfg = ['cfg(fuzzing)'] (test-plan §10.6)
+                                [workspace.lints] with unsafe_code = "forbid" and check-cfg = ['cfg(fuzzing)']
+                                (test-plan §10.6), inherited by every crate except rollcall-inspection
 crates/rollcall-core/           Decision core        (§12.1)
 crates/rollcall-inspection/     Network inspection   (§12.1)
 crates/rollcall-persistence/    Persistence          (§12.1)
@@ -143,7 +144,9 @@ The invariants these types carry, and which of them the database also enforces, 
 
 **Enforcement.**
 
-- `#![forbid(unsafe_code)]`.
+- `unsafe_code = "forbid"`, inherited from `[workspace.lints]` through `[lints] workspace = true`. The rule sits in
+  the manifest rather than in a `#![forbid]` attribute because a `[lints]` table applies to every target of the
+  package, `tests/` included, and an attribute covers only the crate it is written in.
 - `crates/rollcall-core/clippy.toml` sets `disallowed-methods` for `std::time::SystemTime::now`,
   `std::time::Instant::now`, `jiff::Timestamp::now`, `jiff::Zoned::now`, `jiff::tz::TimeZone::system`,
   `jiff::tz::TimeZone::try_system`, `std::env::var`, `std::env::var_os`, and `std::env::current_dir`, and
@@ -168,7 +171,10 @@ The invariants these types carry, and which of them the database also enforces, 
 
 - `[lints]`: `unsafe_code = "deny"` (so that `reader` can carry a module-level `allow`),
   `unsafe_op_in_unsafe_fn = "deny"`, `clippy::undocumented_unsafe_blocks = "deny"`,
-  `clippy::multiple_unsafe_ops_per_block = "deny"`, matching the lints of branch `ci/windows-platform-probe`.
+  `clippy::multiple_unsafe_ops_per_block = "deny"`, matching the lints of branch `ci/windows-platform-probe`. The
+  crate does not inherit `[workspace.lints]`, because Cargo rejects a `[lints]` table that both inherits and adds
+  entries. A lint in `[workspace.lints]` reaches this crate only when this table repeats it; the `cfg(fuzzing)`
+  declaration is not repeated, because the crate has no fuzzing code.
 - `windows-sys` is declared only under `[target.'cfg(windows)'.dependencies]`.
 
 ### 3.3 `rollcall-persistence`
@@ -176,7 +182,7 @@ The invariants these types carry, and which of them the database also enforces, 
 [`store-design.md`](store-design.md) specifies the store this crate owns: the record model, DDL, open sequence,
 connection settings, transactions, backup mechanism, and queries.
 
-- `#![forbid(unsafe_code)]`; `rusqlite = "=0.44.0"` with `bundled`, and `libsqlite3-sys = "=0.41.0"` (SQLite 3.55.0),
+- `unsafe_code = "forbid"`, inherited from `[workspace.lints]`; `rusqlite = "=0.44.0"` with `bundled`, and `libsqlite3-sys = "=0.41.0"` (SQLite 3.55.0),
   pinned so that the engine behavior of [Section 13.3](technical-proposal.md#133-storage-facts) holds for the copy that
   runs ([Section 12.4](technical-proposal.md#124-technology-choices)). The persistence crate is synchronous: it uses no
   async runtime and spawns no thread ([store-design §2](store-design.md#2-persistence-client)).
@@ -217,7 +223,7 @@ in a temporary directory.
 | `present`, `error`                             | Presentation of results and failures; `InvocationError`, `ClockError`                                                                |
 | `tests/`                                       | `invocation/` (one binary: harness, operations, least access, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store, on any host                                              |
 
-`#![forbid(unsafe_code)]`. A root `clippy.toml` bans `jiff::Zoned::now` and `jiff::tz::TimeZone::system`
+`unsafe_code = "forbid"`, inherited from `[workspace.lints]`. A root `clippy.toml` bans `jiff::Zoned::now` and `jiff::tz::TimeZone::system`
 (see objection 1 in [Section 8](#8-objections-to-the-proposals-architecture)).
 
 ---
