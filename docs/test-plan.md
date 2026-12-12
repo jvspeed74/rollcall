@@ -42,11 +42,10 @@ suite is therefore an estimate or an inference, never a measurement.
   of I19's range (Section 4.8.4).
 - **Runner.** `cargo test`, the command that `AGENTS.md`, the pre-commit hook, and CI already use. A vacuity guard
   makes a CI test step fail when a test binary the plan expects to hold tests lists none (Section 8.5).
-- **CI.** Four required jobs:
+- **CI.** Three required jobs, all on Windows (O1):
   - Windows ARM64, native;
   - Windows x64, emulated on ARM64;
-  - Windows Server 2025 x64, native;
-  - Linux x64 (O1).
+  - Windows Server 2025 x64, native.
 
   The dependency-edge check runs as an ordinary test from S2. Coverage is reported with no threshold. Mutation
   testing gates zero missed mutants in the *decision modules* (defined in Section 8.7) and covers only changed code.
@@ -92,12 +91,12 @@ suite is therefore an estimate or an inference, never a measurement.
 
 **Defined term: host requirement.**
 
-- **Criterion.** A test is **any host** when it compiles, runs, and expects the same result on
-  `x86_64-unknown-linux-gnu` and on the three Windows targets of Section 8.1. A test is **Windows** when it is compiled
-  only under `cfg(windows)` or depends on a Windows facility.
+- **Criterion.** A test is **any host** when it is not gated on the target and expects the same result on every
+  target that compiles it. A test is **Windows** when it is compiled only under `cfg(windows)` or depends on a Windows
+  facility.
 - **Scope.** Every test in this plan.
-- **Rationale.** SC-6 requires the rules and translation to pass "on every development computer", and O1 recommends a
-  Linux job. A test marked "any host" is therefore run on Linux as evidence of host independence.
+- **Rationale.** The label records which tests a developer can run off Windows. CI runs every test on the three
+  Windows targets of Section 8.1 only (O1), so host independence is a design property, not a checked one.
 
 | Level                          | Definition in this workspace                                                                                       | Sees                                                    | Crates                                    |
 |--------------------------------|--------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------|
@@ -450,7 +449,7 @@ Matching-rules versioning gets two tests:
 
 - `date_range_rejects_inverted` and `correction_bounds_rejects_inverted`. `correction_reason_empty_input_is_absent`
   (D18).
-- `paths_*`, table-driven, with identical expected results on Linux and Windows (objection 2 of
+- `paths_*`, table-driven, with expected results that do not depend on the build target (objection 2 of
   [codebase-design §8](codebase-design.md#8-objections-to-the-proposals-architecture)):
   - `C:\data`, `\\server\share\data`, and `\\?\C:\data` are absolute;
   - `data` resolves to `HostPaths.working_dir\data`;
@@ -739,7 +738,8 @@ started by self re-execution (Section 10.8), inside the `invocation` binary. The
 
 **Binary (L5).**
 
-- `binary_reports_unsupported_platform` (Linux; D10): a nonzero exit status.
+- `binary_reports_unsupported_platform` (non-Windows; D10): a nonzero exit status. No CI job runs it (O1); it runs
+  only when a developer tests off Windows.
 - `binary_diagnose_runs_with_real_sources` (Windows): exit success, and the store directory is still absent.
 
 The exit-status values and the output text belong to `rust-cli-engineer`.
@@ -810,17 +810,17 @@ The exit-status values and the output text belong to `rust-cli-engineer`.
 | `lint-build-test (aarch64-pc-windows-msvc, windows-11-arm, native)` | `windows-11-arm` | `aarch64-pc-windows-msvc`   | native    | SC-6, ARM64                                    | yes      |
 | `lint-build-test (x86_64-pc-windows-msvc, windows-11-arm, emulated)` | `windows-11-arm` | `x86_64-pc-windows-msvc`   | emulated  | SC-6, x64 on Windows 11                        | yes      |
 | `lint-build-test (x86_64-pc-windows-msvc, windows-2025, native)`   | `windows-2025`   | `x86_64-pc-windows-msvc`    | native    | A-4 stand-in (Server 2025)                     | yes      |
-| `lint-build-test (x86_64-unknown-linux-gnu)`                       | `ubuntu-latest`  | `x86_64-unknown-linux-gnu`  | native    | SC-6 "every development computer" (O1)         | yes      |
 | `reader-controlled`                                                | both Windows runners | native target             | native    | A-2 mapping on each run                        | no       |
 | `coverage`                                                         | `windows-2025`   | `x86_64-pc-windows-msvc`    | native    | Section 8.6                                    | no       |
 | `mutants`                                                          | `ubuntu-latest`  | Linux                       | native    | Section 8.7                                    | no       |
 | `fuzz` (scheduled)                                                 | `ubuntu-latest`  | Linux                       | native    | Section 8.8                                    | no       |
 | `properties-deep` (scheduled)                                      | `ubuntu-latest`  | Linux                       | native    | Section 4.8.3                                  | no       |
 
-The first three rows are `origin/ci/windows-matrix` as it stands. The fourth keeps `main`'s existing job name, so its
-context string does not change. Clippy and rustdoc run on every target, because the `cfg(windows)` code in `reader`,
-`sources`, and `share_mode`, and the `cfg(not(windows))` path of `main` (D10), are each compiled and linted only on
-their own targets. `cargo fmt --all --check` runs once, in the Linux job.
+The first three rows are `origin/ci/windows-matrix` as it stands. No required job runs on Linux (O1): Rollcall ships only for
+Windows 11 (N-7), and CI is the source of truth. Clippy and rustdoc run on every target, because the `cfg(windows)`
+code in `reader`, `sources`, and `share_mode` is compiled and linted only on Windows targets. The `cfg(not(windows))`
+path of `main` (D10) is therefore compiled by no CI job. `cargo fmt --all --check` runs in every job, as
+`origin/ci/windows-matrix` has it.
 
 `reader-controlled` becomes required after 20 consecutive successful runs on `main`. The count is arbitrary. The
 probe needed up to 30 s for injected suffixes to become visible (`windows-platform-probe.yml:153–158`), which is the
@@ -828,10 +828,10 @@ nondeterminism this waiting period guards against.
 
 ### 8.2 Gates
 
-Every job runs the commands of `AGENTS.md` and `.githooks/pre-commit` verbatim, with `--target` added on Windows:
+Every job runs the commands of `AGENTS.md` and `.githooks/pre-commit` verbatim, with `--target` added:
 
 ```
-cargo fmt --all --check                                                   # Linux job only
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo build --workspace --locked
@@ -841,7 +841,7 @@ cargo test --workspace --locked
 ### 8.3 Dependency-edge check (S2)
 
 The check is an ordinary test, `workspace_dependency_graph_matches_section_12_2`. It therefore runs in `cargo test`
-locally, in the pre-commit hook, and in all four jobs with no separate CI step. The test runs
+locally, in the pre-commit hook, and in all three required jobs with no separate CI step. The test runs
 `cargo metadata --format-version 1 --no-deps --locked --offline` and applies these rules:
 
 | Rule                                                                                                                      | Source                                                                        |
@@ -952,16 +952,15 @@ that bound is arbitrary. Mutant counts and durations are unknown until S4 code e
 
 ### 8.9 Required checks
 
-- The four `lint-build-test` contexts are required. No workflow carrying a required context has a path filter. A
+- The three `lint-build-test` contexts are required. No workflow carrying a required context has a path filter. A
   required check skipped by a path filter never reports, and the pull request stays blocked.
-- `ci/windows-matrix` must merge together with the Linux job, in one change, so that the required set and the defined
-  jobs agree (T-1).
+- The three `lint-build-test` contexts that `main`'s protection already requires are exactly the jobs of
+  `ci/windows-matrix`, so merging that branch makes the required set and the defined jobs agree (T-1).
 
 ### 8.10 Cost
 
 Measured with an empty crate:
 
-- Linux: 22 s.
 - Windows: 43–58 s per job.
 
 Unmeasured:
@@ -969,8 +968,8 @@ Unmeasured:
 - the build time of the bundled SQLite C source on each target;
 - the debug-build cost of the persistence tests;
 - the duration of the exhaustive tables and properties of Section 4.8 on the emulated x64 job. That job is the
-  slowest required job with an empty crate: 58 s, against 55 s, 43 s, and 22 s for the other three (measured, runs
-  45204228064 and 48841737393).
+  slowest required job with an empty crate: 58 s, against 55 s and 43 s for the other two (measured, run
+  45204228064).
 
 Inferred: the bounded-wait tests each take 3,000–5,500 ms, and they run in parallel within their binary. Measure all
 of these at S6 before adjusting the matrix.
@@ -982,9 +981,9 @@ of these at S6 before adjusting the matrix.
 | Step | Tests that land with it                                                                                                                                                             | Gate afterward                                     |
 |------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|
 | S1   | None. The 0-test baseline is accepted for this step only                                                                                                                            | Existing gates                                     |
-| S2   | `workspace_dependency_graph_matches_section_12_2` with its fixture tests and the rules of Section 10.9. The check lands at S2, because "`cargo tree` equals the Section 12.2 graph" is S2's postcondition | Edge test passes on Linux and Windows              |
-| S3   | Four required jobs (Section 8.1); vacuity guard; required-check update (T-1)                                                                                                        | No vacuous pass                                    |
-| S4   | All of Section 5.1, including SC-3, the exhaustive tables of Section 4.8.4 in the core, and P-4, P-5, P-7, P-8, P-9, P-13, and P-15; doc tests; `test_util` and the `test-util` feature (Section 10.3); the `fuzz` package, outside the workspace, with F-3 (F-4 after D2); `mutants` and `properties-deep` jobs | Core binaries list $\ge 1$ test on all four jobs   |
+| S2   | `workspace_dependency_graph_matches_section_12_2` with its fixture tests and the rules of Section 10.9. The check lands at S2, because "`cargo tree` equals the Section 12.2 graph" is S2's postcondition | Edge test passes on the three Windows jobs         |
+| S3   | Three required Windows jobs (Section 8.1, O1); vacuity guard                                                                                                                         | No vacuous pass                                    |
+| S4   | All of Section 5.1, including SC-3, the exhaustive tables of Section 4.8.4 in the core, and P-4, P-5, P-7, P-8, P-9, P-13, and P-15; doc tests; `test_util` and the `test-util` feature (Section 10.3); the `fuzz` package, outside the workspace, with F-3 (F-4 after D2); `mutants` and `properties-deep` jobs | Core binaries list $\ge 1$ test on all three jobs  |
 | S5   | Section 5.2: `translate` and `raw` first, under `cfg(any(windows, test))` (Section 10.7), with P-10, then `reader` (L6) and `reader-controlled`                                                                                  | Translation tests on all jobs; reader on Windows   |
 | S6   | Section 5.3 in this order, each seam of Sections 10.5 and 10.6 landing with the code it exposes: codec (P-2, P-3, P-14, F-1, F-2), schema, open sequence, concurrency, observations and calendar (P-1, P-11, ISO date table), backup, interruption, Windows-only; `fuzz` and `coverage` jobs | Store tests on all jobs                            |
 | S7   | Section 5.4: harness (Section 10.4) and `HostEnvironment::new`, `resource_access_matches_section_5_5`, stage-order and stage-1 tests, the 11 operations, SC-2 (P-12 after D2), L5, system-source tests                      | All 11 operations at L4 on all jobs                |
@@ -1180,8 +1179,8 @@ pub mod fuzzing {
   `cfg(fuzzing)` raises `unexpected_cfgs` (executed), which the clippy gate's `-D warnings` turns into a failure.
 - **Compile check.** No required gate passes `--cfg fuzzing`. The daily fuzz job therefore first runs
   `RUSTFLAGS="--cfg fuzzing" cargo check -p rollcall-persistence --locked`, which compiled without warning in the
-  scratch workspace (executed). It moves into the Linux job if its added time, measured at S6, is at most 60 s
-  (arbitrary bound).
+  scratch workspace (executed). It moves into the `windows-2025` required job if its added time, measured at S6, is at
+  most 60 s (arbitrary bound).
 - **Seeds.** The binary `write_seeds` of the `fuzz` package writes the seed sets of Section 8.8, using
   `rollcall_core::test_util` and `rollcall_persistence::fuzzing`. It is not a `cargo test` test, because it writes into
   `fuzz/corpus/`.
@@ -1202,14 +1201,14 @@ pub mod fuzzing {
 - **Windows gating.** Windows-only tests sit in `#[cfg(windows)] mod windows`. Tests for other hosts, such as
   `binary_reports_unsupported_platform`, sit in `#[cfg(not(windows))]` modules. `#[cfg_attr(not(windows), ignore)]`
   is rejected for three reasons:
-  - the bodies call `cfg(windows)` items and would not compile on Linux;
+  - the bodies call `cfg(windows)` items and would not compile off Windows;
   - an ignored test counts against the release gate of Section 8.5;
-  - `cargo test --workspace -- --ignored` (`AGENTS.md`) would run them on Linux.
+  - `cargo test --workspace -- --ignored` (`AGENTS.md`) would run them off Windows.
 - **Inspection on other hosts.** `raw` and `translate` are declared `#[cfg(any(windows, test))]`. On a non-Windows
   build without tests they have no caller. rustc reports an unused `pub(crate)` function as `dead_code` (executed),
-  which fails the Linux clippy gate. Under `cfg(test)` they compile and run on every host.
-- **SC-6.** Core contains no target-dependent `cfg`, and translation tests compile on every host. Both therefore run
-  in all four required jobs.
+  which fails clippy with `-D warnings` on a non-Windows development computer. Under `cfg(test)` they compile and run
+  on every host.
+- **SC-6.** Core and translation tests run in all three required Windows jobs, one per supported configuration.
 - **Host-mutating reader test.** `[[test]] name = "reader_controlled"` with `required-features =
   ["host-mutation-tests"]` in `rollcall-inspection`. Its test also panics unless `ROLLCALL_HOST_MUTATION=1` is set,
   because `--all-features` enables every feature (AR-8). The `reader-controlled` job sets the variable, enables the
@@ -1270,7 +1269,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 
 - A new integration subject touches two files: the module and its `mod` line.
 - Rule 1 of Section 10.3 is enforced by review only.
-- Rot in the `fuzzing` wrappers is detected up to 24 h late until the compile check joins the Linux job.
+- Rot in the `fuzzing` wrappers is detected up to 24 h late until the compile check joins a required job.
 - `serde_json` adds packages to `Cargo.lock`; the count is measured at S2.
 
 **Open items.**
@@ -1289,7 +1288,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 
 | ID   | Flaw | Basis | Premise | Consequence | Reversibility | Status |
 |------|------|-------|---------|-------------|---------------|--------|
-| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. Once #6 merges, no Linux job exists, because that branch's `ci.yml:25–34` has none, so SC-6's first clause goes unchecked (codebase-design objection 4). | Reversible | Open: merge the matrix and the Linux job together, and require all four |
+| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. | Reversible | Resolved by O1: merge #6 as it stands. Its three jobs are the required set, and the Linux job is retired |
 | T-2  | The required test step can pass vacuously: with 0 tests today, and with `#[ignore]` scaffolds through S4–S7. | Verified: 0 tests in 3 runs (executed); `AGENTS.md:7–8`; `ci.yml:48` does not run ignored tests | Scaffolds are `#[ignore]`, as `AGENTS.md` describes | Green required checks assert no behavior. | Reversible | Open: Section 8.5 |
 | T-3  | Persistence has no fault-injection or interleaving seam. The backup failure branches cannot be reached through the public API: `CopyFailed` cleanup, `CopyAndRemovalFailed`, `ArtifactUnconfirmed`, `ReservationNotConfirmed`, and `Release`. Neither can the pinned-path window, nor a deterministic test of §9.2 item 3. | Inferred: [codebase-design §3.3](codebase-design.md#33-rollcall-persistence) runs the backup steps in one function, and [§4](codebase-design.md#4-seams-between-the-core-and-inputoutput) lists no persistence seam; `VACUUM INTO` and `integrity_check` cannot be made to fail from outside on demand | No test-only hook is added | The branches that implement "remove that file and no other" ship untested. A defect there deletes a file Rollcall did not create (O-3: irreversible). | Reversible | Resolved in design (Section 10.5): `pub(crate)` trait `BackupSteps` and `record_view_with_hook`, both on the production path |
 | T-4  | The 10,000 ms invocation deadline is a constant with no override. | Inferred from [store-design §7.2](store-design.md#72-bounded-wait-d12) ("a persistence constant") | Tests reach the deadline through the public API | Each of the 4 deadline-reaching tests of Section 5.3 waits at least 10,000 ms, and up to about 11,000 ms by the measured overshoot: about 44 s in all instead of about 13 s with $D = 3{,}000$ ms (inferred). The alternative is fewer contention tests. | Reversible | Resolved in design (Section 10.5): `pub(crate) Store::open_with_deadline` |
@@ -1318,7 +1317,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 | PT-14 | F-3 needs a libFuzzer `-max_len` above the default: with an empty corpus libFuzzer limits inputs to 4,096 bytes, while one `OsText` of 4,096 code units needs at least 8,192 bytes. | Source: libFuzzer documentation of `-max_len` (recalled, not re-fetched); the size follows from 2 bytes per code unit | F-3 runs with libFuzzer defaults and an empty corpus | F-3 never generates the long values it exists to cover, and its 300 s per day tests only the region S-1 already samples | Reversible | Resolved: `-max_len=65536` and 16 long seeds (Section 8.8); F-3 decodes a documented byte layout, so the seeds can be constructed (Section 4.8.5) |
 | AR-1 | Running each environment-variable test in its own process environment needs `std::env::set_var`, which is `unsafe` under edition 2024. | Verified: `Cargo.toml:16` `edition = "2024"`; Rust 2024 edition guide (source, not re-fetched) | Tests set the variable in their own process | `unsafe` blocks in shell test code, against §12.3 item 4 | Reversible | Resolved: self re-execution (Section 10.8) |
 | AR-2 | Core unit tests are `#[cfg(test)]` and `test_util` is `cfg(any(test, feature = "test-util"))`, so a rule that the core contains no `cfg` attribute at all forbids core unit tests. | Verified: [codebase-design §3.1](codebase-design.md#31-rollcall-core) and [§6](codebase-design.md#6-containment-of-windows-specific-code) | The rule is read literally | A reviewer applying it blocks S4 | Reversible | Resolved: codebase-design §3.1 and §6 forbid only target-dependent `cfg` (Section 10.10) |
-| AR-3 | `raw` and `translate` compiled on every host have no caller on non-Windows, non-test builds and raise `dead_code`, which the Linux clippy gate turns into a failure. | Verified: executed (rustc 1.100.0 warns on an unused `pub(crate)` fn); [codebase-design §3.2](codebase-design.md#32-rollcall-inspection); `ci.yml:37` `-D warnings` | `translate` is called only by `cfg(windows)` `inspect` | The Linux job fails from S5 onward, or a blanket `allow` is added | Reversible | Resolved: compiled under `cfg(any(windows, test))` (Section 10.7) |
+| AR-3 | `raw` and `translate` compiled on every host have no caller on non-Windows, non-test builds and raise `dead_code`, which clippy with `-D warnings` turns into a failure off Windows. | Verified: executed (rustc 1.100.0 warns on an unused `pub(crate)` fn); [codebase-design §3.2](codebase-design.md#32-rollcall-inspection); `ci.yml:37` `-D warnings` | `translate` is called only by `cfg(windows)` `inspect` | Clippy fails off Windows from S5 onward, or a blanket `allow` is added | Reversible | Resolved: compiled under `cfg(any(windows, test))` (Section 10.7) |
 | AR-4 | A `#[cfg(fuzzing)] pub use` of `pub(crate)` codec items does not compile; an undeclared `cfg(fuzzing)` warns under `-D warnings`; and no required gate compiles the cfg. | Verified: executed, E0364 and `unexpected_cfgs` | Entry points are re-exports | Codec visibility is raised to `pub`, or the clippy gate fails, or the entry point rots unseen | Reversible | Resolved: wrapper functions, `check-cfg`, and a compile check in the fuzz job (Section 10.6) |
 | AR-5 | A dev-only `rollcall-test-support` crate cannot serve the core's own L1 properties: its values have the types of a second compilation of `rollcall-core`. | Verified: executed, E0308 "expected `Thing`, found `core_x::Thing`" | Core properties stay at L1, as Section 4.8.1 assigns | P-4, P-5, P-7, P-9, and P-15 move to L2, which needs every item they touch to be public, or the strategies are copied | Reversible | Resolved: the `test-util` feature (Section 10.3) |
 | AR-6 | `test-util` is on for every target of a command that builds dev targets, including the `rollcall` binary that L5 runs. L5's binary has a different feature set from the release binary. | Verified: executed, `cargo build --workspace --all-targets` compiled core once with `feature="test-util"`; `--release -p` and `--release --workspace` without it | `test_util` changes an existing item's behavior | L5 passes on a binary that behaves differently from the shipped one | Reversible | Accepted with the additivity rule (10.3 rule 2) and the edge rule (10.9) |
@@ -1360,7 +1359,7 @@ The answer has three parts:
 | 10 | Placement of shared fixtures and seams                                                                                                    | Resolved: Section 10     | —                                               |
 | 11 | Does `Swatinem/rust-cache` key on the toolchain and `Cargo.lock`, as the matrix assumes?                                                  | That action's documentation for the pinned SHA          | Cache correctness                                |
 | 12 | Build time of the bundled SQLite C source and debug-mode persistence test time, per target                                                | A measurement at S6                                     | Section 8.10                                    |
-| 13 | Is the Linux job required (O1)?                                                                                                           | Decision O1                                             | Section 8.1, T-1                                |
+| 13 | Is the Linux job required (O1)?                                                                                                           | Resolved: no Linux job; CI runs on Windows only (O1)     | —                                               |
 | 14 | Property generators, case counts, and oracles for P-1 to P-15                                                                             | Resolved: Section 4.8 | —                                               |
 | 15 | Command-line contract: exit-status values and output                                                                                      | `rust-cli-engineer`                                     | L5 assertions beyond success or failure         |
 | 16 | Soundness testing of `reader`'s `unsafe` code                                                                                             | `rust-unsafe-engineer`                                  | None in this plan                                |

@@ -394,7 +394,7 @@ orders the work of an invocation.
 | SC-3 | Effective attendance agrees with the precedence of [Section 2.5](#25-attendance) for all 27 combinations of manual correction (none, in-person, remote), holiday status (none, weekday holiday, weekend holiday), and daily qualification (no observations, below threshold, qualifies).                                     |
 | SC-4 | Every backup artifact reported as complete opens on its own and passes the database engine's full integrity check, including when another invocation writes to the store during the copy.                                                                                                                  |
 | SC-5 | No two backup operations on one store receive the same backup sequence number, except across a restore ([Section 9.5](#95-restoring-a-backup)).                                                                                                                                                                                      |
-| SC-6 | The rules of the decision core and the translation of [Section 6.1](#61-from-the-host-to-suffix-candidates) pass their tests on every development computer, and the complete test suite passes on Windows 11 for each supported processor architecture; [Section 13](#13-platform-support) states, for each architecture, whether the suite ran natively or under emulation. |
+| SC-6 | The complete test suite passes on Windows 11 for each supported processor architecture; [Section 13](#13-platform-support) states, for each architecture, whether the suite ran natively or under emulation. |
 
 ---
 
@@ -870,8 +870,8 @@ fails the build, and a declared dependency that violates these rules is visible 
 
 1. Every rule that produces a conclusion lives in the decision core, so it contains no operating-system-specific code
    and can be tested on any development computer without a network or a database.
-2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it is
-   tested on every development computer; only the reader that calls the operating system requires Windows 11.
+2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
+   can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
 3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
    work within the database library, invisible to the rest of the system.
 4. Confining low-level operating-system interfaces to the network-inspection component keeps the code written for the
