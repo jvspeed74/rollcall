@@ -16,8 +16,11 @@
 ## Documents
 
 - Write everything under `docs/` as current fact: state the rule as it holds, never the change that produced it or a
-  pending one (no "now", "no longer", "until X merges", "retired"). Git history and commit messages record the change.
-  Evidence tied to a date, such as a repository state "as read on" a date, keeps that date.
+  pending one (no "now", "no longer", "until X merges", "retired", "resolved"). Git history and commit messages record
+  the change. Evidence tied to a date, such as a repository state "as read on" a date, keeps that date.
+- When a question, objection, or decision is settled, delete the entry if it only records the settlement, along with
+  references to it; otherwise state the decision or mechanism it carries, without a "resolved" label. Keep the IDs
+  of entries that remain, so cross-references hold.
 
 ---
 
