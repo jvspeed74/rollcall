@@ -58,7 +58,6 @@ suite is therefore an estimate or an inference, never a measurement.
 
   Section 10.6 adds a `cfg(fuzzing)` entry point to the codec for F-1 and F-2 (T-13).
 - **Blocked tests.** These tests cannot be written until a decision is made:
-  - profile-reference and ambiguous-path tests, blocked on D6;
   - pattern-whitespace tests, blocked on D19;
   - translation of empty or doubled separators in a search list, blocked on T-6;
   - U+0000 at the start of a correction reason or a pattern, blocked on question 18 (PT-7).
@@ -449,8 +448,14 @@ Matching-rules versioning gets two tests:
   [codebase-design §8](codebase-design.md#8-objections-to-the-proposals-architecture)):
   - `C:\data`, `\\server\share\data`, and `\\?\C:\data` are absolute;
   - a setting `data` resolves to `HostPaths.config_dir\data`;
-  - `\data` and `C:data` are rejected (D6);
-  - profile-reference cases are pending D6.
+  - `\data`, `C:data`, and `\\.\C:\data` are rejected (D6);
+  - `~\data`, `~/data`, `%USERPROFILE%\data`, and `%userprofile%/data` resolve to `HostPaths.profile_dir\data` (D6);
+  - `~`, `%USERPROFILE%`, `~user\data`, `~data`, `%USERPROFILE%data`, and `data\~\x` with a literal `~` component
+    are handled as D6 states: the first five are rejected, and the last is an ordinary relative path;
+  - `%APPDATA%\data` is rejected, and the error names `~` and `%USERPROFILE%`;
+  - a profile reference with `profile_dir: None` fails, with no fallback;
+  - `\\server\share\data` and `\\?\UNC\server\share\data` are rejected as the store directory and accepted as the backup
+    directory.
 - `config_*`:
   - quota 0 and 92 accepted, 93 rejected;
   - threshold 0 rejected;
@@ -1351,7 +1356,6 @@ The answer has three parts:
 
 | #  | Question                                                                                                                                   | What would settle it                                    | Blocks                                          |
 |----|--------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------------|
-| 2  | Profile-reference syntax and ambiguous path forms (D6)                                                                                    | Decision D6                                             | Part of `paths_*`                                |
 | 4  | The definition of whitespace in patterns (D19)                                                                                            | Decision D19                                            | Part of the pattern table                        |
 | 5  | Translation of `""` and doubled spaces (T-6)                                                                                               | The proposal owner                                       | `translate_empty_and_double_space`, P-10        |
 | 6  | Is contention during the reservation `StoreError::Contention` or `BackupError::ReservationNotConfirmed`?                                  | `rust-sqlite-engineer`                                  | The reservation-failure test                    |
