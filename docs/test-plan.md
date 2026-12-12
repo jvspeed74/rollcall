@@ -1,10 +1,10 @@
-# Rollcall: Preliminary Test Plan
+# Rollcall: Test Plan
 
 | ---        | ---                                                                                                                                              |
 |------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Status** | Preliminary; properties reviewed by `rust-property-tester` on 2026-12-11 (Section 4.8); placement reviewed by `rust-architect` on 2026-12-11 (Section 10) |
+| **Status** | Approved                                                                                                                                          |
 | **Date**   | 2026-12-11                                                                                                                                       |
-| **Basis**  | [`technical-proposal.md`](technical-proposal.md), [`codebase-design.md`](codebase-design.md), and [`store-design.md`](store-design.md) at `5fc3919` |
+| **Basis**  | [`technical-proposal.md`](technical-proposal.md), [`codebase-design.md`](codebase-design.md), and [`store-design.md`](store-design.md) |
 | **Scope**  | Test levels, traceability, per-crate tests, test doubles, continuous integration, and ordering against scaffolding steps S1–S7                  |
 
 The technical proposal defers "the testing strategy" to detailed design
@@ -16,7 +16,7 @@ documents only where a test needs the detail.
 **References.** "§N" cites a section of the technical proposal. "codebase-design §N" and "store-design §N" cite those
 documents. "Section N" cites a section of this document. S1–S7, O1, and D1–D19 come from codebase-design. I1–I19 and
 O-1 to O-5 come from store-design. SC-n, A-n, R-n, and Q-n come from the proposal. T-n, PT-n, and AR-n are this
-document's objections (Section 11; PT-n were raised by `rust-property-tester`, AR-n by `rust-architect`), P-n its
+document's objections (Section 11; PT-n concern properties, AR-n placement), P-n its
 properties and S-n their strategies (Section 4.8), and F-n its fuzz targets (Sections 4.8.5 and 8.8).
 
 **Evidence.** Factual claims carry the store-design labels **executed**, **measured**, **source**, and **inferred**,
@@ -72,7 +72,7 @@ suite is therefore an estimate or an inference, never a measurement.
 
 | Item                       | State                                                                                                                                                                                         | Basis                                                       |
 |----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
-| Workspace                  | One package, `rollcall`, at the root; `src/main.rs` prints `Hello, world!`. No `crates/`, `tests/`, `examples/`, `benches/`, or `fuzz/` directory                                             | executed: `git ls-tree -r 5fc3919`                          |
+| Workspace                  | One package, `rollcall`, at the root; `src/main.rs` prints `Hello, world!`. No `crates/`, `tests/`, `examples/`, `benches/`, or `fuzz/` directory                                             | executed: `git ls-tree -r HEAD`                          |
 | Tests                      | 0 tests in 1 test binary (the unit-test binary of `src/main.rs`); 0 doc tests, because there is no library target                                                                             | executed: `cargo test --workspace --locked -- --list`       |
 | Suite duration             | 117–125 ms wall clock per run, 3 warm runs, every run `ok`; no outcome differed between runs                                                                                                  | measured                                                    |
 | Toolchain                  | `rust-toolchain.toml`: channel `1.100.0`, profile `minimal`, components `clippy` and `rustfmt`. No `rust-version` in any manifest                                                             | source                                                      |
@@ -239,8 +239,7 @@ Every operation is also a row of `resource_access_matches_section_5_5` (Section 
 ### 4.8 Properties and fuzz targets
 
 This section fixes, for each property, its predicate, source, oracle, strategy, case count, and the mutation that
-must make it fail. `rust-property-tester` designed them against the three basis documents. Placement follows
-Section 10.
+must make it fail. They are designed against the three basis documents. Placement follows Section 10.
 
 **Defined term: independent oracle.**
 
@@ -271,7 +270,7 @@ Section 10.
 
 #### 4.8.1 Properties
 
-Source labels: **stated** (technical proposal), **documented** (store or codebase design), **inferred** (this review).
+Source labels: **stated** (technical proposal), **documented** (store or codebase design), **inferred** (this document).
 
 | ID   | Predicate | Kind | Source | Oracle | Must fail under | Crate, level |
 |------|-----------|------|--------|--------|-----------------|--------------|
@@ -994,12 +993,12 @@ of these at S6 before adjusting the matrix.
 
 ## 10. Placement in the workspace
 
-`rust-architect` settled the placement of every test level on 2026-12-11, against the dependency rules of
+The placement of every test level follows the dependency rules of
 [§12.2](technical-proposal.md#122-dependencies) and the visibility rules of
 [codebase-design §3](codebase-design.md#3-per-crate-design). Section 10.10 lists where codebase-design states this
 placement.
 
-**Evidence.** Claims about Cargo and rustc marked **executed** were run on 2026-12-11 in a scratch workspace outside
+**Evidence.** Claims about Cargo and rustc marked **executed** were run in a scratch workspace outside
 the repository: rustc and Cargo 1.100.0, edition 2024, `resolver = "3"`, path dependencies only, `--offline`.
 
 ### 10.1 Rules
@@ -1290,7 +1289,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 
 | ID   | Flaw | Basis | Premise | Consequence | Reversibility | Status |
 |------|------|-------|---------|-------------|---------------|--------|
-| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21` at `5fc3919`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. Once #6 merges, no Linux job exists, because that branch's `ci.yml:25–34` has none, so SC-6's first clause goes unchecked (codebase-design objection 4). | Reversible | Open: merge the matrix and the Linux job together, and require all four |
+| T-1  | Branch protection on `main` requires three Windows contexts that `main`'s workflow does not define. `main`'s only job, the Linux job, is not required. | Verified: `gh api repos/…/branches/main/protection` (executed); `ci.yml:20–21`; pull request #4 `BLOCKED` (executed; cause inferred) | Protection as read on 2026-12-11 | Every pull request based on `main` other than #6 waits on checks that never report. Once #6 merges, no Linux job exists, because that branch's `ci.yml:25–34` has none, so SC-6's first clause goes unchecked (codebase-design objection 4). | Reversible | Open: merge the matrix and the Linux job together, and require all four |
 | T-2  | The required test step can pass vacuously: with 0 tests today, and with `#[ignore]` scaffolds through S4–S7. | Verified: 0 tests in 3 runs (executed); `AGENTS.md:7–8`; `ci.yml:48` does not run ignored tests | Scaffolds are `#[ignore]`, as `AGENTS.md` describes | Green required checks assert no behavior. | Reversible | Open: Section 8.5 |
 | T-3  | Persistence has no fault-injection or interleaving seam. The backup failure branches cannot be reached through the public API: `CopyFailed` cleanup, `CopyAndRemovalFailed`, `ArtifactUnconfirmed`, `ReservationNotConfirmed`, and `Release`. Neither can the pinned-path window, nor a deterministic test of §9.2 item 3. | Inferred: [codebase-design §3.3](codebase-design.md#33-rollcall-persistence) runs the backup steps in one function, and [§4](codebase-design.md#4-seams-between-the-core-and-inputoutput) lists no persistence seam; `VACUUM INTO` and `integrity_check` cannot be made to fail from outside on demand | No test-only hook is added | The branches that implement "remove that file and no other" ship untested. A defect there deletes a file Rollcall did not create (O-3: irreversible). | Reversible | Resolved in design (Section 10.5): `pub(crate)` trait `BackupSteps` and `record_view_with_hook`, both on the production path |
 | T-4  | The 10,000 ms invocation deadline is a constant with no override. | Inferred from [store-design §7.2](store-design.md#72-bounded-wait-d12) ("a persistence constant") | Tests reach the deadline through the public API | Each of the 4 deadline-reaching tests of Section 5.3 waits at least 10,000 ms, and up to about 11,000 ms by the measured overshoot: about 44 s in all instead of about 13 s with $D = 3{,}000$ ms (inferred). The alternative is fewer contention tests. | Reversible | Resolved in design (Section 10.5): `pub(crate) Store::open_with_deadline` |
@@ -1358,11 +1357,11 @@ The answer has three parts:
 | 7  | Does a hosted Windows 11 x64 runner image exist?                                                                                           | The hosted-runner image list                            | T-10                                            |
 | 8  | Is `CARGO` set in the test process environment by `cargo test`?                                                                           | Resolved: yes, and at compile time (source: The Cargo Book; Section 10.9) | —                                               |
 | 9  | Does a read-only invocation leave `rollcall.sqlite3` byte-identical after close?                                                          | `read_only_invocation_leaves_store_file_unchanged` at S6 | One proof in the least-access test (T-11)       |
-| 10 | Placement of shared fixtures and seams                                                                                                    | Resolved: Section 10 (`rust-architect`, 2026-12-11)     | —                                               |
+| 10 | Placement of shared fixtures and seams                                                                                                    | Resolved: Section 10     | —                                               |
 | 11 | Does `Swatinem/rust-cache` key on the toolchain and `Cargo.lock`, as the matrix assumes?                                                  | That action's documentation for the pinned SHA          | Cache correctness                                |
 | 12 | Build time of the bundled SQLite C source and debug-mode persistence test time, per target                                                | A measurement at S6                                     | Section 8.10                                    |
 | 13 | Is the Linux job required (O1)?                                                                                                           | Decision O1                                             | Section 8.1, T-1                                |
-| 14 | Property generators, case counts, and oracles for P-1 to P-15                                                                             | Resolved: Section 4.8 (`rust-property-tester`, 2026-12-11) | —                                               |
+| 14 | Property generators, case counts, and oracles for P-1 to P-15                                                                             | Resolved: Section 4.8 | —                                               |
 | 15 | Command-line contract: exit-status values and output                                                                                      | `rust-cli-engineer`                                     | L5 assertions beyond success or failure         |
 | 16 | Soundness testing of `reader`'s `unsafe` code                                                                                             | `rust-unsafe-engineer`                                  | None in this plan                                |
 | 17 | Format of `artifact_file_name`, and the resolution at which it carries the instant                                                        | Proposal owner (§8) or `rust-architect`                 | P-9, injectivity in the instant (PT-6)           |
@@ -1372,20 +1371,15 @@ The answer has three parts:
 
 ## 13. Method and evidence
 
-**Preparation.** `rust-test-strategist` prepared this document from the three design documents at `5fc3919`. Its
-measurements were taken in a worktree at `f47cddb` (`main`). Outside `docs/` and `.claude/`, `git diff --stat f47cddb
-5fc3919` lists no file, so those measurements apply to `5fc3919`.
+**Measurement basis.** The measurements of the current suite and of continuous integration were taken on `main`.
 
-**Property design.** `rust-property-tester` designed Section 4.8 on 2026-12-11 in a worktree at `f47cddb`. Executed:
-on SQLite 3.47.1 (Python's bundled copy), `CHECK (length(r) >= 1)` in a `STRICT` table rejected `'\x00'` and
-`'\x00abc'` and accepted `'a\x00b'`, whose `length` was 1. The pinned SQLite 3.55.0 was not available on the host.
-`rust-test-strategist` and `rust-property-tester` agree on every property, strategy, and fuzz target of
-Section 4.8.
+**Property checks.** Executed: on SQLite 3.47.1 (Python's bundled copy), `CHECK (length(r) >= 1)` in a `STRICT` table
+rejected `'\x00'` and `'\x00abc'` and accepted `'a\x00b'`, whose `length` was 1. The pinned SQLite 3.55.0 was not
+available on the host.
 
-**Placement review.** `rust-architect` settled Section 10 on 2026-12-11 from a worktree at `f47cddb`, reading the
-documents in the checkout at `5fc3919`. Cargo and rustc behavior was executed in a scratch workspace outside the
-repository with rustc and Cargo 1.100.0, edition 2024, `resolver = "3"`, path dependencies only. Section 10.10
-lists where codebase-design states this placement.
+**Placement checks.** Cargo and rustc behavior was executed in a scratch workspace outside the repository with rustc and
+Cargo 1.100.0, edition 2024, `resolver = "3"`, path dependencies only. Section 10.10 lists where codebase-design states
+the placement.
 
 **Labels.**
 

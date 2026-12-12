@@ -1,10 +1,10 @@
-# Rollcall: Preliminary Store Design
+# Rollcall: Store Design
 
 | ---        | ---                                                                                                    |
 |------------|--------------------------------------------------------------------------------------------------------|
-| **Status** | Preliminary; not yet reviewed                                                                          |
+| **Status** | Approved                                                                                               |
 | **Date**   | 2026-12-11                                                                                             |
-| **Basis**  | [`technical-proposal.md`](technical-proposal.md) and [`codebase-design.md`](codebase-design.md) at `db2169b`; test seams from [`test-plan.md`](test-plan.md) §10 |
+| **Basis**  | [`technical-proposal.md`](technical-proposal.md) and [`codebase-design.md`](codebase-design.md); test seams from [`test-plan.md`](test-plan.md) §10 |
 | **Scope**  | The store's logical record model, physical schema, connection configuration, transactions, backup, and queries |
 
 The store is the one place where Rollcall's evidence lives, and the proposal fixes what it must guarantee
@@ -781,13 +781,6 @@ other secondary index.
 ---
 
 ## 14. Method and evidence
-
-**Preparation.** Three advisory agents prepared this document:
-
-- the persistence client choice (Section 2): `rust-concurrency-engineer`;
-- the logical record model (Section 3): `rust-data-modeler`;
-- the physical design (Sections 4 through 10): `rust-sqlite-engineer`, built on that model and reviewed by
-  `rust-data-modeler`.
 
 **Labels.**
 

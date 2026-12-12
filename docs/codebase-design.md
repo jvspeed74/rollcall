@@ -1,13 +1,11 @@
-# Rollcall: Preliminary Codebase Design
+# Rollcall: Codebase Design
 
 | ---          | ---                                                                                     |
 |--------------|-----------------------------------------------------------------------------------------|
-| **Status**   | Preliminary                                                                             |
-| **Date**     | 2026-12-10; revised 2026-12-11                                                          |
-| **Basis**    | [`technical-proposal.md`](technical-proposal.md) at `de3eca4`; [`store-design.md`](store-design.md); test placement from [`test-plan.md`](test-plan.md) §10 |
+| **Status**   | Approved                                                                                |
+| **Date**     | 2026-12-11                                                                              |
+| **Basis**    | [`technical-proposal.md`](technical-proposal.md); [`store-design.md`](store-design.md); test placement from [`test-plan.md`](test-plan.md) §10 |
 | **Scope**    | Crate and module structure, seams, error types, invocation flow, and open decisions     |
-
-Line references of the form "l.N" refer to lines of [`technical-proposal.md`](technical-proposal.md) at `de3eca4`.
 
 ---
 
@@ -17,7 +15,7 @@ The workspace has four crates, one per component of
 [Section 12.1](technical-proposal.md#121-components), under a virtual manifest. The crate dependency graph is
 edge-for-edge identical to [Section 12.2](technical-proposal.md#122-dependencies): five edges, no edge between persistence
 and inspection. Four is the minimum compliant count, because Section 12.2 requires that "each component is built as a
-separate unit" (l.865); within one crate, `pub(crate)` items are visible everywhere, so nothing prevents core code from
+separate unit"; within one crate, `pub(crate)` items are visible everywhere, so nothing prevents core code from
 naming `crate::persistence::*`.
 
 ---
@@ -28,10 +26,10 @@ naming `crate::persistence::*`.
 Cargo.toml                      virtual manifest: [workspace] members = ["crates/*"], exclude = ["fuzz"], resolver = "3",
                                 [workspace.package], [workspace.dependencies],
                                 [workspace.lints] with check-cfg = ['cfg(fuzzing)'] (test-plan §10.6)
-crates/rollcall-core/           Decision core        (§12.1 l.841)
-crates/rollcall-inspection/     Network inspection   (§12.1 l.843)
-crates/rollcall-persistence/    Persistence          (§12.1 l.842)
-crates/rollcall/                Invocation shell     (§12.1 l.844), lib + bin "rollcall"
+crates/rollcall-core/           Decision core        (§12.1)
+crates/rollcall-inspection/     Network inspection   (§12.1)
+crates/rollcall-persistence/    Persistence          (§12.1)
+crates/rollcall/                Invocation shell     (§12.1), lib + bin "rollcall"
 fuzz/                           cargo-fuzz targets; own workspace (test-plan §10.6)
 ```
 
@@ -83,14 +81,14 @@ predicates are `test` and `feature = "test-util"` ([test-plan §10](test-plan.md
 
 | Module                                         | Contents                                                                                                                                                           | Proposal       |
 |------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
-| `time`                                         | `RecordedInstant`, `ClockReading`, `local_date()` (the single local-date rule) | §8 l.638–641   |
+| `time`                                         | `RecordedInstant`, `ClockReading`, `local_date()` (the single local-date rule) | §8             |
 | `detection::snapshot`                          | `Snapshot`, `Adapter`, `SuffixCandidate`, `SuffixSource`, `OsText`, `Inspection`, `InspectionFailure`, `InspectionStep`, `Win32ErrorCode` | §2.4           |
 | `detection::profile`                           | `DetectionProfile`, `OfficePattern`, `PatternList`, `AdmissionPolicy`, `AdmittedSources`, `AdapterExclusion` | §2.4           |
 | `detection::classify`                          | `classify(&Snapshot, &DetectionProfile) -> Classification`: a trace per adapter and candidate, and `matched: Option<Provenance>`; `verdict()` is derived from `matched` | §6.2, SC-2     |
 | `detection::rules::{mod, v1}`                  | `MatchingRulesVersion`, `CURRENT`, dispatch by version; each `vN` owns its pattern grammar, suffix normalization, comparison, and admission semantics, including its treatment of ill-formed `OsText` | §6.4, R-4      |
 | `observation`                                  | `ObservationNumber`, `Evidence`, `Provenance`, `NewObservation`, `ObservationHeader` | §2.4           |
 | `attendance::qualification`                    | `DayCounts`, `DailyQualification`, `qualify()`                                                                                                                     | §2.5, §7.1     |
-| `attendance::effective`                        | `AttendanceStatus`, `effective_attendance()`                                                                                                                       | l.283–289, SC-3 |
+| `attendance::effective`                        | `AttendanceStatus`, `effective_attendance()`                                                                                                                       | §2.5, SC-3     |
 | `attendance::quarter`                          | `Quarter`, `Quarter::containing()`, `days_left()`                                                                                                                  | §5.2, §7.3     |
 | `attendance::regression`                       | `timestamp_regressions()` over headers in ingestion order                                                                                                          | §7.4           |
 | `calendar`                                     | `ManualCorrection`, `CorrectionReason`, `DateRange` (rejects inverted ranges), `CorrectionBounds`; holidays are a `BTreeSet<civil::Date>` | §5.3           |
@@ -98,7 +96,7 @@ predicates are `test` and `feature = "test-util"` ([test-plan §10](test-plan.md
 | `config`                                       | `Configuration`, `ReportingPolicy`, `QuarterlyQuota`, `DailyThreshold`, `DetectionSettings`, `ResolvedLocations`; `parse_and_validate(text, &HostPaths) -> Result<Configuration, ConfigError>` | §11            |
 | `config::document` (private)                   | Deserialization mirror with `deny_unknown_fields`                                                                                                                  | §11.2 rule 3   |
 | `report`                                       | `RecordView` (headers, corrections, and holidays from persistence; no snapshots); `SampleReport`, `DiagnoseReport`, `QuarterSummary`, `DailyHistory`, `CorrectionList`, `HolidayList`, `BackupReport`; `assemble_*()` | §5, §12.1 |
-| `backup`                                       | `BackupSequenceNumber` (`next_after` refuses overflow), `artifact_file_name(seq, &RecordedInstant)` | §8 l.647–648   |
+| `backup`                                       | `BackupSequenceNumber` (`next_after` refuses overflow), `artifact_file_name(seq, &RecordedInstant)` | §8             |
 | `test_util`                                    | `#[cfg(any(test, feature = "test-util"))]`: value builders and strategies S-1 to S-4, built only through public constructors | test-plan §10.3 |
 
 **Record types.** The types that carry the proposal's record invariants, as a sketch. Every field is private and every
@@ -140,8 +138,8 @@ pub struct DailyThreshold(NonZeroU32);
 ```
 
 The verdict is office exactly when `Evidence::Completed` has `matched: Some(_)`; no type stores it separately.
-`rust-data-modeler` compiled the load-bearing parts of this sketch in a scratch crate; [store-design §3](store-design.md#3-logical-record-model)
-states the invariants these types carry and which of them the database also enforces.
+The invariants these types carry, and which of them the database also enforces, are stated in
+[store-design §3](store-design.md#3-logical-record-model).
 
 **Enforcement.**
 
@@ -163,7 +161,7 @@ states the invariants these types carry and which of them the database also enfo
 
 | Module      | Contents                                                                                                                                         | Compiled on    |
 |-------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
-| `lib`       | `#[cfg(windows)] pub fn inspect() -> rollcall_core::detection::Inspection`; a partial read becomes an `InspectionFailure` (l.203–204)             | Windows        |
+| `lib`       | `#[cfg(windows)] pub fn inspect() -> rollcall_core::detection::Inspection`; a partial read becomes an `InspectionFailure` (§2.4)             | Windows        |
 | `raw`       | `pub(crate) RawReport`, `RawAdapter` (operational status, names as `Vec<u16>`, interface search list, enumeration suffixes, IPv4), `ReadError` | `cfg(any(windows, test))` |
 | `translate` | `pub(crate) fn translate(RawReport) -> Snapshot`: active filter, space split, source assignment, order preserved, empties and repeats retained | `cfg(any(windows, test))` |
 | `reader`    | `GetAdaptersAddresses`, `GetInterfaceDnsSettings`, `FreeInterfaceDnsSettings` → `RawReport` or `ReadError`                                        | `cfg(windows)` |
@@ -302,9 +300,9 @@ transaction; on an inspection failure the shell then returns `InspectionFailed {
 
 | # | Flaw                                                                                                                                                                         | Basis                                                                                                                                                   | Premise                                                                                     | Consequence                                                                                                                                 | Reversibility                               |
 |---|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
-| 1 | The declared time library does not read exactly "the host's timezone rules" (l.159–160). `TimeZone::system()` falls back to `Etc/Unknown` instead of failing, and `ZonedDateTime::now()` uses it; `TimeZone::try_system()` consults the `TZ` environment variable before the Windows timezone setting. | Verified: `jiff-1.1.1/src/tz/timezone.rs:334` and the fallback that follows; `try_system()` at l.402; `jiff-1.1.1/src/tz/system/mod.rs:184–195`. `jiff = "1.0.1"` resolves to 1.1.1. Proposal l.382–383, l.642–643. | A code path calls the API without the `try_` prefix, or a scheduled task's environment and a terminal's environment differ in `TZ`. | UTC offsets, or offsets that differ between invocations on one host, are stored permanently in append-only evidence, violating principle 5. | Costly to reverse (append-only records)     |
-| 2 | Directory resolution is placed in the core (l.841), but `std::path` semantics depend on the build target; rule 4 (l.825–826) does not classify root-relative (`\dir`), drive-relative (`C:dir`), or UNC paths. | Inferred from the `std::path` documentation; l.397, l.386.                                                                                              | At least one development computer is not Windows, as SC-6's "every development computer" implies. | Core tests diverge by host, or ambiguous path forms are guessed, violating principle 5.                                                     | Reversible                                  |
-| 3 | The dependency rules (l.863–866) and component restrictions (l.842–843) are enforced only by review.                                                                         | Verified: Cargo allows any workspace member to declare any dependency.                                                                                  | No continuous-integration check exists.                                                     | A dependency on `rusqlite` outside persistence, or an edge between persistence and inspection, can merge.                                  | Reversible                                  |
+| 1 | The declared time library does not read exactly "the host's timezone rules" (§2.3). `TimeZone::system()` falls back to `Etc/Unknown` instead of failing, and `ZonedDateTime::now()` uses it; `TimeZone::try_system()` consults the `TZ` environment variable before the Windows timezone setting. | Verified: `jiff-1.1.1/src/tz/timezone.rs:334` and the fallback that follows; `try_system()` at line 402; `jiff-1.1.1/src/tz/system/mod.rs:184–195`. `jiff = "1.0.1"` resolves to 1.1.1. Proposal §3.3 principle 5, §8. | A code path calls the API without the `try_` prefix, or a scheduled task's environment and a terminal's environment differ in `TZ`. | UTC offsets, or offsets that differ between invocations on one host, are stored permanently in append-only evidence, violating principle 5. | Costly to reverse (append-only records)     |
+| 2 | Directory resolution is placed in the core (§12.1), but `std::path` semantics depend on the build target; rule 4 (§11.2) does not classify root-relative (`\dir`), drive-relative (`C:dir`), or UNC paths. | Inferred from the `std::path` documentation; §3.4 (SC-6), §3.3.                                                                                              | At least one development computer is not Windows, as SC-6's "every development computer" implies. | Core tests diverge by host, or ambiguous path forms are guessed, violating principle 5.                                                     | Reversible                                  |
+| 3 | The dependency rules (§12.2) and component restrictions (§12.1) are enforced only by review.                                                                         | Verified: Cargo allows any workspace member to declare any dependency.                                                                                  | No continuous-integration check exists.                                                     | A dependency on `rusqlite` outside persistence, or an edge between persistence and inspection, can merge.                                  | Reversible                                  |
 | 4 | Neither continuous-integration configuration covers both clauses of SC-6: `main` runs Linux only, and `origin/ci/windows-matrix` runs Windows only.                          | Verified: `.github/workflows/ci.yml:20–21` (`runs-on: ubuntu-latest`); branch listing.                                                                   | Same as objection 2.                                                                        | Either the Windows reader or the host independence of the core goes untested.                                                              | Reversible                                  |
 
 Mitigations in this design: the root `clippy.toml` bans the fallback APIs of objection 1 ([Section 3.4](#34-rollcall-invocation-shell)), and
@@ -318,27 +316,27 @@ objection 3, and step S3 the job matrix for objection 4 ([Section 10](#10-scaffo
 
 | ID  | Decision                                                                                 | Proposal        | Recommended default                                                                                   |
 |-----|------------------------------------------------------------------------------------------|-----------------|-------------------------------------------------------------------------------------------------------|
-| O1  | Operating systems of the development computers                                           | SC-6 l.397      | One Linux test job in addition to the three Windows jobs                                              |
-| O2  | Third-party crate for file identity, or omission of the check                            | l.696–697, l.843 | **Resolved:** neither. Hold the created file open with `FILE_SHARE_READ \| FILE_SHARE_WRITE` (safe `std::os::windows::fs::OpenOptionsExt::share_mode`) for the whole copy, and check its header through that handle ([store-design §9](store-design.md#9-backup)) |
-| D1  | Component that reads the timezone rules                                                  | l.638–643, l.844 | The shell's `SystemClock`, as part of reading the clock                                              |
-| D2  | Component that parses the configuration text, and its format                             | l.844, l.1050   | The core parses; format undecided                                                                     |
-| D3  | Report every configuration violation or only the first                                   | l.820           | Every violation                                                                                       |
-| D4  | Encoding of the matching-rules version                                                   | l.237–238       | **Resolved:** positive `u32` mapped to `enum MatchingRulesVersion` through `TryFrom<u32>`, no wildcard; never reused; an unknown value is an invalid stored value. A new version needs no store structure change ([store-design §13](store-design.md#13-evolution)) |
-| D5  | Representation of inspection step identifiers                                            | l.202–203       | **Resolved:** opaque text owned by the inspection crate, validated by core newtype `InspectionStep`: 1–64 bytes of `[a-z0-9_.-]` (bounds arbitrary; they give decoding a rule to check). A step once emitted is never renamed; the grammar is only ever widened |
-| D6  | Root-relative, drive-relative, and UNC directory settings; profile-reference syntax       | l.825–826       | Reject root-relative and drive-relative settings; syntax undecided                                    |
-| D7  | Operating-system text that is not valid UTF-16                                           | l.188           | **Resolved:** `OsText(Box<[u16]>)`, stored as UTF-16LE code units; never substitute U+FFFD. Matching-rules v1 must state that ill-formed text is malformed (D19) |
-| D8  | Local date stored, or derived at read                                                    | l.640, l.1046   | **Resolved:** stored as ISO-8601 text; computed only by `rollcall_core::time::local_date`; rechecked on every read, including reports; never derived in SQL |
-| D9  | Result of a sample whose inspection failed                                               | l.441, l.569–572 | The failure and its observation number. `append_observation` returns the counts in either case; whether the result shows them is a result-format decision |
-| D10 | Behavior of the binary on hosts other than Windows                                       | N-7 l.372, SC-6 l.397 | Libraries compile everywhere; `main` exits with an unsupported-platform failure                  |
-| D11 | Store file name within the store directory                                               | l.656–660       | **Resolved:** the persistence constant `rollcall.sqlite3`                                            |
-| D12 | Bounded waiting time for store access                                                    | l.1051          | **Resolved:** an invocation deadline of 10,000 ms, a persistence constant; SQLite's busy timeout is per statement, so it is reset to the remaining time before each statement that can wait ([store-design §7.2](store-design.md#72-bounded-wait-d12)) |
-| D13 | Creation of a missing backup destination directory                                       | l.472, l.659    | Refuse; Section 9.1 creates only the store directory                                                  |
-| D14 | Application of rule 4 to a per-invocation backup destination                             | l.816, l.825    | Yes, through `rollcall_core::paths`                                                                   |
-| D15 | Library selection                                                                        | l.890, l.1052   | Keep `clap`, `thiserror`, `jiff`; add `rusqlite = "=0.44.0"` (`bundled`), `libsqlite3-sys = "=0.41.0"`, and `windows-sys`. sqlx is rejected ([store-design §2](store-design.md#2-persistence-client)). Test-only: `proptest` (also optional in core behind `test-util`), `proptest-state-machine`, `tempfile`, `serde_json` ([test-plan §10.3](test-plan.md#103-shared-test-support), [§10.9](test-plan.md#109-dependency-edge-check)) |
-| D16 | Treatment of the `TZ` environment variable (objection 1)                                 | l.159–160, l.642 | Undecided: refuse an invocation in which `TZ` is set, or record the timezone name with each observation (a proposal amendment, because l.252 excludes it) |
-| D17 | Validity of an empty adapter-exclusion text                                              | l.228–230       | Reject: it would exclude every adapter whose name or kind is empty                                    |
-| D18 | Empty manual-correction reason                                                           | l.280           | Normalize empty input to an absent reason                                                             |
-| D19 | Matching-rules v1 treatment of ill-formed UTF-16 suffixes, and the definition of whitespace in patterns | l.219–222 | Ill-formed text is malformed and matches no pattern; whitespace definition undecided (Unicode `White_Space` or ASCII). Fix both before v1 stores observations (R-4) |
+| O1  | Operating systems of the development computers                                           | SC-6 (§3.4)     | One Linux test job in addition to the three Windows jobs                                              |
+| O2  | Third-party crate for file identity, or omission of the check                            | §9.4, §12.1     | **Resolved:** neither. Hold the created file open with `FILE_SHARE_READ \| FILE_SHARE_WRITE` (safe `std::os::windows::fs::OpenOptionsExt::share_mode`) for the whole copy, and check its header through that handle ([store-design §9](store-design.md#9-backup)) |
+| D1  | Component that reads the timezone rules                                                  | §8, §12.1       | The shell's `SystemClock`, as part of reading the clock                                              |
+| D2  | Component that parses the configuration text, and its format                             | §12.1, §19      | The core parses; format undecided                                                                     |
+| D3  | Report every configuration violation or only the first                                   | §11.2           | Every violation                                                                                       |
+| D4  | Encoding of the matching-rules version                                                   | §2.4            | **Resolved:** positive `u32` mapped to `enum MatchingRulesVersion` through `TryFrom<u32>`, no wildcard; never reused; an unknown value is an invalid stored value. A new version needs no store structure change ([store-design §13](store-design.md#13-evolution)) |
+| D5  | Representation of inspection step identifiers                                            | §2.4            | **Resolved:** opaque text owned by the inspection crate, validated by core newtype `InspectionStep`: 1–64 bytes of `[a-z0-9_.-]` (bounds arbitrary; they give decoding a rule to check). A step once emitted is never renamed; the grammar is only ever widened |
+| D6  | Root-relative, drive-relative, and UNC directory settings; profile-reference syntax       | §11.2           | Reject root-relative and drive-relative settings; syntax undecided                                    |
+| D7  | Operating-system text that is not valid UTF-16                                           | §2.4            | **Resolved:** `OsText(Box<[u16]>)`, stored as UTF-16LE code units; never substitute U+FFFD. Matching-rules v1 must state that ill-formed text is malformed (D19) |
+| D8  | Local date stored, or derived at read                                                    | §8, §19         | **Resolved:** stored as ISO-8601 text; computed only by `rollcall_core::time::local_date`; rechecked on every read, including reports; never derived in SQL |
+| D9  | Result of a sample whose inspection failed                                               | §5.1, §6.5      | The failure and its observation number. `append_observation` returns the counts in either case; whether the result shows them is a result-format decision |
+| D10 | Behavior of the binary on hosts other than Windows                                       | N-7 (§3.2), SC-6 (§3.4) | Libraries compile everywhere; `main` exits with an unsupported-platform failure                  |
+| D11 | Store file name within the store directory                                               | §9.1            | **Resolved:** the persistence constant `rollcall.sqlite3`                                            |
+| D12 | Bounded waiting time for store access                                                    | §19             | **Resolved:** an invocation deadline of 10,000 ms, a persistence constant; SQLite's busy timeout is per statement, so it is reset to the remaining time before each statement that can wait ([store-design §7.2](store-design.md#72-bounded-wait-d12)) |
+| D13 | Creation of a missing backup destination directory                                       | §5.4, §9.1      | Refuse; Section 9.1 creates only the store directory                                                  |
+| D14 | Application of rule 4 to a per-invocation backup destination                             | §11.1, §11.2    | Yes, through `rollcall_core::paths`                                                                   |
+| D15 | Library selection                                                                        | §12.4, §19      | Keep `clap`, `thiserror`, `jiff`; add `rusqlite = "=0.44.0"` (`bundled`), `libsqlite3-sys = "=0.41.0"`, and `windows-sys`. sqlx is rejected ([store-design §2](store-design.md#2-persistence-client)). Test-only: `proptest` (also optional in core behind `test-util`), `proptest-state-machine`, `tempfile`, `serde_json` ([test-plan §10.3](test-plan.md#103-shared-test-support), [§10.9](test-plan.md#109-dependency-edge-check)) |
+| D16 | Treatment of the `TZ` environment variable (objection 1)                                 | §2.3, §8        | Undecided: refuse an invocation in which `TZ` is set, or record the timezone name with each observation (a proposal amendment, because the proposal excludes it) |
+| D17 | Validity of an empty adapter-exclusion text                                              | §2.4            | Reject: it would exclude every adapter whose name or kind is empty                                    |
+| D18 | Empty manual-correction reason                                                           | §2.5            | Normalize empty input to an absent reason                                                             |
+| D19 | Matching-rules v1 treatment of ill-formed UTF-16 suffixes, and the definition of whitespace in patterns | §2.4 | Ill-formed text is malformed and matches no pattern; whitespace definition undecided (Unicode `White_Space` or ASCII). Fix both before v1 stores observations (R-4) |
 
 ---
 

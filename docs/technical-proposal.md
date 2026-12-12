@@ -2,7 +2,7 @@
 
 | ---        | ---                                                                          |
 |------------|------------------------------------------------------------------------------|
-| **Status** | Draft for review                                                             |
+| **Status** | Approved                                                                     |
 | **Date**   | 2026-11-21                                                                   |
 | **Scope**  | System definition at the level of behavior, guarantees, and responsibilities |
 
@@ -109,7 +109,7 @@ by the user, records it, and turns the accumulated record into a daily and quart
 
 ### 1.2 Purpose of this document
 
-This document fixes the definition of the system before detailed design begins. It is intended to be read from start to
+This document fixes the definition of the system. It is intended to be read from start to
 finish. The [Abstract](#abstract) and [Section 1](#1-introduction) use words in their ordinary sense. [Section 2](#2-terminology) defines every term that the rest of the
 document uses in a technical sense, and each definition relies only on ordinary words and on terms defined before it.
 Every section after [Section 2](#2-terminology) uses only terms defined there. Where the proposal depends on facts about operating systems
@@ -126,7 +126,7 @@ permitted behavior or a possible outcome that the system does not prevent. Indic
 [15](#15-security-and-privacy) that describe Rollcall's behavior are also requirements.
 
 Statements about operating-system and database-engine behavior on which the design depends are collected in [Section 13](#13-platform-support),
-where each carries one of three labels: **verified**, meaning observed directly during the preparation of this proposal,
+where each carries one of three labels: **verified**, meaning observed directly,
 by experiment or by reading the database engine's source; **measured**, meaning quantified by an experiment whose
 conditions are stated; or **assumed**, meaning believed on the basis of documentation or prior work but not yet
 observed.
