@@ -640,7 +640,8 @@ offset of that instant. An observation records the captured instant and its offs
 them; one rule in the decision core defines that determination.
 
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
-before it reads the network or the store; Rollcall never assumes UTC in their place. A host that supplies no timezone
+before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
+sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that supplies no timezone
 name is not a failure, provided its timezone rules yield an offset.
 
 Results that depend on the current date, such as the number of days left in a quarter, use the invocation's local date.

@@ -59,7 +59,6 @@ suite is therefore an estimate or an inference, never a measurement.
   Section 10.6 adds a `cfg(fuzzing)` entry point to the codec for F-1 and F-2 (T-13).
 - **Blocked tests.** These tests cannot be written until a decision is made:
   - profile-reference and ambiguous-path tests, blocked on D6;
-  - `TZ` handling tests, blocked on D16;
   - pattern-whitespace tests, blocked on D19;
   - translation of empty or doubled separators in a search list, blocked on T-6;
   - U+0000 at the start of a correction reason or a pattern, blocked on question 18 (PT-7).
@@ -677,7 +676,7 @@ host.
 - a temporary directory;
 - a TOML configuration, built by a fixture builder and written to `tmp/cfg/rollcall.toml`, which every invocation
   names with `--config`;
-- `HostEnvironment { working_dir: tmp/wd, profile_dir: Some(tmp/profile), exe_dir: tmp/exe }`;
+- `HostEnvironment { working_dir: tmp/wd, profile_dir: Some(tmp/profile), exe_dir: tmp/exe, tz_set: false }`;
 - a `FixedClock`;
 - a `FakeNetwork`.
 
@@ -726,6 +725,8 @@ file. It asserts a storage failure, not `InspectionFailed`, and no store.
 - `default_config_is_beside_executable`: with no `--config`, the document read is `tmp/exe/rollcall.toml`.
 - `missing_default_config_names_the_path_checked`: with no `--config` and no `tmp/exe/rollcall.toml`, the invocation
   fails, the error carries `tmp/exe/rollcall.toml`, and the store directory is still absent.
+- `tz_set_fails_in_stage_1` (D16): with `tz_set: true`, every operation fails with `InvocationError::TzSet`, the clock
+  and network logs are empty, and the store directory is still absent.
 - `unusable_directory_does_not_fall_back`: after the failure, the temporary tree holds only the entries the test
   created ([§11.2](technical-proposal.md#112-rules) rule 4).
 
@@ -733,10 +734,12 @@ file. It asserts a storage failure, not `InspectionFailed`, and no store.
 
 - `system_clock_captures_with_resolvable_timezone`.
 - `host_environment_reads_userprofile`.
+- `host_environment_read_detects_tz` (D16): `read()` in a child with `TZ=UTC` and in a child with `TZ` set to the
+  empty string gives `tz_set: true`; in a child without `TZ`, `tz_set: false`.
 - `system_network_delegates_to_inspection`.
 
 Tests that need `TZ` or `USERPROFILE` never modify the test process's environment. Each sets the variable on a child
-started by self re-execution (Section 10.8), inside the `invocation` binary. Their expected results are pending D16.
+started by self re-execution (Section 10.8), inside the `invocation` binary.
 
 **Binary (L5).**
 
@@ -854,6 +857,7 @@ locally, in the pre-commit hook, and in all three required jobs with no separate
 | `rusqlite` (`=0.44.0`) and `libsqlite3-sys` (`=0.41.0`) are direct dependencies of `rollcall-persistence` only, in every dependency kind including `dev` | [codebase-design §3.3](codebase-design.md#33-rollcall-persistence)            |
 | `windows-sys` is a direct dependency of `rollcall-inspection` only, and only under `cfg(windows)`. The rule is direct-only, because `windows-sys` already arrives transitively through `clap` (Section 2) | [codebase-design §3.2](codebase-design.md#32-rollcall-inspection); T-8        |
 | `Cargo.lock` contains no package named `tokio`, `async-std`, `smol`, `rayon`, or `sqlx`                                    | [store-design §2](store-design.md#2-persistence-client)                       |
+| `chrono` is a direct dependency of no workspace crate                                                                     | [ADR 002](decisions/002-jiff-chosen-for-time.md)                  |
 
 Section 10.9 adds rules on membership, dev-kind edges, the `test-util` feature, and test-only dependencies.
 
@@ -1119,7 +1123,7 @@ destination use are observed through the file system. `run(args, &HostEnvironmen
 
 | # | Condition | Status |
 |---|-----------|---------------------|
-| 2 | `HostEnvironment` has a public constructor taking the working, profile, and executable directories | Stated: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell) names `HostEnvironment::new` (Section 10.10) |
+| 2 | `HostEnvironment` has a public constructor taking the working, profile, and executable directories and the `TZ` flag | Stated: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell) names `HostEnvironment::new` (Section 10.10) |
 | 3 | `Outcome` exposes the typed `Result` carrying `InvocationError` before presentation, so L4 asserts `InspectionFailed { observation: Some(n), .. }` without parsing text | Codebase-design §3.4 requires the typed result; the rest of `Outcome`'s shape belongs to `rust-cli-engineer` |
 | 4 | The configuration document is located from `args` and `HostEnvironment` only | Stated: `--config` from `args`, otherwise `HostEnvironment.exe_dir\rollcall.toml` ([§11.1](technical-proposal.md#111-contents); codebase-design D2, D20). No environment variable names it |
 
@@ -1348,7 +1352,6 @@ The answer has three parts:
 | #  | Question                                                                                                                                   | What would settle it                                    | Blocks                                          |
 |----|--------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------------|
 | 2  | Profile-reference syntax and ambiguous path forms (D6)                                                                                    | Decision D6                                             | Part of `paths_*`                                |
-| 3  | Treatment of `TZ` (D16)                                                                                                                    | Decision D16                                            | System-clock tests                              |
 | 4  | The definition of whitespace in patterns (D19)                                                                                            | Decision D19                                            | Part of the pattern table                        |
 | 5  | Translation of `""` and doubled spaces (T-6)                                                                                               | The proposal owner                                       | `translate_empty_and_double_space`, P-10        |
 | 6  | Is contention during the reservation `StoreError::Contention` or `BackupError::ReservationNotConfirmed`?                                  | `rust-sqlite-engineer`                                  | The reservation-failure test                    |
