@@ -144,8 +144,8 @@ has configured.
 
 **Invocation.** One run of Rollcall, started by a caller, that performs exactly one operation and then ends.
 
-**Configuration.** The set of settings, supplied by the user in a document that the caller identifies, that govern an
-invocation. [Section 11](#11-configuration) defines its contents.
+**Configuration.** The set of settings, supplied by the user in a document that the caller identifies or that Rollcall
+finds at its default location, that govern an invocation. [Section 11](#11-configuration) defines its contents.
 
 **Interruption.** The end of an invocation without orderly completion, caused by external termination of its process, a
 program defect, an operating-system crash, or loss of power to the host.
@@ -802,7 +802,10 @@ consumed even if confirmation was never received.
 
 ### 11.1 Contents
 
-The caller identifies the configuration document when it starts an invocation. The configuration has three parts.
+The caller may identify the configuration document when it starts an invocation. When it does not, the document is
+the file `rollcall.toml` in the directory that holds the running Rollcall executable. If that file does not exist, the
+invocation fails and reports the path it checked; Rollcall looks in no other place. The document is TOML. The
+configuration has three parts.
 
 | Part                   | Setting                 | Constraint                        | Default                               |
 |------------------------|-------------------------|-----------------------------------|---------------------------------------|
@@ -824,8 +827,9 @@ A backup invocation may supply its own destination directory, which applies to t
 3. **Unrecognized settings are rejected** (provisional, Q-4). A setting that Rollcall does not define causes a
    validation failure, so that a misspelled setting cannot silently leave its intended value at a default.
 4. **Directories resolve once.** A directory setting may begin with a reference to the user's profile directory. A
-   relative directory resolves against the working directory in which the invocation started. Each invocation resolves
-   its directories once and never falls back to a different location if access fails.
+   relative directory in the configuration document resolves against the directory that holds the document; a
+   relative path supplied with the invocation resolves against the working directory in which the invocation started.
+   Each invocation resolves its directories once and never falls back to a different location if access fails.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
@@ -842,7 +846,7 @@ Rollcall consists of four components.
 | **Decision core**      | Classification and the matching rules, validation of the configuration and of individual values, daily qualification, effective attendance, quarterly arithmetic, timestamp regressions, determination of the local date, resolution of directories, and the assembly of results. | Performs no input or output and never reads the clock; every input arrives as a value.                                                                                                                                                           |
 | **Persistence**        | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, durable reservation, exclusive creation, and copying.                                                                                            | The only component that uses the database engine.                                                                                                                                                                                                |
 | **Network inspection** | The reader for Windows 11, and the translation from its report to suffix candidates.                                                                                                                                                                                              | The only component that contains operating-system-specific network code, and the only component whose own code may use low-level operating-system interfaces that bypass the memory-safety checks of the implementation language ([Section 12.4](#124-technology-choices)). |
-| **Invocation shell**   | The command-line interface; reading the configuration document and supplying it to the decision core for validation; reading the clock and the user's working and profile directories; ordering the stages of [Section 10.2](#102-order-of-work); and presenting results and failures.                  | Contains no attendance or detection rule.                                                                                                                                                                                                        |
+| **Invocation shell**   | The command-line interface; locating and reading the configuration document and supplying it to the decision core for validation; reading the clock, the user's working and profile directories, and the directory of the running executable; ordering the stages of [Section 10.2](#102-order-of-work); and presenting results and failures.                  | Contains no attendance or detection rule.                                                                                                                                                                                                        |
 
 ### 12.2 Dependencies
 
@@ -1013,7 +1017,7 @@ figures are estimates; neither has been measured.
 | R-7  | Restoring a backup returns the backup sequence to an earlier number.                                                                                                                                                  | [Section 9.5](#95-restoring-a-backup).                                                                                                               | Backup sequence numbers issued after the restored artifact was taken can be issued again; artifact names remain distinct because they include the captured instant. | Documented restore procedure; a restore operation is open (Q-5).                                                                                                                                                                              |
 | R-8  | A later release that changes the structure of the store cannot open stores created by earlier releases, because Rollcall does not migrate stores (N-6).                                                               | [Section 9.2](#92-record-guarantees) item 5.                                                                                                        | Upgrading Rollcall can make an existing store unusable.                                                                                                             | The identity check reports the incompatibility without modifying the store; an explicit, user-invoked migration is open (Q-6).                                                                                                                |
 | R-9  | A scheduling facility that stops starting the sample operation produces no observations and no warning.                                                                                                               | Rollcall owns no schedule (N-1).                                                                                           | Affected dates other than weekday holidays are remote unless corrected.                                                                                             | Daily history shows dates with no observations; the user verifies the schedule.                                                                                                                                                               |
-| R-10 | A relative directory setting resolves against the working directory of the invocation, which a scheduling facility may set differently from a terminal.                                                               | [Section 11.2](#112-rules) rule 4.                                                                                                       | Scheduled and interactive invocations use different stores.                                                                                                         | Recommend absolute directory settings or the profile-directory reference.                                                                                                                                                                     |
+| R-10 | A relative path supplied with an invocation, such as a configuration document or a backup destination, resolves against the working directory of the invocation, which a scheduling facility may set differently from a terminal. | [Section 11.2](#112-rules) rule 4.                                                                                                       | Scheduled and interactive invocations read different configurations or write backups to different places.                                                       | Relative directories inside the configuration document resolve against the document's directory, and the default document is found beside the executable, so an invocation that supplies no relative path is unaffected. Recommend absolute paths on the command line. |
 
 ---
 
@@ -1053,7 +1057,6 @@ The following matters are outside the scope of this proposal and will be settled
 - the internal structure of each component and the interfaces between components;
 - the classification of failures, their presentation, and the program's exit statuses;
 - the command-line syntax, the format of results, and the defaults of operation inputs;
-- the format and default location of the configuration document;
 - the bounded waiting time for store access;
 - the selection of libraries;
 - the testing strategy;

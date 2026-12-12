@@ -49,7 +49,7 @@ suite is therefore an estimate or an inference, never a measurement.
 
   The dependency-edge check runs as an ordinary test from S2. Coverage is reported with no threshold. Mutation
   testing gates zero missed mutants in the *decision modules* (defined in Section 8.7) and covers only changed code.
-  Four fuzz targets run daily (three before D2), and the scheduled job `properties-deep` runs every property at 16
+  Four fuzz targets run daily, and the scheduled job `properties-deep` runs every property at 16
   times its pull-request case count (Section 4.8.3).
 - **Seams added for tests.** Section 10.5 adds two `pub(crate)` seams the designs lacked, both on the production path:
   - fault injection into backup steps, without which the "remove that file and no other" branches cannot be reached
@@ -58,7 +58,6 @@ suite is therefore an estimate or an inference, never a measurement.
 
   Section 10.6 adds a `cfg(fuzzing)` entry point to the codec for F-1 and F-2 (T-13).
 - **Blocked tests.** These tests cannot be written until a decision is made:
-  - configuration-text tests, blocked on the configuration format (D2);
   - profile-reference and ambiguous-path tests, blocked on D6;
   - `TZ` handling tests, blocked on D16;
   - pattern-whitespace tests, blocked on D19;
@@ -134,7 +133,7 @@ non-obvious ones.
 | ID   | Test(s)                                                                                                                                                                                         | Level  | Crate        | Host | Kind  |
 |------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|--------------|------|-------|
 | SC-1 | `stored_observations_replay_to_recorded_provenance` (P-1), which appends a generated sequence, decodes each stored snapshot and profile through the codec, reclassifies, and compares; `snapshot_codec_round_trips` (P-2); `classification_is_first_admissible_match` (P-5) | L1     | core; persistence | any  | P     |
-| SC-2 | `sample_and_diagnose_agree_on_verdict_and_provenance`, the same `FakeNetwork` snapshot fed to both operations, over the classification table of Section 5.1, and P-12 over generated snapshots and profiles (after D2)        | L4     | shell        | any  | E, P  |
+| SC-2 | `sample_and_diagnose_agree_on_verdict_and_provenance`, the same `FakeNetwork` snapshot fed to both operations, over the classification table of Section 5.1, and P-12 over generated snapshots and profiles        | L4     | shell        | any  | E, P  |
 | SC-3 | `effective_attendance_all_27_combinations`; `daily_history_reports_27_combinations` over 27 dates in one store                                                                                 | L1; L4 | core; shell  | any  | X     |
 | SC-4 | `backup_artifact_passes_integrity_check_with_concurrent_writer`; `backup_artifact_is_standalone`                                                                                              | L1     | persistence  | any  | E     |
 | SC-5 | `concurrent_backups_receive_distinct_numbers`; `failed_backup_consumes_its_number`; `restore_rewinds_backup_sequence` (documents the §9.5 exception)                                         | L1, L2 | persistence  | any  | E     |
@@ -232,7 +231,7 @@ Every operation is also a row of `resource_access_matches_section_5_5` (Section 
 | [§8](technical-proposal.md#8-time-model) one captured instant; local date; UTC artifact names | `capture_called_at_most_once`; `artifact_file_name_*`; P-4; P-9; P-14 (persistence)                                              | L4; L1 | shell; core; persistence | any  | E, P |
 | [§9.6](technical-proposal.md#96-concurrent-invocations) concurrency and bounded wait        | Section 5.3, "Concurrency and the bounded wait"                                                                                    | L1    | persistence | any  | E    |
 | [§10.3](technical-proposal.md#103-interruption) interruption                                | `killed_appender_leaves_whole_observations`; `killed_backup_leaves_files_and_consumes_number`                                      | L1    | persistence | any  | E    |
-| [§11.2](technical-proposal.md#112-rules) rules 1–4                                          | rule 1: §14 item 1 tests; rule 3: `unknown_setting_rejected`; rule 4: `paths_*` and `relative_store_directory_resolves_against_working_directory` | L1; L4 | core; shell | any  | E    |
+| [§11.2](technical-proposal.md#112-rules) rules 1–4                                          | rule 1: §14 item 1 tests; rule 3: `unknown_setting_rejected`; rule 4: `paths_*`, `relative_store_directory_resolves_against_config_directory`, and `relative_config_path_resolves_against_working_directory` | L1; L4 | core; shell | any  | E    |
 | [§11.2](technical-proposal.md#112-rules) rule 5 and [§6.3](technical-proposal.md#63-fixed-verdicts) | `changed_detection_settings_do_not_reclassify_past_samples`; `changed_threshold_reassesses_past_dates`                     | L4    | shell       | any  | E    |
 
 ### 4.8 Properties and fuzz targets
@@ -284,7 +283,7 @@ Source labels: **stated** (technical proposal), **documented** (store or codebas
 | P-9  | For seq from $[1, 2^{63} - 1]$ and $t$ from S-3: (a) the name is equal for every offset in $[-93{,}599, 93{,}599]$; (b) it contains no character of `<>:"/\|?*` or U+0000–U+001F and ends in neither `.` nor a space; (c) for fixed $t$, distinct seq values give distinct names, with pairs $(a, b)$ drawn as $b \in \{a + 1, 10a, 10a + 1\}$. Injectivity in $t$ awaits Section 12 question 17 | Metamorphic; invariant | §8 (stated); (b) inferred from Windows file-naming rules | The predicate | Local time formatted in place of UTC; no separator between seq and time; `:` in the time | core, L1 |
 | P-10 | For a `RawReport` from S-6: the output adapters are the adapters with status up, in order, with name and kind equal by code unit; each adapter's candidates are the primary value, then the interface search tokens, then the enumeration tokens, in order, split on U+0020 only. Lists are built as single-space joins of nonempty tokens, which excludes the region of T-6 | Model | §6.1, §13.1, A-2 (stated) | The token lists from which the input was built | Split on `char::is_whitespace`; filter "not down" in place of "up"; `String::from_utf16_lossy` on names | inspection, L1 |
 | P-11 | Store state machine (`proptest-state-machine`). Reference state: `BTreeMap<Date, ManualCorrection>`, `BTreeSet<Date>`, `Option<u64>` last reservation, and the list of appended headers. Transitions: set correction, remove correction, add holiday, remove holiday, list corrections with bounds, list holidays, record view, append, backup, plant a file at the next artifact name, reopen. After each transition the return value (`Removal`, list, `BackupArtifact` seq, or `DestinationExists { seq }`) equals the model's; a reservation is $\text{last} + 1$ whether the backup succeeds or collides; a record view equals the model restricted to its range | Stateful model | §5.3, §9.2 items 1–2, §9.4 step 2, §9.6 (stated); I15–I17 (documented) | The reference state machine | Upsert keeps the old reason when the new one is absent; `Removed` reported without `changes()`; reservation not consumed on collision; exclusive upper bound in `list_corrections` | persistence, L1 |
-| P-12 | For $(s, p)$ from S-1 and S-2, the profile delivered through configuration text: sample and diagnose report the same verdict and provenance. Blocked on D2 | Differential | SC-2 (stated) | The other operation | Diagnose ignores the configured admitted sources | shell, L4 |
+| P-12 | For $(s, p)$ from S-1 and S-2, the profile delivered through configuration text: sample and diagnose report the same verdict and provenance | Differential | SC-2 (stated) | The other operation | Diagnose ignores the configured admitted sources | shell, L4 |
 | P-13 | Matching rules v1. (a) For a valid exact pattern $d$ and $u = \tau(d)$, $\tau \in$ {identity, ASCII case flip by mask, one trailing `.` appended}: match. (b) For base $b$ and $k \ge 1$ generated labels $L$: `*.b` matches $\tau(L.b)$, and matches neither $\tau(b)$ nor $x \Vert b$ for $x$ nonempty and not ending in `.`. (c) For $u = \mu(d)$, $\mu \in$ {`..` appended; a label prepended to an exact pattern's text; `k` or `K` replaced by U+212A, `s` or `S` by U+017F, `i` by U+0131; one U+FFFD replaced by a lone surrogate; one lone surrogate inserted at any position; one empty label inserted}: no match. (d) The empty text matches nothing. (e) Grammar-generated patterns are accepted; each single mutation from {`*` other than as the whole leftmost label, `..`, a trailing `.`, one character from {U+0009, U+000A, U+000C, U+000D, U+0020}, the empty text} is rejected | Constructive oracle; error behavior | §2.4 (stated); D7, D19 (documented); the whitespace set is the intersection of the two D19 candidates, Unicode `White_Space` and Rust's `is_ascii_whitespace` (inferred) | The construction: each generated input carries its expected outcome | `to_lowercase` or `to_uppercase` in place of ASCII folding; `ends_with(base)` without a label boundary; every trailing dot stripped; lossy UTF-16 decoding | core, L1 |
 | P-14 | For $t$ from S-3, with $T$ its value in nanoseconds: the stored pair is $(s, n) = (\lfloor T / 10^9 \rfloor,\ T - 10^9 s)$ with $n \in [0, 999{,}999{,}999]$; decoding $(s, n)$ returns $t$; and $t_1 < t_2 \iff (s_1, n_1) <_{\mathrm{lex}} (s_2, n_2)$ | Model; round trip; order | store-design §4.3 floor convention (documented) | `i128::div_euclid` and `rem_euclid` in test code | `as_second()` and `subsec_nanosecond()` written directly | persistence, L1 |
 | P-15 | For inputs from S-8: the quarter summary's in-person count equals $\sum_{d \in q} [\mathrm{eff}(d) = \text{in-person}]$, where eff is the three-step precedence of §2.5 written in the test and the weekday is $(z + 3) \bmod 7$ for day number $z$ from 1970-01-01, Monday $= 0$; days still required equal $\max(0, Q - \text{in-person})$; entries outside $q$ do not change the result; listed holidays are the weekday holidays in $q$. Daily history over $[a, b]$, $b - a \le 62$ days, has one entry per date, ascending, including dates without observations | Model by enumeration; metamorphic | §2.5, §7.2, §7.3 (stated) | Enumeration in test code; `effective_attendance` is pinned by the SC-3 table | A holiday with an in-person correction counted twice; dates after $d_0$ excluded; quarter end compared with `<` | core, L1 |
@@ -357,7 +356,7 @@ component shrinks independently.
 | F-1 | Snapshot decoder, format 1 | Raw bytes; corpus seeded with 256 encodings of S-1 values | No panic; on `Ok`, re-encoding returns the input; no allocation above `-malloc_limit_mb=64` (arbitrary), so that a declared count of $2^{32} - 1$ cannot reserve memory before its bytes exist | persistence | Decoder strictness carries run-length deduplication ([store-design §4.4](store-design.md#44-canonical-encodings)) |
 | F-2 | Profile `content_key` decoder | Raw bytes; corpus seeded with 256 encodings of S-2 values | As F-1 | persistence | As F-1 |
 | F-3 | `classify`, through the public API of `rollcall-core` | A byte layout decoded by the harness: one selector byte choosing 1 of 16 fixed profiles from the S-2 grammar, then records of (tag byte, `u16` little-endian unit count $n \le 4{,}096$, $n$ `u16` little-endian code units). Tag `0x00` starts an adapter with the record's text as its name, `0x01` sets its kind, `0x02` adds a primary candidate, `0x03` adds a search candidate; any other tag, or a truncated record, ends the input. 4,096 is an arbitrary bound above the 255-octet limit of a DNS name (RFC 1035) | No panic; `matched`, if present, names an existing adapter, candidate, and pattern | core | Candidates are assigned by whichever network the host joins ([§13.1](technical-proposal.md#131-network-sources-and-their-translation), [§15.2](technical-proposal.md#152-retained-data)), and S-1 bounds classification `OsText` at 8 units. P-13 owns correctness; F-3 owns panics on lengths and content outside S-1. It needs no entry point of T-13 |
-| F-4 | `config::parse_and_validate` | Raw text (after D2) | No panic; `Err` lists at least one violation | core | The configuration document is user input ([§11](technical-proposal.md#11-configuration)) |
+| F-4 | `config::parse_and_validate` | Raw text | No panic; `Err` lists at least one violation | core | The configuration document is user input ([§11](technical-proposal.md#11-configuration)) |
 
 ---
 
@@ -452,7 +451,7 @@ Matching-rules versioning gets two tests:
 - `paths_*`, table-driven, with expected results that do not depend on the build target (objection 2 of
   [codebase-design §8](codebase-design.md#8-objections-to-the-proposals-architecture)):
   - `C:\data`, `\\server\share\data`, and `\\?\C:\data` are absolute;
-  - `data` resolves to `HostPaths.working_dir\data`;
+  - a setting `data` resolves to `HostPaths.config_dir\data`;
   - `\data` and `C:data` are rejected (D6);
   - profile-reference cases are pending D6.
 - `config_*`:
@@ -465,7 +464,7 @@ Matching-rules versioning gets two tests:
   - `config_reports_every_violation` (D3);
   - `config_validates_settings_the_operation_does_not_use` (rule 1).
 
-  The configuration text of every test is pending D2.
+  The configuration text of every test is TOML (D2).
 - `report_*`: daily history is ascending and includes dates without observations; the quarter summary lists weekday
   holidays only.
 - `next_after_none_is_1`, `next_after_refuses_overflow`.
@@ -678,8 +677,9 @@ host.
 **Harness.** One `Harness` value per test holds:
 
 - a temporary directory;
-- a configuration text, built by a fixture builder (pending D2);
-- `HostEnvironment { working_dir: tmp/wd, profile_dir: Some(tmp/profile) }`;
+- a TOML configuration, built by a fixture builder and written to `tmp/cfg/rollcall.toml`, which every invocation
+  names with `--config`;
+- `HostEnvironment { working_dir: tmp/wd, profile_dir: Some(tmp/profile), exe_dir: tmp/exe }`;
 - a `FixedClock`;
 - a `FakeNetwork`.
 
@@ -722,8 +722,12 @@ file. It asserts a storage failure, not `InspectionFailed`, and no store.
 
 **Directories.**
 
-- `relative_store_directory_resolves_against_working_directory`: the setting `data` produces the store under
-  `tmp/wd/data`.
+- `relative_store_directory_resolves_against_config_directory`: the setting `data` produces the store under
+  `tmp/cfg/data`, not `tmp/wd/data`.
+- `relative_config_path_resolves_against_working_directory`: `--config cfg.toml` reads `tmp/wd/cfg.toml`.
+- `default_config_is_beside_executable`: with no `--config`, the document read is `tmp/exe/rollcall.toml`.
+- `missing_default_config_names_the_path_checked`: with no `--config` and no `tmp/exe/rollcall.toml`, the invocation
+  fails, the error carries `tmp/exe/rollcall.toml`, and the store directory is still absent.
 - `unusable_directory_does_not_fall_back`: after the failure, the temporary tree holds only the entries the test
   created ([§11.2](technical-proposal.md#112-rules) rule 4).
 
@@ -741,6 +745,8 @@ started by self re-execution (Section 10.8), inside the `invocation` binary. The
 - `binary_reports_unsupported_platform` (non-Windows; D10): a nonzero exit status. No CI job runs it (O1); it runs
   only when a developer tests off Windows.
 - `binary_diagnose_runs_with_real_sources` (Windows): exit success, and the store directory is still absent.
+- `binary_through_hard_link_looks_beside_link` (Windows; D20): a hard link to the binary in another directory, run
+  with no `--config`, fails and names the configuration path beside the link, not beside the original.
 
 The exit-status values and the output text belong to `rust-cli-engineer`.
 
@@ -753,7 +759,7 @@ The exit-status values and the output text belong to `rust-cli-engineer`.
 | `Clock`                       | `FixedClock`: scripted `ClockReading` or `ClockError`, call log                            | Stub and spy                      | yes                  |
 | `NetworkSource`               | `FakeNetwork`: scripted `Inspection` sequence, call log, store-file probe                  | Stub and spy                      | yes                  |
 | `HostEnvironment`             | A constructed value pointing into the temporary directory                                   | Real value                        | yes                  |
-| Configuration text            | Fixture builder producing text (pending D2)                                                 | Real value                        | yes                  |
+| Configuration text            | Fixture builder producing TOML text (D2)                                                    | Real value                        | yes                  |
 | `Store`                       | Real SQLite 3.55.0 in a temporary directory; no trait, no double                            | None                              | —                    |
 | `RawReport`                   | Hand-built values from §13.1 data                                                           | Real value                        | yes                  |
 | Database engine, file system  | Real                                                                                        | None                              | no                   |
@@ -933,8 +939,7 @@ that bound is arbitrary. Mutant counts and durations are unknown until S4 code e
 
 - **Schedule.** A daily scheduled workflow on `ubuntu-latest` installs a nightly toolchain. `rust-toolchain.toml`
   pins 1.100.0, and cargo-fuzz requires nightly.
-- **Run.** F-1, F-2, and F-3 each run for `-max_total_time=300`, and F-4 does as well after D2: 900 s in all before
-  D2 and 1,200 s after (derived). F-3 also runs with `-max_len=65536` (arbitrary). One record of 4,096 code units
+- **Run.** F-1, F-2, and F-3 each run for `-max_total_time=300`, and so does F-4: 1,200 s in all (derived). F-3 also runs with `-max_len=65536` (arbitrary). One record of 4,096 code units
   takes 8,195 bytes, so this bound admits 7 such records after the selector byte. Without it, libFuzzer limits inputs
   to 4,096 bytes when the corpus is empty, and F-3 would never reach the long-text region it exists for.
 - **Corpus seeds.** 256 encodings each of S-1 and S-2 values for F-1 and F-2, and 16 inputs (arbitrary count) for
@@ -983,10 +988,10 @@ of these at S6 before adjusting the matrix.
 | S1   | None. The 0-test baseline is accepted for this step only                                                                                                                            | Existing gates                                     |
 | S2   | `workspace_dependency_graph_matches_section_12_2` with its fixture tests and the rules of Section 10.9. The check lands at S2, because "`cargo tree` equals the Section 12.2 graph" is S2's postcondition | Edge test passes on the three Windows jobs         |
 | S3   | Three required Windows jobs (Section 8.1, O1); vacuity guard                                                                                                                         | No vacuous pass                                    |
-| S4   | All of Section 5.1, including SC-3, the exhaustive tables of Section 4.8.4 in the core, and P-4, P-5, P-7, P-8, P-9, P-13, and P-15; doc tests; `test_util` and the `test-util` feature (Section 10.3); the `fuzz` package, outside the workspace, with F-3 (F-4 after D2); `mutants` and `properties-deep` jobs | Core binaries list $\ge 1$ test on all three jobs  |
+| S4   | All of Section 5.1, including SC-3, the exhaustive tables of Section 4.8.4 in the core, and P-4, P-5, P-7, P-8, P-9, P-13, and P-15; doc tests; `test_util` and the `test-util` feature (Section 10.3); the `fuzz` package, outside the workspace, with F-3 and F-4; `mutants` and `properties-deep` jobs | Core binaries list $\ge 1$ test on all three jobs  |
 | S5   | Section 5.2: `translate` and `raw` first, under `cfg(any(windows, test))` (Section 10.7), with P-10, then `reader` (L6) and `reader-controlled`                                                                                  | Translation tests on all jobs; reader on Windows   |
 | S6   | Section 5.3 in this order, each seam of Sections 10.5 and 10.6 landing with the code it exposes: codec (P-2, P-3, P-14, F-1, F-2), schema, open sequence, concurrency, observations and calendar (P-1, P-11, ISO date table), backup, interruption, Windows-only; `fuzz` and `coverage` jobs | Store tests on all jobs                            |
-| S7   | Section 5.4: harness (Section 10.4) and `HostEnvironment::new`, `resource_access_matches_section_5_5`, stage-order and stage-1 tests, the 11 operations, SC-2 (P-12 after D2), L5, system-source tests                      | All 11 operations at L4 on all jobs                |
+| S7   | Section 5.4: harness (Section 10.4) and `HostEnvironment::new`, `resource_access_matches_section_5_5`, stage-order and stage-1 tests, the 11 operations, SC-2 (P-12), L5, system-source tests                      | All 11 operations at L4 on all jobs                |
 
 ---
 
@@ -1117,9 +1122,9 @@ destination use are observed through the file system. `run(args, &HostEnvironmen
 | # | Condition | Status |
 |---|-----------|---------------------|
 | 1 | `Clock`, `NetworkSource`, `ClockError`, and `InvocationError` are public, and a test can construct every `ClockError` and `Inspection` it scripts | Implied by their appearance in public signatures (inferred) |
-| 2 | `HostEnvironment` has a public constructor taking the working and profile directories | Stated: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell) names `HostEnvironment::new` (Section 10.10) |
+| 2 | `HostEnvironment` has a public constructor taking the working, profile, and executable directories | Stated: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell) names `HostEnvironment::new` (Section 10.10) |
 | 3 | `Outcome` exposes the typed `Result` carrying `InvocationError` before presentation, so L4 asserts `InspectionFailed { observation: Some(n), .. }` without parsing text | Codebase-design §3.4 requires the typed result; the rest of `Outcome`'s shape belongs to `rust-cli-engineer` |
-| 4 | The configuration document is located from `args` and `HostEnvironment` only | [§11](technical-proposal.md#11-configuration): "The caller identifies the configuration document when it starts an invocation"; its default location is deferred ([§19](technical-proposal.md#19-deferred-to-detailed-design)). A default read from an environment variable would need a parameter of `run` |
+| 4 | The configuration document is located from `args` and `HostEnvironment` only | Stated: `--config` from `args`, otherwise `HostEnvironment.exe_dir\rollcall.toml` ([§11.1](technical-proposal.md#111-contents); codebase-design D2, D20). No environment variable names it |
 
 ### 10.5 Persistence seams (T-3, T-4)
 
@@ -1195,8 +1200,8 @@ pub mod fuzzing {
   `crates/rollcall/tests/proptest-regressions/<module>.txt` (derived; observed at P-12's first seen-to-fail run). Both
   are committed. `.gitattributes` holds `* text=auto`. Whether proptest parses a regression file checked out with CRLF
   endings is unverified; the line `**/proptest-regressions/** text eol=lf` removes the question.
-- **Fixtures.** No fixture files. Byte-exact inputs are literals in the test. Configuration text, after D2, is built in
-  code by the harness. If files become necessary, they go in `crates/rollcall/tests/invocation/fixtures/`, located
+- **Fixtures.** No fixture files. Byte-exact inputs are literals in the test. Configuration text is built in code by
+  the harness and written to the temporary directory. If files become necessary, they go in `crates/rollcall/tests/invocation/fixtures/`, located
   through `env!("CARGO_MANIFEST_DIR")`.
 - **Windows gating.** Windows-only tests sit in `#[cfg(windows)] mod windows`. Tests for other hosts, such as
   `binary_reports_unsupported_platform`, sit in `#[cfg(not(windows))]` modules. `#[cfg_attr(not(windows), ignore)]`
@@ -1280,7 +1285,6 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 | Link time per integration binary with bundled SQLite, per target | A measurement at S6 |
 | Whether proptest accepts CRLF regression files | One run at S4 on Windows, or the `.gitattributes` line of Section 10.7 |
 | The shape of `Outcome` (condition 3 of Section 10.4) | `rust-cli-engineer` |
-| The default location of the configuration document (condition 4) | D2 and the proposal owner |
 
 ---
 
@@ -1313,7 +1317,7 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 | PT-10 | A fuzz target for `translate` repeats property coverage: `translate` consumes a structured `RawReport` and parses no bytes, while a fuzz target costs a nightly run and an entry point. | Inferred: [codebase-design §3.2](codebase-design.md#32-rollcall-inspection) (`translate(RawReport)`) | — | 300 s per day and a `cfg(fuzzing)` re-export, with no added coverage | Reversible | Resolved: P-10 covers `translate`, which has no fuzz target (Section 4.8.4) |
 | PT-11 | `PROPTEST_CASES` scales only the default case count, not a count written in source. | Source: proptest 1.12.0 `Config` documentation; the explicit-value case is inferred | Counts are written as literals | The planned deep run changes nothing | Reversible | Resolved: counts are multiples of $N_0$ (Section 4.8.3) |
 | PT-12 | The 27-row SC-3 table does not show how reports add up per date ([§7.3](technical-proposal.md#73-quarterly-progress): each date at most once; future dates count). | Inferred: Section 4.6 lists examples only | — | Double counting a holiday that also has a correction passes the SC-3 table | Reversible | Resolved: P-15 |
-| PT-13 | A sample–diagnose differential that varies only the snapshot misses divergence in admission handling, which depends on the profile. | Inferred: SC-2; question 1 | — | Divergent admission handling is missed | Reversible | Resolved in design: P-12 varies both; blocked on D2 |
+| PT-13 | A sample–diagnose differential that varies only the snapshot misses divergence in admission handling, which depends on the profile. | Inferred: SC-2; question 1 | — | Divergent admission handling is missed | Reversible | Resolved in design: P-12 varies both |
 | PT-14 | F-3 needs a libFuzzer `-max_len` above the default: with an empty corpus libFuzzer limits inputs to 4,096 bytes, while one `OsText` of 4,096 code units needs at least 8,192 bytes. | Source: libFuzzer documentation of `-max_len` (recalled, not re-fetched); the size follows from 2 bytes per code unit | F-3 runs with libFuzzer defaults and an empty corpus | F-3 never generates the long values it exists to cover, and its 300 s per day tests only the region S-1 already samples | Reversible | Resolved: `-max_len=65536` and 16 long seeds (Section 8.8); F-3 decodes a documented byte layout, so the seeds can be constructed (Section 4.8.5) |
 | AR-1 | Running each environment-variable test in its own process environment needs `std::env::set_var`, which is `unsafe` under edition 2024. | Verified: `Cargo.toml:16` `edition = "2024"`; Rust 2024 edition guide (source, not re-fetched) | Tests set the variable in their own process | `unsafe` blocks in shell test code, against §12.3 item 4 | Reversible | Resolved: self re-execution (Section 10.8) |
 | AR-2 | Core unit tests are `#[cfg(test)]` and `test_util` is `cfg(any(test, feature = "test-util"))`, so a rule that the core contains no `cfg` attribute at all forbids core unit tests. | Verified: [codebase-design §3.1](codebase-design.md#31-rollcall-core) and [§6](codebase-design.md#6-containment-of-windows-specific-code) | The rule is read literally | A reviewer applying it blocks S4 | Reversible | Resolved: codebase-design §3.1 and §6 forbid only target-dependent `cfg` (Section 10.10) |
@@ -1324,13 +1328,13 @@ runs (source: The Cargo Book, "Environment variables"), which settles open quest
 | AR-7 | Inside `rollcall-core`, `test_util` can reach `pub(crate)` items. Nothing in the compiler confines builders to the public fallible constructors. | Inferred from Rust privacy: a module sees its own crate's `pub(crate)` items | A builder bypasses a constructor | Strategies produce values production code cannot create; persistence tests pass on impossible records or miss rejections | Reversible | Accepted; review rule (10.3 rule 1) |
 | AR-8 | `reader_controlled` is gated only by a feature. `--all-features` (a developer's `cargo test --workspace --all-features`, cargo-hack) enables it. | Inferred from the meaning of `--all-features` in The Cargo Book (source, not re-fetched); Section 5.2 | A developer runs `--all-features` on a Windows computer | The host's DNS suffix settings change on a development computer, which Section 5.2 forbids | Reversible (settings can be restored; the procedure is unstated) | Resolved: runtime guard `ROLLCALL_HOST_MUTATION=1` (10.7) |
 | AR-9 | An `examples/` child helper has no `CARGO_BIN_EXE_*` path. | Verified: The Cargo Book, "only set when building an integration test or benchmark" for binary targets | The helper is an example | The test guesses `target/[<triple>/]debug/examples/…`, which breaks under CI's `--target` | Reversible | Resolved: self re-execution (Section 10.8) |
-| AR-10 | `run()` suffices for L4 only if `HostEnvironment` has a public constructor, `Outcome` exposes the typed `InvocationError`, and the configuration document is located from `args` and `HostEnvironment` only. The third is unstated, and the rest of `Outcome`'s shape is undefined. | Verified: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell); Section 5.4; technical-proposal.md:805, :1056 | Either open part is decided otherwise | The `InspectionFailed { observation: Some(n), .. }` assertions and least-access tests cannot be written as Section 5.4 specifies | Reversible before S7; costly after | Narrowed: codebase-design §3.4 states the first two (Section 10.10); `Outcome`'s shape belongs to `rust-cli-engineer`, the default location to D2 |
+| AR-10 | `run()` suffices for L4 only if `HostEnvironment` has a public constructor, `Outcome` exposes the typed `InvocationError`, and the configuration document is located from `args` and `HostEnvironment` only. The third is unstated, and the rest of `Outcome`'s shape is undefined. | Verified: [codebase-design §3.4](codebase-design.md#34-rollcall-invocation-shell); Section 5.4; technical-proposal.md:805, :1056 | Either open part is decided otherwise | The `InspectionFailed { observation: Some(n), .. }` assertions and least-access tests cannot be written as Section 5.4 specifies | Reversible before S7; costly after | Narrowed: codebase-design §3.4 states the first two (Section 10.10), and D2 and D20 state the third; `Outcome`'s shape belongs to `rust-cli-engineer` |
 | AR-11 | Edge-check rules that cover only normal-kind edges admit a dev edge from core to persistence, a normal-kind request for `test-util`, and `fuzz` as a member. | Inferred from [§12.2](technical-proposal.md#122-dependencies) | Rules are checked on normal-kind edges only | Those three merge unflagged | Reversible | Resolved: rules in Section 10.9 |
 | AR-12 | Proptest writes P-12's (L4) regression seeds under `crates/rollcall/tests/proptest-regressions/`, apart from the L1 seeds. | Inferred from proptest's `SourceParallel` documentation (source) | The default persistence is kept | P-12's seeds go unnoticed and uncommitted | Reversible | Resolved: Sections 4.8.3 and 10.7 name both locations |
 | AR-13 | A vacuity guard that expects Windows-only test binaries checks for binaries this placement never creates. | Inferred from Section 10.7 (L6 lives in `cfg(windows)` modules) | — | The guard fails on every Windows job, or passes without checking Windows tests | Reversible | Resolved: Section 8.5 checks `windows::` module paths |
 | AR-14 | A `#[cfg(test)]` backup hook makes tests exercise a different backup function from the release build. | Inferred: with `cfg(test)`, the production instantiation is compiled only in non-test builds | The hook is cfg-gated | Tests pass on code the release does not contain | Reversible | Resolved: `BackupSteps` is a `pub(crate)` generic on the production path (Section 10.5) |
 
-**The strongest objection to this plan.** "It specifies tests for code that does not exist, against four undecided
+**The strongest objection to this plan.** "It specifies tests for code that does not exist, against three undecided
 decisions, and it asks for seams that complicate the design for the sake of tests."
 
 The answer has three parts:
@@ -1347,7 +1351,7 @@ The answer has three parts:
 
 | #  | Question                                                                                                                                   | What would settle it                                    | Blocks                                          |
 |----|--------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------------|
-| 1  | The format of the configuration document (D2)                                                                                             | Decision D2                                             | `config_*`, F-4, the shell fixture builder      |
+| 1  | The format of the configuration document (D2)                                                                                             | Resolved: TOML (D2)                                      | —                                               |
 | 2  | Profile-reference syntax and ambiguous path forms (D6)                                                                                    | Decision D6                                             | Part of `paths_*`                                |
 | 3  | Treatment of `TZ` (D16)                                                                                                                    | Decision D16                                            | System-clock tests                              |
 | 4  | The definition of whitespace in patterns (D19)                                                                                            | Decision D19                                            | Part of the pattern table                        |
