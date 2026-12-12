@@ -14,7 +14,7 @@ tests to write, at which level, in which crate, on which hosts, and what each te
 documents only where a test needs the detail.
 
 **References.** "§N" cites a section of the technical proposal. "codebase-design §N" and "store-design §N" cite those
-documents. "Section N" cites a section of this document. S1–S7, O1, and D1–D19 come from codebase-design. I1–I19 and
+documents. "Section N" cites a section of this document. S1–S7, O1, and D1–D20 come from codebase-design. I1–I19 and
 O-1 to O-5 come from store-design. SC-n, A-n, R-n, and Q-n come from the proposal. T-n, PT-n, and AR-n are this
 document's objections (Section 11; PT-n concern properties, AR-n placement), P-n its
 properties and S-n their strategies (Section 4.8), and F-n its fuzz targets (Sections 4.8.5 and 8.8).
@@ -42,7 +42,7 @@ suite is therefore an estimate or an inference, never a measurement.
   of I19's range (Section 4.8.4).
 - **Runner.** `cargo test`, the command that `AGENTS.md`, the pre-commit hook, and CI already use. A vacuity guard
   makes a CI test step fail when a test binary the plan expects to hold tests lists none (Section 8.5).
-- **CI.** Three required jobs, all on Windows (O1):
+- **CI.** Three required jobs, all on Windows (O1); the non-required jobs of Section 8.1 run on Linux:
   - Windows ARM64, native;
   - Windows x64, emulated on ARM64;
   - Windows Server 2025 x64, native.
@@ -828,7 +828,7 @@ The exit-status values and the output text belong to `rust-cli-engineer`.
 | `fuzz` (scheduled)                                                 | `ubuntu-latest`  | Linux                       | native    | Section 8.8                                    | no       |
 | `properties-deep` (scheduled)                                      | `ubuntu-latest`  | Linux                       | native    | Section 4.8.3                                  | no       |
 
-The first three rows are `origin/ci/windows-matrix` as it stands. No required job runs on Linux (O1): Rollcall ships only for
+The first three rows are the jobs that `ci/windows-matrix` defines. No required job runs on Linux (O1): Rollcall ships only for
 Windows 11 (N-7), and CI is the source of truth. Clippy and rustdoc run on every target, because the `cfg(windows)`
 code in `reader`, `sources`, and `share_mode` is compiled and linted only on Windows targets. The `cfg(not(windows))`
 path of `main` (D10) is therefore compiled by no CI job. `cargo fmt --all --check` runs in every job, as

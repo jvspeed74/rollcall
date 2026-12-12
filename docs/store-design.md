@@ -14,7 +14,7 @@ store's structure to detailed design ([§19](technical-proposal.md#19-deferred-t
 supplies that structure for the `rollcall-persistence` crate
 ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)).
 
-**References.** "§N" cites a section of the technical proposal; "Section N" cites a section of this document. D1–D19,
+**References.** "§N" cites a section of the technical proposal; "Section N" cites a section of this document. D1–D20,
 O1, and O2 are the decisions of [codebase-design §9](codebase-design.md#9-decisions); O-1 to O-5 are this
 document's objections (Section 11).
 
