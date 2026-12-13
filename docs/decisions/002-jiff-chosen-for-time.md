@@ -50,7 +50,7 @@ tag.
 | A failed timezone read is reported, not a panic or UTC   | Met: `try_system()` returns an error, which becomes `ClockError::UnresolvableTimezone` (source)                         | **Not met:** `Local::now()` calls `offset_from_utc_datetime(..).unwrap()`, which panics when the Windows call fails (source) | **Not met**                                                       |
 | The timezone name is available to diagnose ([§5.1](../technical-proposal.md#51-evidence)) | Met: an IANA name, mapped from the Windows identifier through CLDR `windowsZones` (documentation) | Not met: `Local` exposes only a `FixedOffset` (source)                                                              | Not met                                                           |
 | Offset rules come from Windows                           | Partly: jiff selects the zone from the Windows identifier and applies the rules of its embedded tz database (documentation) | Met: Windows rules for each year from 2004, chosen by the UTC year, which chrono's own comment calls "technically wrong" (source) | Met                                                               |
-| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `RecordedInstant`, `civil::Date`, the floor convention of store-design §4.3, D8, and properties P-4 and P-14 change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
+| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `RecordedInstant`, `civil::Date`, the floor convention of store-design §4.3, and D8 change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
 | No `unsafe` code outside network inspection              | Met                                                                                                                     | Met                                                                                                                 | Met                                                               |
 | Time libraries in the build                              | 1                                                                                                                       | 1                                                                                                                   | 2                                                                 |
 
@@ -83,8 +83,8 @@ The choice fixes the following:
 
 ### Confirmation
 
-* The dependency-edge test of [test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2) rejects `chrono` as a
-  direct dependency of any workspace crate.
+* Review rejects `chrono` as a direct dependency of any workspace crate
+  ([test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2)).
 * The `clippy.toml` bans of [codebase-design §3](../codebase-design.md#3-per-crate-design) reject the fallback
   functions.
 * The shell tests `tz_set_fails_in_stage_1` and `host_environment_read_detects_tz` of

@@ -93,13 +93,12 @@ The choice fixes the following:
 
 Compliance is checked by:
 
-* the dependency-edge test of [codebase-design S2](../codebase-design.md#10-scaffolding-order) and
-  [test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2), which rejects
-  `sqlx`, `tokio`, `async-std`, `smol`, and `rayon` anywhere in the workspace, and `rusqlite` outside
-  `rollcall-persistence`;
+* review, which rejects `sqlx`, `tokio`, `async-std`, `smol`, and `rayon` anywhere in the workspace, and
+  `rusqlite` outside `rollcall-persistence` ([test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2));
 * `cargo tree -i libsqlite3-sys --locked`, which must show exactly version 0.41.0;
-* a store test that holds a write transaction, drops it, and requires a second connection with a busy timeout of 0
-  to obtain `BEGIN IMMEDIATE` at once.
+* the source of the pinned rusqlite, where `Drop` runs ROLLBACK before it returns (`transaction.rs:241-245`), so a
+  dropped transaction releases its write lock at once. The `=0.44.0` pin keeps that source fixed.
 
-Revisit this decision if Rollcall gains in-process concurrency (§12.3 item 5 changes), or if the engine pin must move
-to a SQLite release that rusqlite does not yet bundle.
+Revisit this decision if Rollcall gains in-process concurrency (§12.3 item 5 changes), if the engine pin must move
+to a SQLite release that rusqlite does not yet bundle, or if the rusqlite version changes; a version change also
+requires rereading `Drop` for `Transaction`.
