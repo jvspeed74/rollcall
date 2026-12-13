@@ -2,14 +2,14 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-fn find_all_violations(metadata: &Value) -> Vec<String> {
+fn all_violations(metadata: &Value) -> Vec<String> {
     let mut violations = vec![];
-    violations.extend(find_package_violations(metadata));
-    violations.extend(find_dependency_violations(metadata));
+    violations.extend(member_violations(metadata));
+    violations.extend(normal_edge_violations(metadata));
     violations
 }
 
-fn find_package_violations(metadata: &Value) -> Vec<String> {
+fn member_violations(metadata: &Value) -> Vec<String> {
     let mut violations: Vec<String> = vec![];
 
     // Write down expected names
@@ -42,7 +42,7 @@ fn find_package_violations(metadata: &Value) -> Vec<String> {
     violations
 }
 
-fn find_dependency_violations(metadata: &Value) -> Vec<String> {
+fn normal_edge_violations(metadata: &Value) -> Vec<String> {
     let mut violations: Vec<String> = vec![];
 
     // Write down expected edges (from, to)
@@ -85,15 +85,15 @@ fn find_dependency_violations(metadata: &Value) -> Vec<String> {
     violations
 }
 
-fn local_dep(name: &str) -> Value {
+fn path_dep(name: &str) -> Value {
     json!({ "name": name, "kind": null, "path": format!("/mock/{name}") })
 }
 
-fn external_dep(name: &str) -> Value {
+fn registry_dep(name: &str) -> Value {
     json!({ "name": name, "kind": null })
 }
 
-fn dev_dep(name: &str) -> Value {
+fn path_dev_dep(name: &str) -> Value {
     json!({ "name": name, "kind": "dev", "path": format!("/mock/{name}") })
 }
 
@@ -106,15 +106,15 @@ fn valid_packages() -> Vec<Value> {
         package(
             "rollcall",
             vec![
-                external_dep("clap"),
-                local_dep("rollcall-core"),
-                local_dep("rollcall-inspection"),
-                local_dep("rollcall-persistence"),
+                registry_dep("clap"),
+                path_dep("rollcall-core"),
+                path_dep("rollcall-inspection"),
+                path_dep("rollcall-persistence"),
             ],
         ),
         package("rollcall-core", vec![]),
-        package("rollcall-inspection", vec![local_dep("rollcall-core")]),
-        package("rollcall-persistence", vec![local_dep("rollcall-core")]),
+        package("rollcall-inspection", vec![path_dep("rollcall-core")]),
+        package("rollcall-persistence", vec![path_dep("rollcall-core")]),
     ]
 }
 
@@ -124,7 +124,7 @@ fn valid_packages() -> Vec<Value> {
 ///
 /// Panics if no package in `packages` is called `name`, or if that package has no
 /// `dependencies` array.
-fn dependencies_of<'a>(packages: &'a mut [Value], name: &str) -> &'a mut Vec<Value> {
+fn dependencies_mut<'a>(packages: &'a mut [Value], name: &str) -> &'a mut Vec<Value> {
     packages
         .iter_mut()
         .find(|package| package["name"] == name)
@@ -133,40 +133,40 @@ fn dependencies_of<'a>(packages: &'a mut [Value], name: &str) -> &'a mut Vec<Val
         .expect("`dependencies` should be an array")
 }
 
-fn metadata(packages: Vec<Value>) -> Value {
+fn mock_metadata(packages: Vec<Value>) -> Value {
     json!({ "packages": packages })
 }
 
 #[test]
-fn valid_workspace_has_no_violations() {
-    let res = find_all_violations(&metadata(valid_packages()));
+fn all_violations_accepts_valid_workspace() {
+    let res = all_violations(&mock_metadata(valid_packages()));
     assert_eq!(res, Vec::<String>::new());
 }
 
 #[test]
-fn find_package_violations_reports_unexpected_members() {
+fn member_violations_reports_unexpected_member() {
     let mut packages = valid_packages();
     packages.push(package("xtask", vec![]));
 
-    let res = find_package_violations(&metadata(packages));
+    let res = member_violations(&mock_metadata(packages));
     assert_eq!(res, vec!["unexpected workspace_member: `xtask`"]);
 }
 
 #[test]
-fn find_package_violations_reports_missing_members() {
+fn member_violations_reports_missing_member() {
     let mut packages = valid_packages();
     packages.retain(|package| package["name"] != "rollcall-inspection");
 
-    let res = find_package_violations(&metadata(packages));
+    let res = member_violations(&mock_metadata(packages));
     assert_eq!(res, vec!["missing workspace_member: `rollcall-inspection`"]);
 }
 
 #[test]
-fn find_dependency_violations_reports_unexpected_edges() {
+fn normal_edge_violations_reports_unexpected_edge() {
     let mut packages = valid_packages();
-    dependencies_of(&mut packages, "rollcall-inspection").push(local_dep("rollcall-persistence"));
+    dependencies_mut(&mut packages, "rollcall-inspection").push(path_dep("rollcall-persistence"));
 
-    let res = find_dependency_violations(&metadata(packages));
+    let res = normal_edge_violations(&mock_metadata(packages));
     assert_eq!(
         res,
         vec![r#"unexpected edge: `("rollcall-inspection", "rollcall-persistence")`"#]
@@ -174,11 +174,11 @@ fn find_dependency_violations_reports_unexpected_edges() {
 }
 
 #[test]
-fn find_dependency_violations_reports_missing_edges() {
+fn normal_edge_violations_reports_missing_edge() {
     let mut packages = valid_packages();
-    dependencies_of(&mut packages, "rollcall-persistence").clear();
+    dependencies_mut(&mut packages, "rollcall-persistence").clear();
 
-    let res = find_dependency_violations(&metadata(packages));
+    let res = normal_edge_violations(&mock_metadata(packages));
     assert_eq!(
         res,
         vec![r#"missing edge: `("rollcall-persistence", "rollcall-core")`"#]
@@ -186,23 +186,23 @@ fn find_dependency_violations_reports_missing_edges() {
 }
 
 #[test]
-fn find_dependency_violations_ignores_external_and_dev_dependencies() {
+fn normal_edge_violations_ignores_registry_and_dev_dependencies() {
     let mut packages = valid_packages();
-    let dependencies = dependencies_of(&mut packages, "rollcall-inspection");
-    dependencies.push(external_dep("thiserror"));
-    dependencies.push(dev_dep("rollcall-persistence"));
+    let dependencies = dependencies_mut(&mut packages, "rollcall-inspection");
+    dependencies.push(registry_dep("thiserror"));
+    dependencies.push(path_dev_dep("rollcall-persistence"));
 
-    let res = find_dependency_violations(&metadata(packages));
+    let res = normal_edge_violations(&mock_metadata(packages));
     assert_eq!(res, Vec::<String>::new());
 }
 
 #[test]
-fn find_all_violations_reports_both_rules() {
+fn all_violations_reports_every_rule() {
     let mut packages = valid_packages();
-    dependencies_of(&mut packages, "rollcall-inspection").push(local_dep("rollcall-persistence"));
+    dependencies_mut(&mut packages, "rollcall-inspection").push(path_dep("rollcall-persistence"));
     packages.push(package("xtask", vec![]));
 
-    let res = find_all_violations(&metadata(packages));
+    let res = all_violations(&mock_metadata(packages));
     assert_eq!(
         res,
         vec![
@@ -251,6 +251,6 @@ fn workspace_dependency_graph_matches_spec() {
         serde_json::from_slice(&output.stdout).expect("cargo metadata output is valid JSON");
 
     // Step 5: Assert no violations
-    let res = find_all_violations(&metadata);
+    let res = all_violations(&metadata);
     assert!(res.is_empty(), "{res:#?}");
 }
