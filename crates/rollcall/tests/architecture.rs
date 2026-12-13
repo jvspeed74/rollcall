@@ -81,13 +81,13 @@ fn normal_edge_violations(metadata: &Value) -> Vec<String> {
     }
 
     // Report missing edges
-    for name in expected.difference(&found) {
-        violations.push(format!("missing edge: `{name:?}`"));
+    for edge in expected.difference(&found) {
+        violations.push(format!("missing edge: `{edge:?}`"));
     }
 
     // Report unexpected edges
-    for name in found.difference(&expected) {
-        violations.push(format!("unexpected edge: `{name:?}`"));
+    for edge in found.difference(&expected) {
+        violations.push(format!("unexpected edge: `{edge:?}`"));
     }
 
     violations
@@ -242,19 +242,18 @@ fn cargo_metadata(root: &Path) -> Value {
             "--format-version=1",
             "--locked",
             "--offline",
-            "--manifest-path",
-            root_manifest_file_path.to_str().unwrap(),
         ])
+        .arg("--manifest-path")
+        .arg(&root_manifest_file_path)
         .output()
         .expect("cargo metadata should have run");
 
     // Check it worked
-    if !output.status.success() {
-        panic!(
-            "cargo metadata did not exit successfully: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
+    assert!(
+        output.status.success(),
+        "cargo metadata did not exit successfully: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(!output.stdout.is_empty(), "cargo metadata output was empty");
 
     // Parse the JSON
