@@ -2,3 +2,4 @@ disallowed-methods = [
     "jiff::Zoned::now",
     "jiff::tz::TimeZone::system"
 ]
+allow-unwrap-in-tests = true

@@ -105,6 +105,10 @@ fn path_dev_dep(name: &str) -> Value {
     json!({ "name": name, "kind": "dev", "path": format!("/mock/{name}") })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "call sites build the Vec inline"
+)]
 fn package(name: &str, dependencies: Vec<Value>) -> Value {
     json!({ "name": name, "dependencies": dependencies })
 }
@@ -141,6 +145,10 @@ fn dependencies_mut<'a>(packages: &'a mut [Value], name: &str) -> &'a mut Vec<Va
         .expect("`dependencies` should be an array")
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "call sites build the Vec inline"
+)]
 fn mock_metadata(packages: Vec<Value>) -> Value {
     json!({ "packages": packages })
 }
