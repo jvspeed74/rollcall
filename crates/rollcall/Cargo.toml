@@ -16,5 +16,8 @@ rollcall-persistence = {
     path = "../rollcall-persistence"
 }
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true
