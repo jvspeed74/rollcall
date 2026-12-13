@@ -852,7 +852,7 @@ cargo test --workspace --locked
 
 ### 8.3 Dependency-edge check (S2)
 
-The check is an ordinary test, `workspace_dependency_graph_matches_section_12_2`. It therefore runs in `cargo test`
+The check is an ordinary test, `workspace_dependency_graph_matches_spec`. It therefore runs in `cargo test`
 locally, in the pre-commit hook, and in all three required jobs with no separate CI step. The test runs
 `cargo metadata --format-version 1 --no-deps --locked --offline` and applies these rules:
 
@@ -993,7 +993,7 @@ of these at S6 before adjusting the matrix.
 | Step | Tests that land with it                                                                                                                                                             | Gate afterward                                     |
 |------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------|
 | S1   | None. The 0-test baseline is accepted for this step only                                                                                                                            | Existing gates                                     |
-| S2   | `workspace_dependency_graph_matches_section_12_2` with its fixture tests and the rules of Section 10.9. The check lands at S2, because "`cargo tree` equals the Section 12.2 graph" is S2's postcondition | Edge test passes on the three Windows jobs         |
+| S2   | `workspace_dependency_graph_matches_spec` with its fixture tests and the rules of Section 10.9. The check lands at S2, because "`cargo tree` equals the Section 12.2 graph" is S2's postcondition | Edge test passes on the three Windows jobs         |
 | S3   | Three required Windows jobs (Section 8.1, O1); vacuity guard                                                                                                                         | No vacuous pass                                    |
 | S4   | All of Section 5.1, including SC-3, the exhaustive tables of Section 4.8.4 in the core, and P-4, P-5, P-7, P-8, P-9, P-13, and P-15; doc tests; `test_util` and the `test-util` feature (Section 10.3); the `fuzz` package, outside the workspace, with F-3 and F-4; `mutants` and `properties-deep` jobs | Core binaries list $\ge 1$ test on all three jobs  |
 | S5   | Section 5.2: `translate` and `raw` first, under `cfg(any(windows, test))` (Section 10.7), with P-10, then `reader` (L6) and `reader-controlled`                                                                                  | Translation tests on all jobs; reader on Windows   |
@@ -1246,7 +1246,7 @@ pub mod fuzzing {
 
 ### 10.9 Dependency-edge check
 
-`workspace_dependency_graph_matches_section_12_2` lives in `crates/rollcall/tests/architecture.rs`. It runs
+`workspace_dependency_graph_matches_spec` lives in `crates/rollcall/tests/architecture.rs`. It runs
 `env!("CARGO")` with `metadata --format-version 1 --no-deps --locked --offline --manifest-path` set to the workspace
 manifest, found from `env!("CARGO_MANIFEST_DIR")`. Cargo sets `CARGO` for the crates it compiles and for `cargo test`
 runs (source: The Cargo Book, "Environment variables"). The JSON is parsed with
