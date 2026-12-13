@@ -2,6 +2,33 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+const WORKSPACE_MEMBERS: [&str; 4] = [
+    "rollcall",
+    "rollcall-core",
+    "rollcall-inspection",
+    "rollcall-persistence",
+];
+
+/// The allowed normal dependencies between workspace members, as `(from, to)`.
+const NORMAL_EDGES: [(&str, &str); 5] = [
+    ("rollcall", "rollcall-core"),
+    ("rollcall", "rollcall-inspection"),
+    ("rollcall", "rollcall-persistence"),
+    ("rollcall-persistence", "rollcall-core"),
+    ("rollcall-inspection", "rollcall-core"),
+];
+
+/// Returns the `packages` array of `cargo metadata` output.
+///
+/// # Panics
+///
+/// Panics if `metadata` has no `packages` array.
+fn packages(metadata: &Value) -> &[Value] {
+    metadata["packages"]
+        .as_array()
+        .expect("`packages` to be a key in the metadata")
+}
+
 fn all_violations(metadata: &Value) -> Vec<String> {
     let mut violations = vec![];
     violations.extend(member_violations(metadata));
@@ -12,19 +39,10 @@ fn all_violations(metadata: &Value) -> Vec<String> {
 fn member_violations(metadata: &Value) -> Vec<String> {
     let mut violations: Vec<String> = vec![];
 
-    // Write down expected names
-    let mut expected = BTreeSet::new();
-    expected.insert("rollcall");
-    expected.insert("rollcall-core");
-    expected.insert("rollcall-inspection");
-    expected.insert("rollcall-persistence");
-
-    let packages = metadata["packages"]
-        .as_array()
-        .expect("`packages` to be a key in the metadata");
+    let expected = BTreeSet::from(WORKSPACE_MEMBERS);
 
     // Collect the actual names
-    let found: BTreeSet<&str> = packages
+    let found: BTreeSet<&str> = packages(metadata)
         .iter()
         .map(|item| item["name"].as_str().expect("`name` to be a key"))
         .collect();
@@ -45,21 +63,11 @@ fn member_violations(metadata: &Value) -> Vec<String> {
 fn normal_edge_violations(metadata: &Value) -> Vec<String> {
     let mut violations: Vec<String> = vec![];
 
-    // Write down expected edges (from, to)
-    let mut expected = BTreeSet::new();
-    expected.insert(("rollcall", "rollcall-core"));
-    expected.insert(("rollcall", "rollcall-inspection"));
-    expected.insert(("rollcall", "rollcall-persistence"));
-    expected.insert(("rollcall-persistence", "rollcall-core"));
-    expected.insert(("rollcall-inspection", "rollcall-core"));
-
-    let packages = metadata["packages"]
-        .as_array()
-        .expect("`packages` to be a key in the metadata");
+    let expected = BTreeSet::from(NORMAL_EDGES);
 
     // Collect the actual edges
     let mut found = BTreeSet::new();
-    for package in packages {
+    for package in packages(metadata) {
         let from = package["name"].as_str().expect("`name` to be a key");
         let dependencies = package["dependencies"]
             .as_array()
@@ -212,18 +220,21 @@ fn all_violations_reports_every_rule() {
     );
 }
 
-#[test]
-fn workspace_dependency_graph_matches_spec() {
-    // Step 1: Find the workspace manifest
+fn workspace_root() -> PathBuf {
+    // Find the workspace manifest
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    let root_manifest_parent_path = Path::new(manifest_dir)
+    Path::new(manifest_dir)
         .parent()
         .expect("Manifest dir should have parent")
         .parent()
-        .expect("Manifest dir should have parent");
-    let root_manifest_file_path: PathBuf = root_manifest_parent_path.join("Cargo.toml");
+        .expect("Manifest dir should have parent")
+        .to_path_buf()
+}
 
-    // Step 2: run Cargo
+fn cargo_metadata(root: &Path) -> Value {
+    let root_manifest_file_path: PathBuf = root.join("Cargo.toml");
+
+    // Run Cargo
     let output = std::process::Command::new(env!("CARGO"))
         .args([
             "metadata",
@@ -237,7 +248,7 @@ fn workspace_dependency_graph_matches_spec() {
         .output()
         .expect("cargo metadata should have run");
 
-    // Step 3: Check it worked
+    // Check it worked
     if !output.status.success() {
         panic!(
             "cargo metadata did not exit successfully: {}",
@@ -246,11 +257,14 @@ fn workspace_dependency_graph_matches_spec() {
     }
     assert!(!output.stdout.is_empty(), "cargo metadata output was empty");
 
-    // Step 4: Parse the JSON
-    let metadata: Value =
-        serde_json::from_slice(&output.stdout).expect("cargo metadata output is valid JSON");
+    // Parse the JSON
+    serde_json::from_slice(&output.stdout).expect("cargo metadata output is valid JSON")
+}
 
-    // Step 5: Assert no violations
+#[test]
+fn workspace_dependency_graph_matches_spec() {
+    let metadata = cargo_metadata(&workspace_root());
+
     let res = all_violations(&metadata);
     assert!(res.is_empty(), "{res:#?}");
 }
