@@ -147,7 +147,7 @@ The invariants these types carry, and which of them the database also enforces, 
   the manifest rather than in a `#![forbid]` attribute because a `[lints]` table applies to every target of the
   package, `tests/` included, and an attribute covers only the crate it is written in.
 - `crates/rollcall-core/clippy.toml` sets `disallowed-methods` for `std::time::SystemTime::now`,
-  `std::time::Instant::now`, `jiff::Timestamp::now`, `jiff::Zoned::now`, `jiff::tz::TimeZone::system`,
+  `std::time::Instant::now`, `jiff::Timestamp::now`, `jiff::ZonedDateTime::now`, `jiff::tz::TimeZone::system`,
   `jiff::tz::TimeZone::try_system`, `std::env::var`, `std::env::var_os`, and `std::env::current_dir`, and
   `disallowed-types` for `std::fs::File`. Feature selection cannot achieve this, because Cargo unifies the features of
   `jiff` across the workspace.
@@ -220,7 +220,7 @@ in a temporary directory.
 | `present`, `error`                             | Presentation of results and failures; `InvocationError`, `ClockError`                                                                |
 | `tests/`                                       | `invocation/` (one binary: harness, operations, failures, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store, on any host                                              |
 
-`unsafe_code = "forbid"`, inherited from `[workspace.lints]`. A root `clippy.toml` bans `jiff::Zoned::now` and `jiff::tz::TimeZone::system`
+`unsafe_code = "forbid"`, inherited from `[workspace.lints]`. A root `clippy.toml` bans `jiff::ZonedDateTime::now` and `jiff::tz::TimeZone::system`
 (see objection 1 in [Section 8](#8-objections-to-the-proposals-architecture)).
 
 ---
@@ -304,7 +304,7 @@ transaction; on an inspection failure the shell then returns `InspectionFailed {
 
 | # | Flaw                                                                                                                                                                         | Basis                                                                                                                                                   | Premise                                                                                     | Consequence                                                                                                                                 | Reversibility                               |
 |---|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
-| 1 | The declared time library does not read exactly "the host's timezone rules" (§2.3). `TimeZone::system()` falls back to `Etc/Unknown` instead of failing, and `Zoned::now()` uses it; `TimeZone::try_system()` consults the `TZ` environment variable before the Windows timezone setting. | Verified: `jiff-1.1.1/src/tz/timezone.rs:334` and the fallback that follows; `try_system()` at line 402; `jiff-1.1.1/src/tz/system/mod.rs:184–195`. `jiff = "1.0.1"` resolves to 1.1.1. Proposal §3.3 principle 5, §8. | A code path calls the API without the `try_` prefix, or a scheduled task's environment and a terminal's environment differ in `TZ`. | UTC offsets, or offsets that differ between invocations on one host, are stored permanently in append-only evidence, violating principle 5. | Costly to reverse (append-only records)     |
+| 1 | The declared time library does not read exactly "the host's timezone rules" (§2.3). `TimeZone::system()` falls back to `Etc/Unknown` instead of failing, and `ZonedDateTime::now()` uses it; `TimeZone::try_system()` consults the `TZ` environment variable before the Windows timezone setting. | Verified: `jiff-1.1.1/src/tz/timezone.rs:334` and the fallback that follows; `try_system()` at line 402; `jiff-1.1.1/src/tz/system/mod.rs:184–195`. `jiff = "1.0.1"` resolves to 1.1.1. Proposal §3.3 principle 5, §8. | A code path calls the API without the `try_` prefix, or a scheduled task's environment and a terminal's environment differ in `TZ`. | UTC offsets, or offsets that differ between invocations on one host, are stored permanently in append-only evidence, violating principle 5. | Costly to reverse (append-only records)     |
 | 2 | Directory resolution is placed in the core (§12.1), but `std::path` semantics depend on the build target; rule 4 (§11.2) does not classify root-relative (`\dir`), drive-relative (`C:dir`), or UNC paths. | Inferred from the `std::path` documentation; §3.4 (SC-6), §3.3.                                                                                              | At least one development computer is not Windows.                                          | Core tests diverge by host, or ambiguous path forms are guessed, violating principle 5.                                                     | Reversible                                  |
 | 3 | The dependency rules (§12.2) and component restrictions (§12.1) are enforced only by review.                                                                         | Verified: Cargo allows any workspace member to declare any dependency.                                                                                  | No continuous-integration check exists.                                                     | A dependency on `rusqlite` outside persistence, or an edge between persistence and inspection, can merge.                                  | Reversible                                  |
 | 4 | A workflow with no Windows job leaves the Windows reader and the Windows targets of SC-6 untested.                                                                          | Verified: `.github/workflows/ci.yml:20–21` on `main` (`runs-on: ubuntu-latest`); branch listing.                                                         | The required jobs run on Linux only.                                                         | The Windows reader and the Windows build go untested.                                                                                       | Reversible                                  |
@@ -350,17 +350,29 @@ Windows only (O1), so the explicit grammar, not CI, prevents objection 2's diver
 
 ## 10. Scaffolding order
 
-Each step leaves `cargo build --workspace --locked` and `cargo test --workspace --locked` passing.
+Each step and each slice leaves `cargo build --workspace --locked` and `cargo test --workspace --locked` passing.
 
 | Step | Action                                                                                         | Property that holds afterward                               |
 |------|------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
 | S1   | Convert to a virtual manifest; move the package to `crates/rollcall`                           | Binary name `rollcall` unchanged                            |
 | S2   | Add the three library crates with the Section 12.2 edges, lints, and `clippy.toml`; the dependency-edge test ([test-plan §10.9](test-plan.md#109-dependency-edge-check)) | The workspace edges equal the Section 12.2 graph; forbidden edges fail `cargo test` |
 | S3   | Continuous integration: the Windows matrix (O1)                                                 | Every required job runs the edge test                       |
-| S4   | Core types and rules, with `todo!()` scaffolds                                                 | Core tests pass on the three Windows jobs                   |
-| S5   | Inspection: `raw` and `translate`, then `reader`                                               | Translation tests pass on the three Windows jobs            |
-| S6   | Persistence per [`store-design.md`](store-design.md); adding `rusqlite` changes `Cargo.lock` in a `build` commit | Store tests pass on the three Windows jobs                  |
-| S7   | Shell operations with fake clock and network                                                   | All eleven operations exercised on any host                 |
+
+Feature work follows S3 in vertical slices. Each slice takes its operations through every crate they touch, in this
+order:
+
+| Slice     | Contents                                                                                                                                                                                                                                                     | Property that holds afterward                                    |
+|-----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
+| Spine     | Reporting policy values, `paths`, the pattern grammar, profile types, `config`, calendar input types with `AttendanceStatus`, `cli`, `environment`, stage 1, presentation; `run()` with its final signature; `Clock`, `NetworkSource`, `ClockReading`, and `Inspection` declared | Every operation refuses invalid input and configuration in stage 1 |
+| Calendar  | `schema`, store open and close, corrections and holidays, `CorrectionList` and `HolidayList`, the six calendar operations. Adding `rusqlite` changes `Cargo.lock` in a `build` commit                                                                            | The calendar operations work against a real store                |
+| Diagnose  | Time and snapshot types, matching-rules comparison, `classify`, `raw`, `translate`, then `reader`, `SystemClock`, `SystemNetwork`, the diagnose operation, `test_util`                                                                                           | `rollcall diagnose` runs on a real host                          |
+| Sample    | Observation types, `qualify`, `codec`, `append_observation`, the sample operation                                                                                                                                                                               | A sample stores an observation                                   |
+| Reports   | `effective_attendance`, `Quarter`, timestamp regressions, `record_view`, report assembly, the quarter summary and daily history operations                                                                                                                      | Stored records are reported                                      |
+| Backup    | `BackupSequenceNumber`, `artifact_file_name`, the store backup, the backup operation                                                                                                                                                                            | All 11 operations are exercised on any host                      |
+
+Within a slice, signatures with `todo!()` bodies and `#[ignore]` tests come first, and the bodies follow. A slice merges
+when its own tests pass. A `todo!()` remains only on a path that a later slice owns. A lint that fires on unfinished code
+is silenced with `#[expect(..., reason = "scaffold")]`, not `#[allow]`.
 
 ---
 

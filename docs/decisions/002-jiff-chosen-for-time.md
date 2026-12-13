@@ -66,7 +66,7 @@ The choice fixes the following:
 
 * jiff is the only time library. No workspace crate depends directly on `chrono`.
 * `SystemClock` reads the timezone through `TimeZone::try_system()`. `clippy.toml` bans `TimeZone::system()` and
-  `Zoned::now()`, which fall back to `Etc/Unknown`.
+  `ZonedDateTime::now()`, which fall back to `Etc/Unknown`.
 * `HostEnvironment` records whether `TZ` is present, including with an empty value. When it is, stage 1 fails before
   the clock, the network, or the store is read (D16 in [codebase-design §9](../codebase-design.md#9-decisions)).
 
