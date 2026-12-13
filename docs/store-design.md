@@ -68,9 +68,8 @@ defines the labels and states the host on which the measurements ran.
   used, so overlapping transactions on one connection are a compile-time error.
 - `Store::close` reports a failed close and handles the connection that `Err((Connection, Error))` returns. Dropping
   that connection would close it a second time and discard the second error (`inner_connection.rs:405-410`).
-- The dependency-edge test rejects `tokio`, `async-std`, `smol`, `rayon`, and `sqlx`. It runs in `cargo test`, so in
-  the pre-commit hook and in every CI job ([codebase-design S2](codebase-design.md#10-scaffolding-order);
-  [test-plan §8.3](test-plan.md#83-dependency-edge-check-s2)).
+- Review rejects `tokio`, `async-std`, `smol`, `rayon`, and `sqlx`
+  ([test-plan §8.3](test-plan.md#83-dependency-edge-check-s2)).
 
 ---
 
@@ -379,9 +378,8 @@ That `content_key` agrees with the child rows is checked in Rust on decode (R). 
 this format has not been executed.
 
 **Ownership.** The canonical snapshot and profile encodings belong to `rollcall-persistence::codec`. They decode only
-through core constructors ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)). Fuzz targets reach
-the codec only through `#[cfg(fuzzing)] #[doc(hidden)] pub mod fuzzing`, which a release build does not contain
-([test-plan §10.6](test-plan.md#106-fuzz-targets-t-13)).
+through core constructors ([codebase-design §3.3](codebase-design.md#33-rollcall-persistence)). No code
+outside the crate reaches the codec ([test-plan §10.6](test-plan.md#106-fuzz-targets-t-13)).
 
 ### 4.5 Why one BLOB per snapshot, and run-length deduplication
 
