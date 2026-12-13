@@ -2,7 +2,7 @@ disallowed-methods = [
     "std::time::SystemTime::now",
     "std::time::Instant::now",
     "jiff::Timestamp::now",
-    "jiff::Zoned::now",
+    "jiff::ZonedDateTime::now",
     "jiff::tz::TimeZone::system",
     "jiff::tz::TimeZone::try_system",
     "std::env::var",
@@ -12,3 +12,4 @@ disallowed-methods = [
 disallowed-types = [
     "std::fs::File"
 ]
+allow-unwrap-in-tests = true
