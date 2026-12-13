@@ -5,7 +5,7 @@
 | **Status** | Approved                                                                                                                                          |
 | **Date**   | 2026-12-13                                                                                                                                       |
 | **Basis**  | [`technical-proposal.md`](technical-proposal.md), [`codebase-design.md`](codebase-design.md), and [`store-design.md`](store-design.md) |
-| **Scope**  | Test levels, traceability, per-crate tests, test doubles, continuous integration, and ordering against the scaffolding steps and slices                  |
+| **Scope**  | Test levels, traceability, per-crate tests, test doubles, continuous integration, and ordering against the scaffolding steps and slices       |
 
 The technical proposal defers "the testing strategy" to detailed design
 ([§19](technical-proposal.md#19-deferred-to-detailed-design)). This document supplies it. It is written for the
@@ -14,8 +14,8 @@ tests to write, at which level, in which crate, on which hosts, and what each te
 documents only where a test needs the detail.
 
 **References.** "§N" cites a section of the technical proposal. "codebase-design §N" and "store-design §N" cite those
-documents. "Section N" cites a section of this document. S1–S3, the slice names, O1, and D1–D20 come from codebase-design. I1–I19 and
-O-1 to O-5 come from store-design. SC-n, A-n, R-n, and Q-n come from the proposal. T-n, PT-n, and AR-n are this
+documents. "Section N" cites a section of this document. S1–S3, the slice names, O1, and D1–D20 come from
+codebase-design. I1–I19 and O-1 to O-5 come from store-design. SC-n, A-n, R-n, and Q-n come from the proposal. T-n, PT-n, and AR-n are this
 document's objections (Section 11; PT-n concern properties, AR-n placement), P-n its
 properties and S-n their strategies (Section 4.8), and F-n its fuzz targets (Section 4.9).
 
@@ -65,7 +65,7 @@ measurement.
   - Windows Server 2025 x64, native.
 
   The dependency-edge check runs as an ordinary test from S2. Mutation testing runs once on the developer's computer
-  per decision module, at the end of the Sample and Reports slices (Section 8.7). Coverage runs once on the developer's
+  per decision module, at the end of the slice that completes it (Section 8.7). Coverage runs once on the developer's
   computer at the end of the Backup slice (Section 8.6).
 - **Seams added for tests.** Section 10.5 adds two `pub(crate)` seams the designs lacked, both on the production path:
   - fault injection into backup steps, without which the "remove that file and no other" branches cannot be reached
@@ -503,8 +503,8 @@ added in a `build` commit.
   Basis: every observed host reported the loopback adapter as up
   ([§13.1](technical-proposal.md#131-network-sources-and-their-translation); inferred to hold on every Windows 11
   host).
-- **Manual reader check.** At the end of the Diagnose slice, the developer runs `inspect_completes_on_this_host` with `--nocapture` on
-  their own computer, which runs Windows 11 x64 natively, and compares each adapter's name, primary suffix, and
+- **Manual reader check.** At the end of the Diagnose slice, the developer runs `inspect_completes_on_this_host` with
+  `--nocapture` on their own computer, which runs Windows 11 x64 natively, and compares each adapter's name, primary suffix, and
   interface search list by hand with the output of `Get-NetAdapter` and `Get-DnsClient`. The check is repeated with
   `rollcall diagnose`. It covers T-10 for that computer and changes no host setting.
 
@@ -813,8 +813,8 @@ No CI step checks for a vacuous pass. Before a release, the developer runs these
 
 ### 8.6 Coverage
 
-At the end of the Backup slice, the developer runs `cargo llvm-cov` once on their own computer. Its use is to list unexecuted error
-variants of `StoreError`, `BackupError`, and `InvocationError`; each becomes a test or a recorded decision not to test
+At the end of the Backup slice, the developer runs `cargo llvm-cov` once on their own computer. Its use is to list
+unexecuted error variants of `StoreError`, `BackupError`, and `InvocationError`; each becomes a test or a recorded decision not to test
 it. There is no threshold and no CI job: coverage shows which code ran, not what was asserted, and a percentage target
 would reward executing error paths without checking their fields. The run needs `cargo-llvm-cov` and the `llvm-tools`
 component, installed at user level.
@@ -835,9 +835,9 @@ component, installed at user level.
 - **Rationale.** These modules decide fixed verdicts and permanent encodings ([§6.3](technical-proposal.md#63-fixed-verdicts)),
   so a defect there is written into append-only records. The list is a judgment, not a measurement.
 
-At the end of the Reports slice, for each core decision module, and at the end of the Sample slice, for `codec`, the
-developer runs
-`cargo mutants --file <module file> --output <temporary directory>` once on their own computer. Each missed mutant
+The developer runs the mutation tool at the end of the Sample slice for `codec`, at the end of the Reports slice for
+the core decision modules other than `backup`, and at the end of the Backup slice for `backup`. Each run is
+`cargo mutants --file <module file> --output <temporary directory>`, once, on their own computer. Each missed mutant
 becomes a test, or is recorded in the pull request as equivalent. No CI job runs mutation testing. `cargo-mutants` is
 installed at user level.
 
@@ -872,7 +872,8 @@ Measure all of these in the Calendar slice before adjusting the matrix.
 
 ## 9. Ordering against the scaffolding steps and slices
 
-The steps and slices are those of [codebase-design §10](codebase-design.md#10-scaffolding-order). A test lands in the slice that adds the code it calls.
+The steps and slices are those of [codebase-design §10](codebase-design.md#10-scaffolding-order). A test lands
+in the slice that adds the code it calls.
 
 | Step or slice | Tests that land with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Gate afterward                                   |
 |---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------|
@@ -880,11 +881,11 @@ The steps and slices are those of [codebase-design §10](codebase-design.md#10-s
 | S2            | `workspace_dependency_graph_matches_spec` with its fixture tests (Section 10.9). The check lands at S2, because "the workspace edges equal the Section 12.2 graph" is S2's postcondition                                                                                                                                                                                                                                                                                                                                                                 | Edge test passes on the three Windows jobs       |
 | S3            | Three required Windows jobs (Section 8.1, O1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Every required job runs the edge test            |
 | Spine         | Core: the reporting policy, `paths_*`, `config_*`, calendar input, and invalid-pattern tests of Section 5.1; `rules_version_try_from_rejects_0_and_unknown`; `date_rejects_outside_0000_9999`. Shell: the harness (Section 10.4) and `HostEnvironment::new`; `invalid_configuration_touches_nothing`, `invalid_input_touches_nothing`, `tz_set_fails_in_stage_1`, `missing_default_config_names_the_path_checked`, `host_environment_reads_userprofile`, `host_environment_read_detects_tz`                                                              | Stage-1 tests pass for all 11 operations         |
-| Calendar      | Persistence: the `ddl_*` and `trigger_*` table, `schema_text_matches_constants_after_create_and_vacuum_into`, `connection_settings_are_applied`, the open sequence except `open_applies_stale_wal`, the three single-writer bounded-wait tests with the deadline seam (Section 10.5), and the calendar tests including the ISO date table. Shell: the six calendar operations of Section 4.6, the three directory tests that need a successful operation, `unusable_directory_does_not_fall_back`, `unusable_store_location_is_reported`                 | Calendar operations pass on all three jobs       |
+| Calendar      | Persistence: the `ddl_*` and `trigger_*` table, `schema_text_matches_constants_after_create_and_vacuum_into`, `connection_settings_are_applied`, the open sequence except `open_applies_stale_wal`, the three single-writer bounded-wait tests with the deadline seam (Section 10.5), and the calendar tests including the ISO date table. Shell: the six calendar operations of Section 4.6, `relative_store_directory_resolves_against_config_directory`, `relative_config_path_resolves_against_working_directory`, `default_config_is_beside_executable`, `unusable_directory_does_not_fall_back`, `unusable_store_location_is_reported`                 | Calendar operations pass on all three jobs       |
 | Diagnose      | Core: `time`, matching-rule, and classification tests; `inspection_step_grammar`, `win32_error_code_rejects_zero`; P-5 and P-13; `test_util` and the `test-util` feature (Section 10.3). Inspection: Section 5.2, `translate` and `raw` first, under `cfg(any(windows, test))` (Section 10.7), then `reader` (L6). Shell: the diagnose tests of Section 4.6, `capture_called_at_most_once`, `unresolvable_timezone_touches_nothing`, `system_clock_captures_with_resolvable_timezone`, `binary_diagnose_runs_with_real_sources`. The manual reader check | Translation tests on all jobs; reader on Windows |
 | Sample        | Core: observation constructor tests, `qualify_threshold_2`, `qualify_all_counts_to_16`. Persistence: codec (P-2 and the golden-bytes tests), the SC-1 replay, the observation tests, `append_assigns_strictly_increasing_numbers`, `two_writers_interleave_without_loss`, `open_applies_stale_wal`. Shell: the sample tests of Sections 4.6, 4.7, and 5.4, and SC-2. The local mutation run over `codec`                                                                                                                                                 | Sample tests pass on all three jobs              |
-| Reports       | Core: SC-3, the quarter, `days_left`, regression, and `report_*` tests, `quarters_0000_to_9999`. Persistence: `record_view_rejects_disagreeing_local_date`. Shell: the quarter summary and daily history tests of Section 4.6, and the two re-assessment tests of Section 4.7. The local mutation run over the core decision modules (Section 8.7)                                                                                                                                                                                                       | Report tests pass on all three jobs              |
-| Backup        | Core: `next_after_none_is_1`, `artifact_file_name_*`. Persistence: Section 4.4 with the `BackupSteps` seam. Shell: the backup tests of Section 4.6. The local coverage run (Section 8.6)                                                                                                                                                                                                                                                                                                                                                                 | All 11 operations at L4 on all jobs              |
+| Reports       | Core: SC-3, the quarter, `days_left`, regression, and `report_*` tests, `quarters_0000_to_9999`. Persistence: `record_view_rejects_disagreeing_local_date`. Shell: the quarter summary and daily history tests of Section 4.6, and the two re-assessment tests of Section 4.7. The local mutation run over the core decision modules other than `backup` (Section 8.7)                                                                                                                                                                                                       | Report tests pass on all three jobs              |
+| Backup        | Core: `next_after_none_is_1`, `artifact_file_name_*`. Persistence: Section 4.4 with the `BackupSteps` seam. Shell: the backup tests of Section 4.6. The local mutation run over `backup` and the local coverage run (Sections 8.7 and 8.6)                                                                                                                                                                                                                                                                                                                                                                 | All 11 operations at L4 on all jobs              |
 
 ---
 
@@ -1173,7 +1174,7 @@ The answer has three parts:
 | 16 | Soundness testing of `reader`'s `unsafe` code                                                                                             | `rust-unsafe-engineer`                                  | None in this plan                                |
 | 17 | Format of `artifact_file_name`, and the resolution at which it carries the instant                                                        | Proposal owner (§8) or `rust-architect`                 | Expected names in any `artifact_file_name_*` test that compares a literal |
 | 18 | Is U+0000 valid in a correction reason and in a pattern? The DDL `length()` CHECKs reject text that begins with it (PT-7)                 | `rust-sqlite-engineer` with the proposal owner           | U+0000 in S-2; `ddl_and_core_agree_on_*_beginning_with_u0000` |
-| 19 | Does `RecordedInstant::new` take a `jiff::tz::Offset` or a raw `i32` offset? `jiff::tz::Offset` cannot represent ±93,600 s               | The constructor's signature, written in the Spine slice              | `recorded_instant_rejects_offset_outside_93599`, written only for a raw `i32` |
+| 19 | Does `RecordedInstant::new` take a `jiff::tz::Offset` or a raw `i32` offset? `jiff::tz::Offset` cannot represent ±93,600 s               | The constructor's signature, written in the Spine slice | `recorded_instant_rejects_offset_outside_93599`, written only for a raw `i32` |
 
 ---
 
