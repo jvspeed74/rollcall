@@ -2,7 +2,7 @@ mod document;
 
 use std::num::NonZeroU32;
 
-use crate::detection::profile::{AdmissionPolicy, PatternList};
+use crate::detection::profile::DetectionProfile;
 use crate::paths::{HostPaths, ResolvedDirectory};
 
 /// The number of in-person days required to have in every quarter.
@@ -57,14 +57,7 @@ impl DailyThreshold {
     }
 }
 
-#[expect(dead_code, reason = "scaffold")]
-#[derive(Debug)]
-pub struct DetectionSettings {
-    patterns: PatternList,
-    admission: AdmissionPolicy,
-}
-
-#[expect(dead_code, reason = "scaffold")]
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
 #[derive(Debug)]
 pub struct ResolvedLocations {
     store: ResolvedDirectory,
@@ -76,11 +69,11 @@ pub struct ResolvedLocations {
 #[derive(Debug)]
 pub struct Configuration {
     policy: ReportingPolicy,
-    detection: DetectionSettings,
+    detection: DetectionProfile,
     locations: ResolvedLocations,
 }
 
-/// One rejected setting, named as `table.key`.
+/// One rejected setting, named as `table.key`, or as `table` when the table itself is not one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingViolation {
     pub setting: String,
@@ -88,16 +81,19 @@ pub struct SettingViolation {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("the configuration has {} invalid settings", violations.len())]
-pub struct ConfigError {
-    pub violations: Vec<SettingViolation>,
+pub enum ConfigError {
+    #[error("the configuration document is not valid TOML: {reason}")]
+    Malformed { reason: String },
+    #[error("the configuration has {} invalid settings", .0.len())]
+    Invalid(Vec<SettingViolation>),
 }
 
 /// Parses the TOML document and validates every setting.
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError`] listing every violation (D3).
+/// Returns [`ConfigError::Malformed`] for text that is not TOML, and otherwise
+/// [`ConfigError::Invalid`] listing every violation (D3).
 #[expect(unused_variables, reason = "scaffold")]
 pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration, ConfigError> {
     todo!()
@@ -106,6 +102,9 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::detection::profile::{AdmissionPolicy, AdmittedSources, PatternList};
+    use crate::detection::rules::CURRENT;
+    use std::path::Path;
 
     use proptest::prelude::*;
     use proptest::prop_oneof;
@@ -209,9 +208,18 @@ backup_directory = 'backup'
             .join("\n")
     }
 
+    /// The names of the violated settings, sorted: D3 fixes no order.
+    fn violated_settings_for(text: &str, host: &HostPaths) -> Vec<String> {
+        let Err(ConfigError::Invalid(violations)) = parse_and_validate(text, host) else {
+            panic!("expected invalid settings for {text}");
+        };
+        let mut settings: Vec<String> = violations.into_iter().map(|v| v.setting).collect();
+        settings.sort();
+        settings
+    }
+
     fn violated_settings(text: &str) -> Vec<String> {
-        let error = parse_and_validate(text, &host()).unwrap_err();
-        error.violations.into_iter().map(|v| v.setting).collect()
+        violated_settings_for(text, &host())
     }
 
     fn assert_violates(key: &str, line: &str, setting: &str) {
@@ -219,6 +227,16 @@ backup_directory = 'backup'
             violated_settings(&with_line(key, line)),
             [setting],
             "{line}"
+        );
+    }
+
+    /// Every violation is at or inside `setting`; the exact count and suffix are not fixed.
+    fn assert_violates_within(key: &str, line: &str, setting: &str) {
+        let settings = violated_settings(&with_line(key, line));
+        assert!(!settings.is_empty(), "{line}");
+        assert!(
+            settings.iter().all(|s| s.starts_with(setting)),
+            "{line}: {settings:?}"
         );
     }
 
@@ -248,6 +266,48 @@ backup_directory = 'backup'
 
     #[test]
     #[ignore = "scaffold"]
+    fn config_requires_each_required_setting() {
+        for (key, setting) in [
+            ("quarterly_quota", "reporting.quarterly_quota"),
+            ("daily_threshold", "reporting.daily_threshold"),
+            ("patterns", "detection.patterns"),
+            ("store_directory", "locations.store_directory"),
+            ("backup_directory", "locations.backup_directory"),
+        ] {
+            assert_violates(key, "", setting);
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_the_settings_of_a_missing_table() {
+        let text = &VALID[..VALID.find("[locations]").unwrap()];
+        assert_eq!(
+            violated_settings(text),
+            ["locations.backup_directory", "locations.store_directory"]
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_defaults_to_both_sources_and_no_exclusions() {
+        let text: String = VALID
+            .lines()
+            .filter(|line| {
+                !line.starts_with("admitted_sources") && !line.starts_with("adapter_exclusions")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let configuration = parse_and_validate(&text, &host()).unwrap();
+        let expected = DetectionProfile::new(
+            PatternList::new(CURRENT, vec!["corp.example".to_owned()]).unwrap(),
+            AdmissionPolicy::new(AdmittedSources::Both, Vec::new()).unwrap(),
+        );
+        assert_eq!(configuration.detection, expected);
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
     fn config_rejects_empty_detection_settings() {
         assert_violates("patterns", "patterns = []", "detection.patterns");
         assert_violates(
@@ -255,7 +315,7 @@ backup_directory = 'backup'
             "admitted_sources = []",
             "detection.admitted_sources",
         );
-        assert_violates(
+        assert_violates_within(
             "adapter_exclusions",
             r#"adapter_exclusions = [{ name = "" }]"#,
             "detection.adapter_exclusions",
@@ -264,9 +324,95 @@ backup_directory = 'backup'
 
     #[test]
     #[ignore = "scaffold"]
+    fn config_rejects_invalid_list_entries() {
+        for (key, line) in [
+            ("patterns", r#"patterns = ["a..example"]"#),
+            ("patterns", "patterns = [1]"),
+            ("admitted_sources", r#"admitted_sources = ["primry"]"#),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ kind = "" }]"#,
+            ),
+            ("adapter_exclusions", "adapter_exclusions = [{}]"),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ name = "a", kind = "b" }]"#,
+            ),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ name = "a", zzz = "b" }]"#,
+            ),
+        ] {
+            assert_violates_within(key, line, &format!("detection.{key}"));
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_resolves_directories_against_the_document_directory() {
+        let configuration = parse_and_validate(VALID, &host()).unwrap();
+        assert_eq!(
+            configuration.locations.store.as_path(),
+            Path::new(r"C:\config\data")
+        );
+        assert_eq!(
+            configuration.locations.backup.as_path(),
+            Path::new(r"C:\config\backup")
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_rejects_a_unc_store_but_accepts_a_unc_backup() {
+        assert_violates(
+            "store_directory",
+            r"store_directory = '\\server\share\data'",
+            "locations.store_directory",
+        );
+        let text = with_line(
+            "backup_directory",
+            r"backup_directory = '\\server\share\data'",
+        );
+        assert!(parse_and_validate(&text, &host()).is_ok());
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
     fn unknown_setting_rejected() {
-        let text = format!("{VALID}backup_dir = 'x'\n");
-        assert_eq!(violated_settings(&text), ["locations.backup_dir"]);
+        for (text, setting) in [
+            (format!("extra = 1\n{VALID}"), "extra"),
+            (format!("{VALID}[other]\n"), "other"),
+            (
+                VALID.replace("[reporting]", "[reporting]\nextra = 1"),
+                "reporting.extra",
+            ),
+            (
+                VALID.replace("[detection]", "[detection]\nextra = 1"),
+                "detection.extra",
+            ),
+            (format!("{VALID}backup_dir = 'x'\n"), "locations.backup_dir"),
+        ] {
+            assert_eq!(violated_settings(&text), [setting]);
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_a_non_table_section_once() {
+        let text = VALID.replace(
+            "[reporting]\nquarterly_quota = 13\ndaily_threshold = 2",
+            "reporting = 5",
+        );
+        assert_eq!(violated_settings(&text), ["reporting"]);
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_a_malformed_document() {
+        assert!(matches!(
+            parse_and_validate("[reporting", &host()),
+            Err(ConfigError::Malformed { .. })
+        ));
     }
 
     #[test]
@@ -274,10 +420,15 @@ backup_directory = 'backup'
     fn config_reports_every_violation() {
         let text = VALID
             .replace("quarterly_quota = 13", "quarterly_quota = 'many'")
-            .replace("daily_threshold = 2", "daily_threshold = 0");
+            .replace("daily_threshold = 2", "daily_threshold = 0")
+            .replace("[detection]", "[detection]\nextra = 1");
         assert_eq!(
             violated_settings(&text),
-            ["reporting.quarterly_quota", "reporting.daily_threshold"]
+            [
+                "detection.extra",
+                "reporting.daily_threshold",
+                "reporting.quarterly_quota"
+            ]
         );
     }
 

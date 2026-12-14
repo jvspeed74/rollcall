@@ -17,6 +17,12 @@ pub enum MatchingRulesVersion {
 #[error("unknown matching-rules version {0}")]
 pub struct UnknownRulesVersion(pub u32);
 
+/// Whether `text` is a valid office pattern under `version`.
+#[expect(dead_code, reason = "scaffold")]
+pub(crate) fn is_valid_pattern(version: MatchingRulesVersion, text: &str) -> bool {
+    todo!()
+}
+
 impl TryFrom<u32> for MatchingRulesVersion {
     type Error = UnknownRulesVersion;
 

@@ -15,7 +15,14 @@ mod tests {
     #[test]
     #[ignore = "scaffold"]
     fn is_valid_pattern_accepts_exact_and_subdomain_forms() {
-        for text in ["corp.example", "*.corp.example"] {
+        for text in [
+            "corp.example",
+            "*.corp.example",
+            "corp",
+            "my-corp.example",
+            "host1.example",
+            "ß.example",
+        ] {
             assert!(is_valid_pattern(text), "input {text:?}");
         }
     }
@@ -30,6 +37,15 @@ mod tests {
             "corp..example",
             "corp.example.",
             " corp.example",
+            "corp. example",
+            "corp\t.example",
+            "corp.example\n",
+            "corp\u{c}.example",
+            "corp\r.example",
+            ".corp.example",
+            "*",
+            "*.",
+            "*.*.example",
             "",
         ] {
             assert!(!is_valid_pattern(text), "input {text:?}");

@@ -9,9 +9,12 @@ use super::snapshot::SuffixSource;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
-/// The nonempty, ordered pattern list.
+/// The nonempty, ordered pattern list, with the rules version that accepted every pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PatternList(Vec<OfficePattern>);
+pub struct PatternList {
+    rules: MatchingRulesVersion,
+    patterns: Vec<OfficePattern>,
+}
 
 /// The suffix sources that may produce a match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,15 +39,14 @@ pub struct AdmissionPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectionProfile {
-    rules: MatchingRulesVersion,
     patterns: PatternList,
     admission: AdmissionPolicy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileError {
-    #[error("`{0}` is not a valid office pattern")]
-    InvalidPattern(String),
+    #[error("invalid office patterns: {0:?}")]
+    InvalidPatterns(Vec<String>),
     #[error("the pattern list is empty")]
     NoPatterns,
     #[error("no suffix source is admitted")]
@@ -54,13 +56,6 @@ pub enum ProfileError {
 }
 
 impl OfficePattern {
-    /// # Errors
-    ///
-    /// Returns [`ProfileError::InvalidPattern`] if the current rules reject `text`.
-    pub fn new(text: String) -> Result<Self, ProfileError> {
-        todo!()
-    }
-
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -68,10 +63,13 @@ impl OfficePattern {
 }
 
 impl PatternList {
+    /// Checks every text under `rules`. This is the only way to build a pattern.
+    ///
     /// # Errors
     ///
-    /// Returns [`ProfileError::NoPatterns`] if `patterns` is empty.
-    pub fn new(patterns: Vec<OfficePattern>) -> Result<Self, ProfileError> {
+    /// Returns [`ProfileError::NoPatterns`] if `texts` is empty, and
+    /// [`ProfileError::InvalidPatterns`] naming every text that `rules` rejects.
+    pub fn new(rules: MatchingRulesVersion, texts: Vec<String>) -> Result<Self, ProfileError> {
         todo!()
     }
 }
@@ -99,11 +97,30 @@ impl AdmissionPolicy {
 
 impl DetectionProfile {
     #[must_use]
-    pub fn new(
-        rules: MatchingRulesVersion,
-        patterns: PatternList,
-        admission: AdmissionPolicy,
-    ) -> Self {
+    pub fn new(patterns: PatternList, admission: AdmissionPolicy) -> Self {
         todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::detection::rules::CURRENT;
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn pattern_list_new_reports_every_invalid_pattern() {
+        let texts = ["a..example", "corp.example", "*"].map(str::to_owned);
+        assert_eq!(
+            PatternList::new(CURRENT, texts.to_vec()),
+            Err(ProfileError::InvalidPatterns(vec![
+                "a..example".to_owned(),
+                "*".to_owned()
+            ]))
+        );
+        assert_eq!(
+            PatternList::new(CURRENT, Vec::new()),
+            Err(ProfileError::NoPatterns)
+        );
     }
 }
