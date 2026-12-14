@@ -109,8 +109,8 @@ The rows below record the repository on 2026-12-11.
   target that compiles it. A test is **Windows** when it is compiled only under `cfg(windows)` or depends on a Windows
   facility.
 - **Scope.** Every test in this plan.
-- **Rationale.** The label records which tests a developer can run off Windows. CI runs every test on the three
-  Windows targets of Section 8.1 only (O1), so host independence is a design property, not a checked one.
+- **Rationale.** The label records which tests a developer can run off Windows. CI runs tests only on the three
+  Windows targets of Section 8.1 (O1), so host independence is a design property, not a checked one.
 
 | Level                          | Definition in this workspace                                                                                       | Sees                                                    | Crates                                    |
 |--------------------------------|--------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------|
@@ -474,8 +474,8 @@ P-13 (Section 4.8.1). `proptest` becomes a dev-dependency of `rollcall-core` for
 dependency enabled by the `test-util` feature (Section 10.3), so that persistence can use S-1 and S-2 for P-2; both are
 added in a `build` commit.
 
-**Doc tests (L3).** Written where an example helps a reader of a public item. Doc tests run in every job, because
-`cargo test` runs them (Section 8.4).
+**Doc tests (L3).** Written where an example helps a reader of a public item. Doc tests run wherever `cargo test` runs
+(Section 8.4).
 
 ### 5.2 `rollcall-inspection`
 
@@ -747,7 +747,7 @@ The exit-status values and the output text belong to `rust-cli-engineer`.
 These are the only jobs. No job runs on Linux (O1): Rollcall ships only for Windows 11 (N-7), and CI is the source of
 truth. Clippy and rustdoc run on every target, because the `cfg(windows)` code in `reader`, `sources`, and
 `share_mode` is compiled and linted only on Windows targets. The `cfg(not(windows))` path of `main` (D10) is therefore
-compiled by no CI job. `cargo fmt --all --check` runs in every job.
+compiled by no CI job. `cargo fmt --all --check` runs in every job that builds (Section 8.9).
 
 ### 8.2 Gates
 
@@ -765,8 +765,8 @@ cargo test --workspace --locked
 ### 8.3 Dependency-edge check (S2)
 
 The check is an ordinary test, `workspace_dependency_graph_matches_spec`, so it runs wherever `cargo test` runs:
-locally, in the pre-commit hook, and in all three required jobs, with no separate CI step. Section 10.9 states how it
-reads the workspace. It applies two rules:
+locally, in the pre-commit hook, and in every required job that builds, with no separate CI step. Section 10.9 states
+how it reads the workspace. It applies two rules:
 
 | Rule | Source | Reason |
 |------|--------|--------|
@@ -789,8 +789,8 @@ already written, and the `architecture` test binary takes 0.04 s per run (measur
 
 `cargo test` is recommended over cargo-nextest, for these reasons:
 
-1. It is the command `AGENTS.md`, the hook, and CI already run, so a green job means the same as a green local run.
-   cargo-nextest is not installed on the authoring host (executed).
+1. It is the command `AGENTS.md`, the hook, and CI already run, so a green job that builds means the same as a green local
+   run. cargo-nextest is not installed on the authoring host (executed).
 2. Doc tests (L3) need `cargo test --doc` whichever runner is chosen.
 3. The design isolates process state: `HostEnvironment` is injected, and the core bans `env::var` and `current_dir`.
    The one test that sets an environment variable does so on the built binary it runs (Section 5.4).
@@ -851,8 +851,8 @@ No fuzz job exists. Fuzz targets are deferred (Section 4.9).
 - The three `lint-build-test` contexts are required. No workflow carrying a required context has a path filter. A
   required check skipped by a path filter never reports, and the pull request stays blocked.
 - The required contexts are exactly the three `lint-build-test` jobs of Section 8.1.
-- Every job starts and reports on every pull request. It decides for itself whether to build, by comparing the changed
-  paths:
+- Every job starts and reports on every pull request. A job *builds* when it runs the toolchain, cache, and cargo
+  steps, and it decides that for itself by comparing the changed paths:
 
 | Event and changed paths                                              | Each job                                                                           |
 |----------------------------------------------------------------------|------------------------------------------------------------------------------------|
