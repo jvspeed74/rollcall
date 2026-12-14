@@ -5,9 +5,9 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use jiff::civil::Date;
 use rollcall_core::calendar::{CorrectionBounds, DateRange, ManualCorrection};
 use rollcall_core::paths::DirectorySetting;
+use rollcall_core::time::CalendarDate;
 
 use crate::error::InvocationError;
 
@@ -81,13 +81,13 @@ pub enum StatusArgument {
 pub enum OperationRequest {
     Sample,
     Diagnose,
-    QuarterSummary(Date),
+    QuarterSummary(CalendarDate),
     DailyHistory(DateRange),
-    SetCorrection(Date, ManualCorrection),
-    RemoveCorrection(Date),
+    SetCorrection(CalendarDate, ManualCorrection),
+    RemoveCorrection(CalendarDate),
     ListCorrections(CorrectionBounds),
-    AddHoliday(Date),
-    RemoveHoliday(Date),
+    AddHoliday(CalendarDate),
+    RemoveHoliday(CalendarDate),
     ListHolidays,
     Backup(Option<DirectorySetting>),
 }

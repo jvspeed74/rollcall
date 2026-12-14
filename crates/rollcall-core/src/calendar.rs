@@ -2,13 +2,17 @@
 
 #![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
 
-use jiff::civil::Date;
-
 use crate::attendance::effective::AttendanceStatus;
+use crate::time::CalendarDate;
 
 /// A nonempty free-text reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionReason(String);
+
+/// A reason with no text, which no record may hold (I15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("a correction reason is empty")]
+pub struct EmptyReason;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManualCorrection {
@@ -19,36 +23,48 @@ pub struct ManualCorrection {
 /// An inclusive range of dates that is not inverted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRange {
-    first: Date,
-    last: Date,
+    first: CalendarDate,
+    last: CalendarDate,
 }
 
 /// The optional inclusive bounds of a correction listing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorrectionBounds {
-    from: Option<Date>,
-    to: Option<Date>,
+    from: Option<CalendarDate>,
+    to: Option<CalendarDate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
-    #[error("`{0}` is not a date from 0000-01-01 to 9999-12-31")]
+    #[error("`{0}` is not a date of the form YYYY-MM-DD")]
     InvalidDate(String),
     #[error("the range from {from} to {to} is inverted")]
-    InvertedRange { from: Date, to: Date },
+    InvertedRange {
+        from: CalendarDate,
+        to: CalendarDate,
+    },
 }
 
-/// Parses an ISO 8601 calendar date (I19).
+/// Parses a date written as `YYYY-MM-DD`, the only accepted form.
 ///
 /// # Errors
 ///
-/// Returns [`InputError::InvalidDate`] if `text` is not such a date in years 0000 to 9999.
-pub fn parse_date(text: &str) -> Result<Date, InputError> {
+/// Returns [`InputError::InvalidDate`] for any other text, and for a date that does not exist.
+pub fn parse_date(text: &str) -> Result<CalendarDate, InputError> {
     todo!()
 }
 
 impl CorrectionReason {
-    /// Empty input is an absent reason (D18).
+    /// The constructor for a stored reason.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EmptyReason`] if `text` is empty.
+    pub fn new(text: String) -> Result<Self, EmptyReason> {
+        todo!()
+    }
+
+    /// The constructor for command-line input, where empty text is an absent reason (D18).
     #[must_use]
     pub fn from_input(text: String) -> Option<Self> {
         todo!()
@@ -66,7 +82,7 @@ impl DateRange {
     /// # Errors
     ///
     /// Returns [`InputError::InvertedRange`] if `last` is before `first`.
-    pub fn new(first: Date, last: Date) -> Result<Self, InputError> {
+    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InputError> {
         todo!()
     }
 }
@@ -75,7 +91,7 @@ impl CorrectionBounds {
     /// # Errors
     ///
     /// Returns [`InputError::InvertedRange`] if `to` is before `from`.
-    pub fn new(from: Option<Date>, to: Option<Date>) -> Result<Self, InputError> {
+    pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
         todo!()
     }
 }
@@ -84,6 +100,10 @@ impl CorrectionBounds {
 mod tests {
     use super::*;
     use jiff::civil::date;
+
+    fn day(year: i16, month: i8, day: i8) -> CalendarDate {
+        CalendarDate::try_from(date(year, month, day)).unwrap()
+    }
 
     #[test]
     #[ignore = "scaffold"]
@@ -98,17 +118,48 @@ mod tests {
 
     #[test]
     #[ignore = "scaffold"]
+    fn parse_date_accepts_only_yyyy_mm_dd() {
+        assert_eq!(parse_date("2026-12-11"), Ok(day(2026, 12, 11)));
+        for text in [
+            "",
+            " 2026-12-11",
+            "2026-1-1",
+            "26-12-11",
+            "20261211",
+            "+002026-12-11",
+            "2026-12-11T00:00",
+            "2026-12-11T23:30:00-05:00",
+            "2026-12-11 12:00",
+            "2026-12-11[Europe/Paris]",
+        ] {
+            assert_eq!(
+                parse_date(text),
+                Err(InputError::InvalidDate(text.to_owned())),
+                "input {text:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
     fn date_range_rejects_inverted() {
-        assert!(DateRange::new(date(2026, 12, 11), date(2026, 12, 9)).is_err());
-        assert!(DateRange::new(date(2026, 12, 9), date(2026, 12, 9)).is_ok());
+        assert!(DateRange::new(day(2026, 12, 11), day(2026, 12, 9)).is_err());
+        assert!(DateRange::new(day(2026, 12, 9), day(2026, 12, 9)).is_ok());
     }
 
     #[test]
     #[ignore = "scaffold"]
     fn correction_bounds_rejects_inverted() {
-        assert!(CorrectionBounds::new(Some(date(2026, 12, 11)), Some(date(2026, 12, 9))).is_err());
-        assert!(CorrectionBounds::new(Some(date(2026, 12, 11)), None).is_ok());
+        assert!(CorrectionBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
+        assert!(CorrectionBounds::new(Some(day(2026, 12, 11)), None).is_ok());
         assert!(CorrectionBounds::new(None, None).is_ok());
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn correction_reason_rejects_empty() {
+        assert_eq!(CorrectionReason::new(String::new()), Err(EmptyReason));
+        assert!(CorrectionReason::new("sick".to_owned()).is_ok());
     }
 
     #[test]
