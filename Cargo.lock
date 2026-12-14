@@ -493,7 +493,6 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "proptest",
- "serde",
  "thiserror",
  "toml",
 ]
