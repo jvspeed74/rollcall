@@ -1,3 +1,5 @@
+use rollcall::run;
+
 fn main() {
-    println!("Hello, world!");
+    run();
 }
