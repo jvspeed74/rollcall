@@ -751,7 +751,8 @@ compiled by no CI job. `cargo fmt --all --check` runs in every job.
 
 ### 8.2 Gates
 
-Every job runs the commands of `AGENTS.md` and `.githooks/pre-commit` verbatim, with `--target` added:
+A job that builds runs the commands of `AGENTS.md` and `.githooks/pre-commit` verbatim, with `--target` added
+(Section 8.9 states which changes build):
 
 ```
 cargo fmt --all --check
@@ -850,6 +851,19 @@ No fuzz job exists. Fuzz targets are deferred (Section 4.9).
 - The three `lint-build-test` contexts are required. No workflow carrying a required context has a path filter. A
   required check skipped by a path filter never reports, and the pull request stays blocked.
 - The required contexts are exactly the three `lint-build-test` jobs of Section 8.1.
+- Every job starts and reports on every pull request. It decides for itself whether to build, by comparing the changed
+  paths:
+
+| Event and changed paths                                              | Each job                                                                           |
+|----------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| `pull_request` or `push` to `main`, every changed path ends in `.md` | Checks out, compares, and reports success. Runs no toolchain, cache, or cargo step |
+| `pull_request` or `push` to `main`, any other changed path           | Runs every step                                                                    |
+| `workflow_dispatch`                                                  | Runs every step                                                                    |
+
+A renamed file counts under both its old and its new name (`git diff --no-renames`), so renaming `x.rs` to `x.md`
+builds. The comparison base is `HEAD^1` on `pull_request` and `github.event.before` on `push`, so the checkout fetches
+full history. The rule holds only while no cargo step reads a `.md` file: a crate that includes one, through
+`include_str!` or a `readme` doc include, needs that path to build.
 
 ### 8.10 Cost
 
