@@ -789,8 +789,8 @@ already written, and the `architecture` test binary takes 0.04 s per run (measur
 
 `cargo test` is recommended over cargo-nextest, for these reasons:
 
-1. It is the command `AGENTS.md`, the hook, and CI already run, so a green job that builds means the same as a green local
-   run. cargo-nextest is not installed on the authoring host (executed).
+1. It is the command `AGENTS.md`, the hook, and CI already run, so a green job that builds means the same as a green
+   local run. cargo-nextest is not installed on the authoring host (executed).
 2. Doc tests (L3) need `cargo test --doc` whichever runner is chosen.
 3. The design isolates process state: `HostEnvironment` is injected, and the core bans `env::var` and `current_dir`.
    The one test that sets an environment variable does so on the built binary it runs (Section 5.4).
