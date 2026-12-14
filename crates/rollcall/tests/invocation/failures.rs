@@ -64,3 +64,16 @@ fn missing_default_config_names_the_path_checked() {
     assert_eq!(path, &harness.path("exe").join("rollcall.toml"));
     harness.assert_untouched();
 }
+
+#[test]
+#[ignore = "scaffold"]
+fn backup_destination_needing_a_profile_directory_fails_in_stage_1() {
+    let mut harness = Harness::new();
+    harness.environment.profile_dir = None;
+    let outcome = harness.run(&["backup", "--destination", r"~\data"]);
+    assert!(
+        matches!(outcome.result, Err(InvocationError::Directory(_))),
+        "{outcome:?}"
+    );
+    harness.assert_untouched();
+}

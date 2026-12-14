@@ -15,6 +15,10 @@ pub enum ClockError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum InvocationError {
+    #[error("cannot read the working directory")]
+    WorkingDirectory(#[source] io::Error),
+    #[error("cannot find the directory of the executable")]
+    ExecutableDirectory(#[source] io::Error),
     #[error(transparent)]
     Usage(#[from] clap::Error),
     #[error("cannot read the configuration document {}", path.display())]

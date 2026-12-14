@@ -3,7 +3,7 @@ mod document;
 use std::num::NonZeroU32;
 
 use crate::detection::profile::DetectionProfile;
-use crate::paths::{HostPaths, ResolvedDirectory};
+use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 
 /// The number of in-person days required to have in every quarter.
 #[derive(Debug, PartialEq, Eq)]
@@ -60,8 +60,8 @@ impl DailyThreshold {
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
 #[derive(Debug)]
 pub struct ResolvedLocations {
-    store: ResolvedDirectory,
-    backup: ResolvedDirectory,
+    store: StoreDirectory,
+    backup: BackupDirectory,
 }
 
 /// A configuration document that passed validation.

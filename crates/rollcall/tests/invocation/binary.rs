@@ -19,15 +19,18 @@ fn host_environment_reads_userprofile() {
 #[test]
 #[ignore = "scaffold"]
 fn host_environment_read_detects_tz() {
+    // No document exists at this path, so the run fails whatever sits beside the executable.
+    let root = tempfile::tempdir().expect("a temporary directory");
+    let missing = root.path().join("rollcall.toml");
     let refusal = |tz: Option<&str>| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_rollcall"));
-        command.arg("diagnose");
+        command.arg("--config").arg(&missing).arg("diagnose");
         match tz {
             Some(value) => command.env("TZ", value),
             None => command.env_remove("TZ"),
         };
         let output = command.output().expect("the built binary runs");
-        assert!(!output.status.success(), "no configuration exists");
+        assert!(!output.status.success(), "the named document is missing");
         String::from_utf8_lossy(&output.stderr).contains("TZ environment variable")
     };
     assert!(refusal(Some("UTC")));

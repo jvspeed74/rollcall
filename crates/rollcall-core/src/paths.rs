@@ -8,13 +8,6 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirectorySetting(String);
 
-/// What a directory is used for; UNC paths are rejected for the store only (D6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DirectoryUse {
-    Store,
-    Backup,
-}
-
 /// The host directories that relative and profile paths resolve against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostPaths {
@@ -23,9 +16,13 @@ pub struct HostPaths {
     pub profile_dir: Option<PathBuf>,
 }
 
-/// An absolute directory that passed validation.
+/// The store directory: absolute and not a UNC path.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedDirectory(PathBuf);
+pub struct StoreDirectory(PathBuf);
+
+/// A backup destination: absolute, and possibly a UNC path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupDirectory(PathBuf);
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DirectoryError {
@@ -41,6 +38,8 @@ pub enum DirectoryError {
     NoProfileDirectory(String),
     #[error("`{0}` is a UNC path, which the store directory does not accept")]
     UncStore(String),
+    #[error("`{0}` does not resolve to an absolute directory")]
+    UnusableBase(String),
 }
 
 impl DirectorySetting {
@@ -53,34 +52,63 @@ impl DirectorySetting {
 }
 
 impl HostPaths {
-    /// Resolves a configuration setting against `config_dir`.
+    /// Resolves the store setting against `config_dir`.
     ///
     /// # Errors
     ///
-    /// Returns [`DirectoryError`] if the setting cannot resolve for `usage`.
-    pub fn resolve_setting(
+    /// Returns [`DirectoryError`] if the setting does not yield a [`StoreDirectory`].
+    pub fn resolve_store(
         &self,
         setting: &DirectorySetting,
-        usage: DirectoryUse,
-    ) -> Result<ResolvedDirectory, DirectoryError> {
+    ) -> Result<StoreDirectory, DirectoryError> {
         todo!()
     }
 
-    /// Resolves a command-line path against `working_dir`.
+    /// Resolves the backup setting against `config_dir`.
     ///
     /// # Errors
     ///
-    /// Returns [`DirectoryError`] if the path cannot resolve for `usage`.
-    pub fn resolve_argument(
+    /// Returns [`DirectoryError`] if the setting does not yield a [`BackupDirectory`].
+    pub fn resolve_backup(
         &self,
         setting: &DirectorySetting,
-        usage: DirectoryUse,
-    ) -> Result<ResolvedDirectory, DirectoryError> {
+    ) -> Result<BackupDirectory, DirectoryError> {
+        todo!()
+    }
+
+    /// Resolves a command-line backup destination against `working_dir` (D14).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DirectoryError`] if the argument does not yield a [`BackupDirectory`].
+    pub fn resolve_backup_argument(
+        &self,
+        argument: &DirectorySetting,
+    ) -> Result<BackupDirectory, DirectoryError> {
         todo!()
     }
 }
 
-impl ResolvedDirectory {
+impl StoreDirectory {
+    /// Checks the joined path: absolute by the Windows grammar, and not UNC.
+    #[expect(dead_code, clippy::needless_pass_by_value, reason = "scaffold")]
+    fn new(joined: PathBuf) -> Result<Self, DirectoryError> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn as_path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl BackupDirectory {
+    /// Checks the joined path: absolute by the Windows grammar.
+    #[expect(dead_code, clippy::needless_pass_by_value, reason = "scaffold")]
+    fn new(joined: PathBuf) -> Result<Self, DirectoryError> {
+        todo!()
+    }
+
     #[must_use]
     pub fn as_path(&self) -> &Path {
         &self.0
@@ -99,16 +127,16 @@ mod tests {
         }
     }
 
-    fn resolve(
-        host: &HostPaths,
-        text: &str,
-        usage: DirectoryUse,
-    ) -> Result<ResolvedDirectory, DirectoryError> {
-        DirectorySetting::parse(text).and_then(|setting| host.resolve_setting(&setting, usage))
+    fn store(host: &HostPaths, text: &str) -> Result<StoreDirectory, DirectoryError> {
+        DirectorySetting::parse(text).and_then(|setting| host.resolve_store(&setting))
+    }
+
+    fn backup(host: &HostPaths, text: &str) -> Result<BackupDirectory, DirectoryError> {
+        DirectorySetting::parse(text).and_then(|setting| host.resolve_backup(&setting))
     }
 
     fn assert_resolves(text: &str, expected: &str) {
-        let directory = resolve(&host(), text, DirectoryUse::Store).unwrap();
+        let directory = store(&host(), text).unwrap();
         assert_eq!(directory.as_path(), Path::new(expected), "input {text:?}");
     }
 
@@ -118,7 +146,7 @@ mod tests {
         for text in [r"C:\data", r"\\?\C:\data"] {
             assert_resolves(text, text);
         }
-        assert!(resolve(&host(), r"\\server\share\data", DirectoryUse::Backup).is_ok());
+        assert!(backup(&host(), r"\\server\share\data").is_ok());
     }
 
     #[test]
@@ -126,15 +154,15 @@ mod tests {
     fn paths_resolves_relative_setting_against_config_directory() {
         assert_resolves("data", r"C:\config\data");
         assert_resolves(r"data\~\x", r"C:\config\data\~\x");
+        let directory = backup(&host(), "data").unwrap();
+        assert_eq!(directory.as_path(), Path::new(r"C:\config\data"));
     }
 
     #[test]
     #[ignore = "scaffold"]
     fn paths_resolves_relative_argument_against_working_directory() {
-        let setting = DirectorySetting::parse("data").unwrap();
-        let directory = host()
-            .resolve_argument(&setting, DirectoryUse::Backup)
-            .unwrap();
+        let argument = DirectorySetting::parse("data").unwrap();
+        let directory = host().resolve_backup_argument(&argument).unwrap();
         assert_eq!(directory.as_path(), Path::new(r"C:\work\data"));
     }
 
@@ -155,7 +183,9 @@ mod tests {
     #[ignore = "scaffold"]
     fn paths_rejects_ambiguous_forms() {
         for text in [
+            "",
             r"\data",
+            "/data",
             "C:data",
             r"\\.\C:\data",
             "~",
@@ -163,43 +193,74 @@ mod tests {
             r"~user\data",
             "~data",
             "%USERPROFILE%data",
+            r"data\%APPDATA%",
         ] {
-            assert!(
-                resolve(&host(), text, DirectoryUse::Store).is_err(),
-                "input {text:?}"
-            );
+            assert!(store(&host(), text).is_err(), "input {text:?}");
         }
     }
 
     #[test]
     #[ignore = "scaffold"]
     fn paths_unknown_token_error_names_the_recognized_tokens() {
-        let error = resolve(&host(), r"%APPDATA%\data", DirectoryUse::Store).unwrap_err();
+        let error = store(&host(), r"%APPDATA%\data").unwrap_err();
         let message = error.to_string();
         assert!(message.contains('~') && message.contains("%USERPROFILE%"));
     }
 
     #[test]
     #[ignore = "scaffold"]
-    fn paths_profile_reference_without_profile_directory_fails() {
-        let host = HostPaths {
-            profile_dir: None,
-            ..host()
-        };
-        assert!(resolve(&host, r"~\data", DirectoryUse::Store).is_err());
+    fn paths_profile_reference_without_usable_profile_directory_fails() {
+        for profile_dir in [None, Some(""), Some("profile")] {
+            let host = HostPaths {
+                profile_dir: profile_dir.map(PathBuf::from),
+                ..host()
+            };
+            assert!(store(&host, r"~\data").is_err(), "{profile_dir:?}");
+        }
     }
 
     #[test]
     #[ignore = "scaffold"]
     fn paths_accepts_unc_for_backup_only() {
-        for text in [r"\\server\share\data", r"\\?\UNC\server\share\data"] {
+        for text in [
+            r"\\server\share\data",
+            "//server/share/data",
+            r"\\?\UNC\server\share\data",
+        ] {
+            assert!(store(&host(), text).is_err(), "input {text:?}");
+            assert!(backup(&host(), text).is_ok(), "input {text:?}");
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn paths_rejects_a_unc_store_reached_through_its_base() {
+        let host = HostPaths {
+            config_dir: PathBuf::from(r"\\server\share\config"),
+            profile_dir: Some(PathBuf::from(r"\\server\share\me")),
+            ..host()
+        };
+        for text in ["data", r"~\data"] {
+            assert!(store(&host, text).is_err(), "input {text:?}");
+            assert!(backup(&host, text).is_ok(), "input {text:?}");
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn paths_rejects_a_base_that_is_not_absolute() {
+        for base in ["", "config", "C:"] {
+            let host = HostPaths {
+                config_dir: PathBuf::from(base),
+                working_dir: PathBuf::from(base),
+                ..host()
+            };
+            assert!(store(&host, "data").is_err(), "base {base:?}");
+            assert!(backup(&host, "data").is_err(), "base {base:?}");
+            let argument = DirectorySetting::parse("data").unwrap();
             assert!(
-                resolve(&host(), text, DirectoryUse::Store).is_err(),
-                "input {text:?}"
-            );
-            assert!(
-                resolve(&host(), text, DirectoryUse::Backup).is_ok(),
-                "input {text:?}"
+                host.resolve_backup_argument(&argument).is_err(),
+                "base {base:?}"
             );
         }
     }

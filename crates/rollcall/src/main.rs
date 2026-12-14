@@ -6,17 +6,15 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     use std::ffi::OsString;
 
-    use rollcall::{HostEnvironment, SystemClock, SystemNetwork, present, run};
+    use rollcall::{HostEnvironment, Outcome, SystemClock, SystemNetwork, present, run};
 
-    let environment = match HostEnvironment::read() {
-        Ok(environment) => environment,
-        Err(error) => {
-            eprintln!("cannot read the host directories: {error}");
-            return ExitCode::FAILURE;
+    let outcome = match HostEnvironment::read() {
+        Ok(environment) => {
+            let args: Vec<OsString> = std::env::args_os().collect();
+            run(&args, &environment, &SystemClock, &mut SystemNetwork)
         }
+        Err(error) => Outcome { result: Err(error) },
     };
-    let args: Vec<OsString> = std::env::args_os().collect();
-    let outcome = run(&args, &environment, &SystemClock, &mut SystemNetwork);
     present(&outcome)
 }
 

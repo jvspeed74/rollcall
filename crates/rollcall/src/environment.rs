@@ -2,10 +2,11 @@
 
 #![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
 
-use std::io;
 use std::path::{Path, PathBuf};
 
 use rollcall_core::paths::HostPaths;
+
+use crate::error::InvocationError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostEnvironment {
@@ -30,8 +31,9 @@ impl HostEnvironment {
     ///
     /// # Errors
     ///
-    /// Returns an error if the working or executable directory cannot be read.
-    pub fn read() -> io::Result<Self> {
+    /// Returns [`InvocationError::WorkingDirectory`] or
+    /// [`InvocationError::ExecutableDirectory`] if that directory cannot be read.
+    pub fn read() -> Result<Self, InvocationError> {
         todo!()
     }
 

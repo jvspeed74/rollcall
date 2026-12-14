@@ -1,12 +1,12 @@
 //! The command-line grammar and the typed request it yields.
 
-#![expect(dead_code, reason = "scaffold")]
+#![expect(dead_code, unused_variables, reason = "scaffold")]
 
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use rollcall_core::calendar::{CorrectionBounds, DateRange, ManualCorrection};
-use rollcall_core::paths::DirectorySetting;
+use rollcall_core::paths::{BackupDirectory, HostPaths};
 use rollcall_core::time::CalendarDate;
 
 use crate::error::InvocationError;
@@ -15,7 +15,7 @@ use crate::error::InvocationError;
 #[command(name = "rollcall", version)]
 pub struct Cli {
     /// The configuration document; `rollcall.toml` beside the executable when absent.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", global = true)]
     pub config: Option<PathBuf>,
     #[command(subcommand)]
     pub command: Command,
@@ -49,7 +49,7 @@ pub enum CorrectionCommand {
     Set {
         date: String,
         status: StatusArgument,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         reason: Option<String>,
     },
     Remove {
@@ -89,16 +89,35 @@ pub enum OperationRequest {
     AddHoliday(CalendarDate),
     RemoveHoliday(CalendarDate),
     ListHolidays,
-    Backup(Option<DirectorySetting>),
+    /// `None` uses the configured backup directory.
+    Backup(Option<BackupDirectory>),
 }
 
 impl Command {
-    /// Validates the operation's inputs (stage 1).
+    /// Validates the operation's inputs and resolves a destination against `host` (stage 1).
     ///
     /// # Errors
     ///
     /// Returns [`InvocationError`] if a date, a range, or a destination is invalid.
-    pub fn into_request(self) -> Result<OperationRequest, InvocationError> {
+    pub fn into_request(self, host: &HostPaths) -> Result<OperationRequest, InvocationError> {
         todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_accepts_config_after_the_subcommand() {
+        let cli = Cli::try_parse_from(["rollcall", "sample", "--config", "a.toml"]).unwrap();
+        assert_eq!(cli.config, Some(PathBuf::from("a.toml")));
+    }
+
+    #[test]
+    fn cli_accepts_a_reason_that_starts_with_a_hyphen() {
+        let args = ["rollcall", "correction", "set", "2026-12-11", "remote"];
+        let cli = Cli::try_parse_from(args.into_iter().chain(["--reason", "- flu"]));
+        assert!(cli.is_ok(), "{cli:?}");
     }
 }
