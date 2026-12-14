@@ -49,9 +49,10 @@ measurement.
 **The plan at a glance.**
 
 - **Levels.** The plan uses seven test levels (Section 3). Every rule that reaches a conclusion is tested at unit level
-  in `rollcall-core` on every host. The store is tested against real SQLite in a temporary directory, with no double.
-  The eleven operations are tested end to end through `rollcall::run()` with a fixed clock and a fake network, on every
-  host. Windows-only tests cover three things: the network reader, the system clock and environment sources, and the
+  in `rollcall-core` on every host, except the comparisons of resolved directories. The store is tested against real
+  SQLite in a temporary directory, with no double. The eleven operations are tested end to end through `rollcall::run()`
+  with a fixed clock and a fake network. A test that needs a directory to resolve passes only on Windows (Section 3).
+  Windows-only tests cover three things: the network reader, the system clock and environment sources, and the
   composition root.
 - **Traceability.** Section 4 maps each of the following to named tests: SC-1 to SC-6, I1 to I19, the record
   guarantees of §9.2, the backup guarantees of §9.4, the failure principles of §14, and the eleven operations of
@@ -105,12 +106,17 @@ The rows below record the repository on 2026-12-11.
 
 **Defined term: host requirement.**
 
-- **Criterion.** A test is **any host** when it is not gated on the target and expects the same result on every
-  target that compiles it. A test is **Windows** when it is compiled only under `cfg(windows)` or depends on a Windows
-  facility.
+- **Criterion.** A test is **any host** when it is not gated on the target. A test is **Windows** when it is compiled
+  only under `cfg(windows)` or depends on a Windows facility.
 - **Scope.** Every test in this plan.
-- **Rationale.** The label records which tests a developer can run off Windows. CI runs every test on the three
-  Windows targets of Section 8.1 only (O1), so host independence is a design property, not a checked one.
+- **Rationale.** The label records which tests every target compiles. CI runs every test on the three Windows targets of
+  Section 8.1 only (O1).
+
+An **any host** test that needs a directory to resolve passes only on Windows. `paths` accepts only Windows absolute
+paths and joins with the target's separator
+([codebase-design §3.1](codebase-design.md#31-rollcall-core)), so elsewhere a temporary directory is rejected and a
+joined path differs. This covers the resolved-directory comparisons of `paths_*` and `config_*`, every test that opens a
+store, and every `run()` test that goes past the reading of the configuration.
 
 | Level                          | Definition in this workspace                                                                                       | Sees                                                    | Crates                                    |
 |--------------------------------|--------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------|-------------------------------------------|
@@ -218,19 +224,19 @@ Each **D** test runs the violating statement through a raw `rusqlite` connection
 
 ### 4.6 Operations ([§5](technical-proposal.md#5-operations))
 
-| Operation         | Shell test(s) (L4, shell, any host, E)                                                                                     | Supporting tests                                              |
-|-------------------|----------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| Sample            | `sample_reports_verdict_date_counts_and_qualification`; `sample_counts_include_new_observation`; §14 items 1 and 3         | persistence `append_returns_number_and_day_counts`            |
+| Operation         | Shell test(s) (L4, shell, E; they pass only on Windows)                                                                                             | Supporting tests                                              |
+|-------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| Sample            | `sample_reports_verdict_date_counts_and_qualification`; `sample_counts_include_new_observation`; §14 items 1 and 3                                  | persistence `append_returns_number_and_day_counts`            |
 | Diagnose          | `diagnose_reports_every_adapter_exclusion_admission_and_match`; `diagnose_never_opens_store`; `diagnose_reports_inspection_failure_without_storing` | core `classification_trace_lists_every_adapter_and_candidate` |
-| Quarter summary   | `quarter_summary_counts_days_left_from_invocation_date`; `quarter_summary_counts_future_weekday_holiday_and_correction`     | core quarter tests (Section 5.1)                              |
-| Daily history     | `daily_history_includes_dates_without_observations`; `daily_history_lists_regression_numbers`                             | core `timestamp_regressions_*`, `date_range_rejects_inverted` |
-| Set correction    | `set_correction_replaces_status_and_reason`; `set_correction_without_reason_clears_reason`                                 | persistence `set_correction_upserts`                          |
-| Remove correction | `remove_correction_reports_absent`                                                                                         | persistence `remove_*_returns_removal`                        |
-| List corrections  | `list_corrections_ascending_with_inclusive_bounds`                                                                         | core `correction_bounds_rejects_inverted`                     |
-| Add holiday       | `add_holiday_is_idempotent`                                                                                                | persistence `add_holiday_twice_keeps_one_row`                 |
-| Remove holiday    | `remove_holiday_reports_absent`                                                                                            | persistence `remove_*_returns_removal`                        |
-| List holidays     | `list_holidays_ascending_possibly_empty`                                                                                   | —                                                             |
-| Backup            | `backup_reports_path_and_number`; `backup_uses_invocation_destination_override`                                            | Section 4.4; core `artifact_file_name_is_utc`                 |
+| Quarter summary   | `quarter_summary_counts_days_left_from_invocation_date`; `quarter_summary_counts_future_weekday_holiday_and_correction`                             | core quarter tests (Section 5.1)                              |
+| Daily history     | `daily_history_includes_dates_without_observations`; `daily_history_lists_regression_numbers`                                                       | core `timestamp_regressions_*`, `date_range_rejects_inverted` |
+| Set correction    | `set_correction_replaces_status_and_reason`; `set_correction_without_reason_clears_reason`                                                          | persistence `set_correction_upserts`                          |
+| Remove correction | `remove_correction_reports_absent`                                                                                                                  | persistence `remove_*_returns_removal`                        |
+| List corrections  | `list_corrections_ascending_with_inclusive_bounds`                                                                                                  | core `correction_bounds_rejects_inverted`                     |
+| Add holiday       | `add_holiday_is_idempotent`                                                                                                                         | persistence `add_holiday_twice_keeps_one_row`                 |
+| Remove holiday    | `remove_holiday_reports_absent`                                                                                                                     | persistence `remove_*_returns_removal`                        |
+| List holidays     | `list_holidays_ascending_possibly_empty`                                                                                                            | —                                                             |
+| Backup            | `backup_reports_path_and_number`; `backup_uses_invocation_destination_override`                                                                     | Section 4.4; core `artifact_file_name_is_utc`                 |
 
 ### 4.7 Other rules a test must pin
 
@@ -447,8 +453,9 @@ each reported number is a regression (PT-5).
   signed year, one-digit fields, the basic form `20261211`, and any time, offset, or zone annotation.
 - `date_range_rejects_inverted` and `correction_bounds_rejects_inverted`.
 - `correction_reason_rejects_empty` (I15) and `correction_reason_empty_input_is_absent` (D18).
-- `paths_*`, table-driven, with expected results that do not depend on the build target (objection 2 of
-  [codebase-design §8](codebase-design.md#8-objections-to-the-proposals-architecture)):
+- `paths_*`, table-driven over Windows paths. How a path is classified does not depend on the build target (objection 2
+  of [codebase-design §8](codebase-design.md#8-objections-to-the-proposals-architecture)); the expected joined paths are
+  Windows paths:
   - `C:\data`, `\\server\share\data`, and `\\?\C:\data` are absolute;
   - a setting `data` resolves to `HostPaths.config_dir\data`;
   - the empty text, `\data`, `/data`, `C:data`, and `\\.\C:\data` are rejected (D6);
@@ -625,8 +632,8 @@ The test then asserts:
 - the artifact's highest observation number is 10,000.
 
 `share_mode` is compiled only under `cfg(windows)`
-([codebase-design §6](codebase-design.md#6-containment-of-windows-specific-code)). No persistence test is
-Windows-only.
+([codebase-design §6](codebase-design.md#6-containment-of-windows-specific-code)). No persistence test is gated to
+Windows. A test that opens a store builds its `StoreDirectory` through `paths`, so it passes only on Windows (Section 3).
 
 ### 5.4 `rollcall` shell (L4 and L5)
 
@@ -638,6 +645,9 @@ Windows-only.
 - `HostEnvironment { working_dir: tmp/wd, profile_dir: Some(tmp/profile), exe_dir: tmp/exe, tz_set: false }`;
 - a `FixedClock`, which counts its calls and returns a scripted `Result<ClockReading, ClockError>`;
 - a `FakeNetwork`, which counts its calls and returns the next scripted `Inspection`.
+
+The temporary directories pass the path grammar only on Windows, so a test that resolves them passes only there
+(Section 3).
 
 **Proving that an operation did not use a resource.**
 
@@ -1081,6 +1091,8 @@ placement is:
   - the bodies call `cfg(windows)` items and would not compile off Windows;
   - an ignored test counts against the release gate of Section 8.5;
   - `cargo test --workspace -- --ignored` (`AGENTS.md`) would run them off Windows.
+
+  A test that passes only on Windows because it resolves a directory is not gated (Section 3).
 - **Inspection on other hosts.** `raw` and `translate` are declared `#[cfg(any(windows, test))]`. On a non-Windows
   build without tests they have no caller. rustc reports an unused `pub(crate)` function as `dead_code` (executed),
   which fails clippy with `-D warnings` on a non-Windows development computer. Under `cfg(test)` they compile and run

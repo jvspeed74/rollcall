@@ -160,8 +160,9 @@ The invariants these types carry, and which of them the database also enforces, 
 - `rules::v1` is frozen once a release stores observations under it. Configuration validation calls `rules::CURRENT`;
   stored profiles are re-parsed under their recorded version.
 - `paths` implements the Windows path grammar explicitly (drive-absolute, UNC, verbatim) instead of calling
-  `Path::is_absolute`, so its behavior does not depend on the build target. It applies the grammar to the joined path,
-  so a relative or UNC base directory cannot yield a store directory.
+  `Path::is_absolute`, so how it classifies a path does not depend on the build target. It joins with the target's
+  separator and applies the grammar to the joined path, so a relative or UNC base directory cannot yield a store
+  directory.
 
 **Configuration keys.** Text that is not TOML is one failure; in a TOML document, every violation is reported.
 
@@ -234,7 +235,7 @@ in a temporary directory.
 | `invocation`                                     | Stage ordering of [Section 10.2](technical-proposal.md#102-order-of-work)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `ops::{evidence, reports, calendar, protection}` | One module per operation group of [Section 5](technical-proposal.md#5-operations)                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `present`, `error`                               | Presentation of results and failures; `InvocationError`, `ClockError`                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `tests/`                                         | `invocation/` (one binary: harness, operations, failures, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store, on any host                                                                                                                                                                                                                                                                                                                    |
+| `tests/`                                         | `invocation/` (one binary: harness, operations, failures, binary) and `architecture.rs` (edge check); every operation with a fixed clock, a fake network, and a temporary store; a run that resolves directories passes only on Windows                                                                                                                                                                                                                                                                         |
 
 **Command line.** `rollcall [--config <path>] <command>`; `--config` may also follow the command. Every date is
 `YYYY-MM-DD`. The commands are:
@@ -296,12 +297,12 @@ every new failure to be presented.
 
 ## 6. Containment of Windows-specific code
 
-| Crate       | Windows-specific content                              | Gating                                       | Testable on any host                       |
-|-------------|-------------------------------------------------------|----------------------------------------------|--------------------------------------------|
-| core        | None                                                  | `forbid(unsafe_code)`, no target-dependent `cfg`, `disallowed-methods` | All                                  |
-| inspection  | `reader`                                              | `cfg(windows)` module and target dependency   | `raw`, `translate` (`cfg(any(windows, test))`) |
-| persistence | Share mode of the backup destination ([store-design §9](store-design.md#9-backup)) | `cfg(windows)` around `OpenOptionsExt::share_mode` only | All except the facts of assumption A-7 |
-| shell       | `SystemNetwork`, `USERPROFILE`, system time-zone read | `cfg(windows)` in `sources` and `main`        | All of `run()` through the fakes           |
+| Crate       | Windows-specific content                                                           | Gating                                                                 | Testable off Windows                                      |
+|-------------|------------------------------------------------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------------|
+| core        | None                                                                               | `forbid(unsafe_code)`, no target-dependent `cfg`, `disallowed-methods` | All but comparisons of resolved directories               |
+| inspection  | `reader`                                                                           | `cfg(windows)` module and target dependency                            | `raw`, `translate` (`cfg(any(windows, test))`)            |
+| persistence | Share mode of the backup destination ([store-design §9](store-design.md#9-backup)) | `cfg(windows)` around `OpenOptionsExt::share_mode` only                | Only tests that open no store                             |
+| shell       | `SystemNetwork`, `USERPROFILE`, system time-zone read                              | `cfg(windows)` in `sources` and `main`                                 | `cli`, and `run()` up to the reading of the configuration |
 
 ---
 
@@ -340,8 +341,9 @@ D16 refuses an invocation in which `TZ` is set ([ADR 002](decisions/002-jiff-cho
 ([Section 3.1](#31-rollcall-core)) and D6 rejects the ambiguous forms. For objection 3, step S2 adds the
 dependency-edge check, which rejects an edge between persistence and inspection; review checks the component
 restrictions, such as `rusqlite` only in persistence. Step S3 adds the Windows job matrix for objection 4
-([Section 10](#10-scaffolding-order)). CI runs on
-Windows only (O1), so the explicit grammar, not CI, prevents objection 2's divergence on another development computer.
+([Section 10](#10-scaffolding-order)). The grammar
+classifies a path the same way on every target. A joined path and a temporary directory do not carry over, so a test that
+needs a directory to resolve passes only on Windows, the only platform CI runs (O1).
 
 ---
 
@@ -394,7 +396,7 @@ order:
 | Diagnose | Time and snapshot types, matching-rules comparison, `classify` with `Provenance`, `raw`, `translate`, then `reader`, `SystemClock`, `SystemNetwork`, the diagnose operation and its inspection-failure variant, `test_util`                                                                      | `rollcall diagnose` runs on a real host                            |
 | Sample   | Observation types, `qualify`, `codec`, `append_observation`, the sample operation and its inspection-failure variant                                                                                                                                                                             | A sample stores an observation                                     |
 | Reports  | `effective_attendance`, `Quarter`, timestamp regressions, `record_view`, report assembly, the quarter summary and daily history operations                                                                                                                                                       | Stored records are reported                                        |
-| Backup   | `BackupSequenceNumber`, `artifact_file_name`, the store backup, the backup operation                                                                                                                                                                                                             | All 11 operations are exercised on any host                        |
+| Backup   | `BackupSequenceNumber`, `artifact_file_name`, the store backup, the backup operation                                                                                                                                                                                                             | All 11 operations are exercised end to end                         |
 
 Within a slice, signatures with `todo!()` bodies and `#[ignore]` tests come first, and the bodies follow. A slice merges
 when its own tests pass. A `todo!()` remains only on a path that a later slice owns. A lint that fires on unfinished code
