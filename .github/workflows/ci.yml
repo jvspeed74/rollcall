@@ -41,30 +41,53 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # Every later step is skipped when all changed paths end in `.md`. The job itself still reports, because
+      # `main` requires it. `--no-renames` keeps the old name of a renamed file, so `x.rs` renamed to `x.md` builds.
+      - name: Detect non-Markdown changes
+        id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $build = $true
+          if ($env:BASE) {
+            $build = [bool](git diff --name-only --no-renames $env:BASE HEAD -- . ':(exclude)*.md')
+          }
+          "build=$("$build".ToLower())" >> $env:GITHUB_OUTPUT
 
       - name: Install the toolchain and target
+        if: steps.changes.outputs.build == 'true'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           rustup toolchain install
           rustup target add ${{ matrix.target }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.changes.outputs.build == 'true'
         with:
           key: ${{ matrix.target }}
 
       - name: rustfmt
+        if: steps.changes.outputs.build == 'true'
         run: cargo fmt --all --check
 
       - name: clippy
+        if: steps.changes.outputs.build == 'true'
         run: cargo clippy --workspace --all-targets --locked --target ${{ matrix.target }} -- -D warnings
 
       - name: rustdoc
+        if: steps.changes.outputs.build == 'true'
         run: cargo doc --workspace --no-deps --locked --target ${{ matrix.target }}
         env:
           RUSTDOCFLAGS: -D warnings
 
       - name: Build
+        if: steps.changes.outputs.build == 'true'
         run: cargo build --workspace --locked --target ${{ matrix.target }}
 
       - name: Test
+        if: steps.changes.outputs.build == 'true'
         run: cargo test --workspace --locked --target ${{ matrix.target }}
