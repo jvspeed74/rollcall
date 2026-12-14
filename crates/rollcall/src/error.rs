@@ -1,0 +1,36 @@
+//! Failures the shell reports. Later slices add the store and inspection variants.
+
+use std::io;
+use std::path::PathBuf;
+
+use rollcall_core::calendar::InputError;
+use rollcall_core::config::ConfigError;
+use rollcall_core::paths::DirectoryError;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ClockError {
+    #[error("the host's timezone rules cannot be resolved")]
+    UnresolvableTimezone,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InvocationError {
+    #[error(transparent)]
+    Usage(#[from] clap::Error),
+    #[error("cannot read the configuration document {}", path.display())]
+    ConfigDocument {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+    #[error(transparent)]
+    Directory(#[from] DirectoryError),
+    #[error(transparent)]
+    Input(#[from] InputError),
+    #[error(transparent)]
+    Clock(#[from] ClockError),
+    #[error("the TZ environment variable is set; remove it (D16)")]
+    TzSet,
+}
