@@ -1007,9 +1007,9 @@ rollcall-core = { path = "../rollcall-core", features = ["test-util"] }
 | `cargo build --release --workspace`; `cargo build --workspace --locked`, the CI build step | No (executed) |
 | Any command that builds the test targets of a package that dev-depends on `rollcall-core/test-util`: `cargo test`, `cargo clippy --all-targets`, `cargo build --all-targets` | Yes, for the one compilation of `rollcall-core` shared by every target of that command, including the `rollcall` binary that L5 runs (executed) |
 
-The release artifact therefore never contains `test_util` or `proptest`. Every required job that builds compiles both states:
-the build step without the feature, clippy and test with it. Every crate has `publish = false`, so the feature is no
-promise to a consumer outside the workspace.
+The release artifact therefore never contains `test_util` or `proptest`. Every required job that builds compiles both
+states: the build step without the feature, clippy and test with it. Every crate has `publish = false`, so the feature
+is no promise to a consumer outside the workspace.
 
 ### 10.4 Test doubles and the shell harness
 
@@ -1081,8 +1081,8 @@ placement is:
   build without tests they have no caller. rustc reports an unused `pub(crate)` function as `dead_code` (executed),
   which fails clippy with `-D warnings` on a non-Windows development computer. Under `cfg(test)` they compile and run
   on every host.
-- **SC-6.** Core and translation tests run in every required Windows job that builds (Section 8.9), one job per supported
-  configuration.
+- **SC-6.** Core and translation tests run in every required Windows job that builds (Section 8.9), one job per
+  supported configuration.
 
 ### 10.8 Process isolation
 
