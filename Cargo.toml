@@ -17,6 +17,12 @@ tempfile = "3.27.0"
 proptest = "1.12.0"
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
 libsqlite3-sys = "=0.41.0"
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+] }
 
 [profile.release]
 overflow-checks = true

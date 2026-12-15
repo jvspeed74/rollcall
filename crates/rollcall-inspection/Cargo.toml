@@ -9,6 +9,9 @@ rollcall-core = {
     path = "../rollcall-core"
 }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [lints.clippy]
 undocumented_unsafe_blocks = { level = "deny" }
 multiple_unsafe_ops_per_block = { level = "deny" }

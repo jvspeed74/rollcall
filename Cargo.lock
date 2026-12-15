@@ -566,6 +566,7 @@ name = "rollcall-inspection"
 version = "0.1.0"
 dependencies = [
  "rollcall-core",
+ "windows-sys",
 ]
 
 [[package]]
