@@ -5,7 +5,8 @@ use rollcall::InvocationError;
 use crate::harness::{Harness, INVALID_INPUTS, OPERATIONS, config_toml};
 
 #[test]
-#[ignore = "scaffold"]
+#[cfg_attr(windows, ignore = "scaffold")]
+#[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
 fn invalid_configuration_touches_nothing() {
     for operation in OPERATIONS {
         let mut harness = Harness::new();
@@ -20,7 +21,8 @@ fn invalid_configuration_touches_nothing() {
 }
 
 #[test]
-#[ignore = "scaffold"]
+#[cfg_attr(windows, ignore = "scaffold")]
+#[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
 fn invalid_input_touches_nothing() {
     for operation in INVALID_INPUTS {
         let mut harness = Harness::new();
