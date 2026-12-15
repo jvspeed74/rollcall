@@ -6,14 +6,13 @@ use crate::detection::profile::DetectionProfile;
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 
 /// The number of in-person days required to have in every quarter.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct QuarterlyQuota(u8);
 
 /// The number of office samples a date needs before it counts as an in-person day.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DailyThreshold(NonZeroU32);
-#[expect(dead_code, reason = "scaffold")]
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ReportingPolicy {
     quarterly_quota: QuarterlyQuota,
     daily_threshold: DailyThreshold,
@@ -28,6 +27,11 @@ pub enum ValueError {
 }
 
 impl QuarterlyQuota {
+    #[must_use]
+    pub fn get(self) -> u8 {
+        self.0
+    }
+
     /// # Errors
     ///
     /// Returns `ValueError::QuotaOutOfRange` if `quota` is not from 0 to 92.
@@ -43,6 +47,11 @@ impl QuarterlyQuota {
 }
 
 impl DailyThreshold {
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0.get()
+    }
+
     /// # Errors
     ///
     /// Returns `ValueError::ThresholdOutOfRange` if `threshold` is not from 1 to `u32::MAX`.
@@ -65,7 +74,7 @@ pub struct ResolvedLocations {
 }
 
 /// A configuration document that passed validation.
-#[expect(dead_code, reason = "scaffold")]
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
 #[derive(Debug)]
 pub struct Configuration {
     policy: ReportingPolicy,
@@ -88,7 +97,24 @@ pub enum ConfigError {
     Invalid(Vec<SettingViolation>),
 }
 
+impl ReportingPolicy {
+    #[must_use]
+    pub fn quarterly_quota(self) -> QuarterlyQuota {
+        self.quarterly_quota
+    }
+
+    #[must_use]
+    pub fn daily_threshold(self) -> DailyThreshold {
+        self.daily_threshold
+    }
+}
+
 impl Configuration {
+    #[must_use]
+    pub fn policy(&self) -> ReportingPolicy {
+        self.policy
+    }
+
     #[must_use]
     pub fn detection(&self) -> &DetectionProfile {
         &self.detection

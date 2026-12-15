@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use rollcall_core::calendar::InputError;
 use rollcall_core::config::ConfigError;
 use rollcall_core::detection::snapshot::InspectionFailure;
+use rollcall_core::observation::ObservationNumber;
 use rollcall_core::paths::DirectoryError;
 use rollcall_persistence::StoreError;
 
@@ -47,4 +48,14 @@ pub enum InvocationError {
         failure.os_error().map_or_else(String::new, |code| format!(" with operating-system error {}", code.get()))
     )]
     DiagnoseInspectionFailed { failure: InspectionFailure },
+    #[error(
+        "the sample was stored as observation {} but its inspection failed at step {}{}",
+        observation.get(),
+        failure.step(),
+        failure.os_error().map_or_else(String::new, |code| format!(" with operating-system error {}", code.get()))
+    )]
+    SampleInspectionFailed {
+        observation: ObservationNumber,
+        failure: InspectionFailure,
+    },
 }

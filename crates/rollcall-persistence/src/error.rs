@@ -7,6 +7,11 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rollcall_core::calendar::{EmptyReason, InvalidDate};
+use rollcall_core::detection::profile::ProfileError;
+use rollcall_core::detection::rules::UnknownRulesVersion;
+use rollcall_core::detection::snapshot::InvalidInspectionStep;
+use rollcall_core::observation::{InvalidObservationNumber, LocalDateMismatch};
+use rollcall_core::time::InstantOutOfRange;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -86,6 +91,17 @@ pub enum StoredRecord {
     Holiday {
         date: StoredText,
     },
+    Observation {
+        number: i64,
+        attribute: ObservationAttribute,
+    },
+    Profile {
+        id: i64,
+        attribute: ProfileAttribute,
+    },
+    Snapshot {
+        id: i64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,16 +111,68 @@ pub enum CorrectionAttribute {
     Reason,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObservationAttribute {
+    Number,
+    CapturedInstant,
+    LocalDate,
+    Evidence,
+    MatchedPositions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProfileAttribute {
+    RulesVersion,
+    AdmittedSources,
+    Patterns,
+    Exclusions,
+    ContentKey,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SnapshotDefect {
+    #[error("format byte {found:#04x} is not 0x01")]
+    UnknownFormat { found: u8 },
+    #[error("a varint is not of minimal length")]
+    NonMinimalVarint,
+    #[error("source byte {found:#04x} is neither 0x01 nor 0x02")]
+    UnknownSourceByte { found: u8 },
+    #[error("a varint exceeds u32::MAX or 5 bytes")]
+    VarintOverflow,
+    #[error("the input ends inside a field")]
+    Truncated,
+    #[error("bytes follow the last adapter")]
+    TrailingBytes,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ValueDefect {
     #[error("the stored text is not UTF-8")]
     NotUtf8,
     #[error(transparent)]
     Date(#[from] InvalidDate),
-    #[error("`{0}` is not an attendance status")]
-    UnknownStatus(String),
+    #[error("`{0}` is outside the domain of its column")]
+    TextOutOfDomain(String),
     #[error(transparent)]
     EmptyReason(#[from] EmptyReason),
+    #[error(transparent)]
+    LocalDate(#[from] LocalDateMismatch),
+    #[error(transparent)]
+    Instant(#[from] InstantOutOfRange),
+    #[error(transparent)]
+    RulesVersion(#[from] UnknownRulesVersion),
+    #[error(transparent)]
+    Profile(#[from] ProfileError),
+    #[error(transparent)]
+    ObservationNumber(#[from] InvalidObservationNumber),
+    #[error(transparent)]
+    InspectionStep(#[from] InvalidInspectionStep),
+    #[error("{0} is outside the domain of its column")]
+    IntegerOutOfDomain(i64),
+    #[error("the snapshot encoding is malformed: {0}")]
+    SnapshotEncoding(#[from] SnapshotDefect),
+    #[error("the stored content key disagrees with the profile rows")]
+    ContentKeyMismatch,
 }
 
 impl EngineCode {

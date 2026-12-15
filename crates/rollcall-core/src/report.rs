@@ -7,10 +7,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::attendance::qualification::{DailyQualification, DayCounts};
 use crate::calendar::ManualCorrection;
+use crate::config::DailyThreshold;
 use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
 use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
 use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
+use crate::observation::NewObservation;
 use crate::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,5 +154,43 @@ impl<'report> CandidateDiagnosis<'report> {
     #[must_use]
     pub fn pattern_match(self) -> Option<&'report OfficePattern> {
         self.pattern_match
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SampleReport {
+    verdict: Verdict,
+    counts: DayCounts,
+    qualification: DailyQualification,
+}
+
+#[must_use]
+pub fn assemble_sample(
+    observation: &NewObservation,
+    counts: DayCounts,
+    threshold: DailyThreshold,
+) -> SampleReport {
+    todo!()
+}
+
+impl SampleReport {
+    #[must_use]
+    pub fn verdict(self) -> Verdict {
+        self.verdict
+    }
+
+    #[must_use]
+    pub fn local_date(self) -> CalendarDate {
+        self.counts.date()
+    }
+
+    #[must_use]
+    pub fn counts(self) -> DayCounts {
+        self.counts
+    }
+
+    #[must_use]
+    pub fn qualification(self) -> DailyQualification {
+        self.qualification
     }
 }
