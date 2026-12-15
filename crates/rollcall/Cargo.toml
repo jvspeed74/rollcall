@@ -7,7 +7,6 @@ publish.workspace = true
 [dependencies]
 clap.workspace = true
 thiserror.workspace = true
-jiff.workspace = true
 rollcall-core = {
     path = "../rollcall-core"
 }

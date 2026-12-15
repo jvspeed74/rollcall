@@ -542,7 +542,6 @@ name = "rollcall"
 version = "0.1.0"
 dependencies = [
  "clap",
- "jiff",
  "rollcall-core",
  "rollcall-inspection",
  "rollcall-persistence",
