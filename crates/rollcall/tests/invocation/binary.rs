@@ -1,5 +1,3 @@
-//! Tests that read the real host.
-
 #![cfg(windows)]
 
 use std::process::Command;
@@ -19,7 +17,6 @@ fn host_environment_reads_userprofile() {
 #[test]
 #[ignore = "scaffold"]
 fn host_environment_read_detects_tz() {
-    // No document exists at this path, so the run fails whatever sits beside the executable.
     let root = tempfile::tempdir().expect("a temporary directory");
     let missing = root.path().join("rollcall.toml");
     let refusal = |tz: Option<&str>| {

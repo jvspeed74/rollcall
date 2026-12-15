@@ -1,5 +1,3 @@
-//! The command-line grammar and the typed request it yields.
-
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
 use std::path::PathBuf;
@@ -14,7 +12,6 @@ use crate::error::InvocationError;
 #[derive(Debug, Parser)]
 #[command(name = "rollcall", version)]
 pub struct Cli {
-    /// The configuration document; `rollcall.toml` beside the executable when absent.
     #[arg(long, value_name = "PATH", global = true)]
     pub config: Option<PathBuf>,
     #[command(subcommand)]
@@ -23,21 +20,19 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Record one observation.
     Sample,
-    /// Show what an inspection finds, without recording it.
     Diagnose,
-    /// Summarize the quarter that contains a date.
-    Quarter { date: String },
-    /// Assess every date in an inclusive range.
-    History { from: String, to: String },
-    /// Manage manual corrections.
+    Quarter {
+        date: String,
+    },
+    History {
+        from: String,
+        to: String,
+    },
     #[command(subcommand)]
     Correction(CorrectionCommand),
-    /// Manage holidays.
     #[command(subcommand)]
     Holiday(HolidayCommand),
-    /// Back up the store.
     Backup {
         #[arg(long, value_name = "DIRECTORY")]
         destination: Option<String>,
@@ -76,7 +71,6 @@ pub enum StatusArgument {
     Remote,
 }
 
-/// One operation with validated inputs.
 #[derive(Debug)]
 pub enum OperationRequest {
     Sample,
@@ -89,16 +83,10 @@ pub enum OperationRequest {
     AddHoliday(CalendarDate),
     RemoveHoliday(CalendarDate),
     ListHolidays,
-    /// `None` uses the configured backup directory.
     Backup(Option<BackupDirectory>),
 }
 
 impl Command {
-    /// Validates the operation's inputs and resolves a destination against `host` (stage 1).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`InvocationError`] if a date, a range, or a destination is invalid.
     pub fn into_request(self, host: &HostPaths) -> Result<OperationRequest, InvocationError> {
         todo!()
     }

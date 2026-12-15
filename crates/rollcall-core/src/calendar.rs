@@ -1,15 +1,16 @@
-//! Inputs of the calendar operations.
-
-#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
+#![expect(
+    unused_variables,
+    clippy::missing_errors_doc,
+    clippy::needless_pass_by_value,
+    reason = "scaffold"
+)]
 
 use crate::attendance::effective::AttendanceStatus;
 use crate::time::CalendarDate;
 
-/// A nonempty free-text reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionReason(String);
 
-/// A reason with no text, which no record may hold (I15).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("a correction reason is empty")]
 pub struct EmptyReason;
@@ -20,14 +21,12 @@ pub struct ManualCorrection {
     reason: Option<CorrectionReason>,
 }
 
-/// An inclusive range of dates that is not inverted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRange {
     first: CalendarDate,
     last: CalendarDate,
 }
 
-/// The optional inclusive bounds of a correction listing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorrectionBounds {
     from: Option<CalendarDate>,
@@ -49,26 +48,15 @@ pub enum InputError {
     },
 }
 
-/// Parses a date written as `YYYY-MM-DD`, the only accepted form.
-///
-/// # Errors
-///
-/// Returns [`InvalidDate`] for any other text, and for a date that does not exist.
 pub fn parse_date(text: &str) -> Result<CalendarDate, InvalidDate> {
     todo!()
 }
 
 impl CorrectionReason {
-    /// The constructor for a stored reason.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`EmptyReason`] if `text` is empty.
     pub fn new(text: String) -> Result<Self, EmptyReason> {
         todo!()
     }
 
-    /// The constructor for command-line input, where empty text is an absent reason (D18).
     #[must_use]
     pub fn from_input(text: String) -> Option<Self> {
         todo!()
@@ -98,9 +86,6 @@ impl ManualCorrection {
 }
 
 impl DateRange {
-    /// # Errors
-    ///
-    /// Returns [`InputError::InvertedRange`] if `last` is before `first`.
     pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InputError> {
         todo!()
     }
@@ -117,9 +102,6 @@ impl DateRange {
 }
 
 impl CorrectionBounds {
-    /// # Errors
-    ///
-    /// Returns [`InputError::InvertedRange`] if `to` is before `from`.
     pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
         todo!()
     }

@@ -1,6 +1,9 @@
-//! Calendar dates and captured instants.
-
-#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
+#![expect(
+    unused_variables,
+    clippy::missing_errors_doc,
+    clippy::needless_pass_by_value,
+    reason = "scaffold"
+)]
 
 use std::fmt;
 
@@ -8,7 +11,6 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::Offset;
 
-/// A civil date from 0000-01-01 to 9999-12-31 (I19).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CalendarDate(Date);
 
@@ -16,7 +18,6 @@ pub struct CalendarDate(Date);
 #[error("the date {0} is outside 0000-01-01 to 9999-12-31")]
 pub struct DateOutOfRange(pub Date);
 
-/// An instant with its offset, whose local date is a [`CalendarDate`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordedInstant {
     timestamp: Timestamp,
@@ -26,7 +27,6 @@ pub struct RecordedInstant {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimeZoneName(String);
 
-/// What the shell reads from the clock; `tz_name` is never stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
     instant: RecordedInstant,
@@ -37,11 +37,6 @@ pub struct ClockReading {
 #[error("the local date of the instant is outside 0000-01-01 to 9999-12-31")]
 pub struct InstantOutOfRange;
 
-/// The single local-date rule (D8).
-///
-/// # Errors
-///
-/// Returns [`InstantOutOfRange`] if the local date is outside years 0000 to 9999.
 pub fn local_date(timestamp: Timestamp, offset: Offset) -> Result<CalendarDate, InstantOutOfRange> {
     todo!()
 }
@@ -61,7 +56,6 @@ impl CalendarDate {
     }
 }
 
-/// ISO 8601, `YYYY-MM-DD`.
 impl fmt::Display for CalendarDate {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
@@ -69,11 +63,6 @@ impl fmt::Display for CalendarDate {
 }
 
 impl RecordedInstant {
-    /// Accepts the instant when [`local_date`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`InstantOutOfRange`] if the local date is outside years 0000 to 9999.
     pub fn new(timestamp: Timestamp, offset: Offset) -> Result<Self, InstantOutOfRange> {
         todo!()
     }

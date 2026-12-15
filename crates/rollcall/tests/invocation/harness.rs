@@ -1,5 +1,3 @@
-//! The test doubles, the configuration builder, and the arguments of every operation.
-
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -11,7 +9,6 @@ use rollcall_core::detection::snapshot::Inspection;
 use rollcall_core::time::ClockReading;
 use tempfile::TempDir;
 
-/// Valid arguments for each of the 11 operations.
 pub const OPERATIONS: [&[&str]; 11] = [
     &["sample"],
     &["diagnose"],
@@ -26,7 +23,6 @@ pub const OPERATIONS: [&[&str]; 11] = [
     &["backup"],
 ];
 
-/// The same operations, each with one invalid input.
 pub const INVALID_INPUTS: [&[&str]; 11] = [
     &["sample", "--unknown"],
     &["diagnose", "--unknown"],
@@ -75,7 +71,6 @@ impl NetworkSource for FakeNetwork {
     }
 }
 
-/// The TOML document, with `quota` as the quarterly quota.
 pub fn config_toml(quota: i64) -> String {
     format!(
         r#"
@@ -101,7 +96,6 @@ pub struct Harness {
 }
 
 impl Harness {
-    /// A temporary tree with a valid configuration document at `cfg/rollcall.toml`.
     pub fn new() -> Self {
         let root = tempfile::tempdir().expect("a temporary directory");
         for name in ["cfg", "wd", "profile", "exe"] {
@@ -134,7 +128,6 @@ impl Harness {
         fs::write(self.path("cfg/rollcall.toml"), text).expect("the configuration is written");
     }
 
-    /// Runs `operation` with `--config` naming the harness document.
     pub fn run(&mut self, operation: &[&str]) -> Outcome {
         let mut args: Vec<OsString> = vec![
             "rollcall".into(),
@@ -145,12 +138,10 @@ impl Harness {
         self.run_args(&args)
     }
 
-    /// Runs exactly `args`.
     pub fn run_args(&mut self, args: &[OsString]) -> Outcome {
         run(args, &self.environment, &self.clock, &mut self.network)
     }
 
-    /// Stage 1 failed before the clock, the network, or the store was touched.
     pub fn assert_untouched(&self) {
         assert_eq!(self.clock.calls.get(), 0, "clock calls");
         assert_eq!(self.network.calls, 0, "network calls");

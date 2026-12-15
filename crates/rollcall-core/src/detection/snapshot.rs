@@ -1,5 +1,3 @@
-//! What one inspection of the host reports.
-
 #![expect(
     unused_variables,
     clippy::needless_pass_by_value,
@@ -12,7 +10,6 @@ use std::net::Ipv4Addr;
 use std::num::NonZeroU32;
 use std::str::FromStr;
 
-/// The role in which the operating system reports a DNS suffix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SuffixSource {
     Primary,
@@ -22,7 +19,6 @@ pub enum SuffixSource {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OsText(Box<[u16]>);
 
-/// The active adapters of one successful reading.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
     adapters: Vec<Adapter>,
@@ -42,7 +38,6 @@ pub struct SuffixCandidate {
     source: SuffixSource,
 }
 
-/// A reading that could not be completed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectionFailure {
     step: InspectionStep,
@@ -69,7 +64,6 @@ pub struct Win32ErrorCode(NonZeroU32);
 #[error("0 is NO_ERROR, which is not an operating-system failure code")]
 pub struct ZeroWin32ErrorCode;
 
-/// One reading of the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Inspection {
     Completed(Snapshot),

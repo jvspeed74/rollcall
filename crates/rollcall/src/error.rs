@@ -1,5 +1,3 @@
-//! Failures the shell reports. Later slices add the store and inspection variants.
-
 use std::io;
 use std::path::PathBuf;
 

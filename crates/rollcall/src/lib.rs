@@ -1,5 +1,3 @@
-//! The invocation shell: it takes the request, orders the work, and presents the outcome.
-
 mod cli;
 mod environment;
 mod error;
@@ -23,13 +21,11 @@ pub use present::present;
 pub use sources::SystemNetwork;
 pub use sources::{Clock, NetworkSource, SystemClock};
 
-/// The result of one invocation, before presentation.
 #[derive(Debug)]
 pub struct Outcome {
     pub result: Result<Report, InvocationError>,
 }
 
-/// What a successful operation returns. Each later slice adds its variants.
 #[derive(Debug)]
 pub enum Report {
     HelpOrVersion(clap::Error),
@@ -46,7 +42,6 @@ pub enum Report {
     Backup(BackupReport),
 }
 
-/// Performs the one operation that `args` names. `args` starts with the program name.
 #[expect(unused_variables, reason = "scaffold")]
 pub fn run(
     args: &[OsString],

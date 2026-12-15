@@ -1,14 +1,10 @@
-//! Directory settings and their resolution (D6, D14).
-
-#![expect(unused_variables, reason = "scaffold")]
+#![expect(unused_variables, clippy::missing_errors_doc, reason = "scaffold")]
 
 use std::path::{Path, PathBuf};
 
-/// A directory as written in the configuration document or on the command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirectorySetting(String);
 
-/// The host directories that relative and profile paths resolve against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostPaths {
     pub config_dir: PathBuf,
@@ -16,11 +12,9 @@ pub struct HostPaths {
     pub profile_dir: Option<PathBuf>,
 }
 
-/// The store directory: absolute and not a UNC path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreDirectory(PathBuf);
 
-/// A backup destination: absolute, and possibly a UNC path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackupDirectory(PathBuf);
 
@@ -43,20 +37,12 @@ pub enum DirectoryError {
 }
 
 impl DirectorySetting {
-    /// # Errors
-    ///
-    /// Returns [`DirectoryError`] if `text` has a form that D6 rejects.
     pub fn parse(text: &str) -> Result<Self, DirectoryError> {
         todo!()
     }
 }
 
 impl HostPaths {
-    /// Resolves the store setting against `config_dir`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DirectoryError`] if the setting does not yield a [`StoreDirectory`].
     pub fn resolve_store(
         &self,
         setting: &DirectorySetting,
@@ -64,11 +50,6 @@ impl HostPaths {
         todo!()
     }
 
-    /// Resolves the backup setting against `config_dir`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DirectoryError`] if the setting does not yield a [`BackupDirectory`].
     pub fn resolve_backup(
         &self,
         setting: &DirectorySetting,
@@ -76,11 +57,6 @@ impl HostPaths {
         todo!()
     }
 
-    /// Resolves a command-line backup destination against `working_dir` (D14).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DirectoryError`] if the argument does not yield a [`BackupDirectory`].
     pub fn resolve_backup_argument(
         &self,
         argument: &DirectorySetting,
@@ -90,7 +66,6 @@ impl HostPaths {
 }
 
 impl StoreDirectory {
-    /// Checks the joined path: absolute by the Windows grammar, and not UNC.
     #[expect(dead_code, clippy::needless_pass_by_value, reason = "scaffold")]
     fn new(joined: PathBuf) -> Result<Self, DirectoryError> {
         todo!()
@@ -103,7 +78,6 @@ impl StoreDirectory {
 }
 
 impl BackupDirectory {
-    /// Checks the joined path: absolute by the Windows grammar.
     #[expect(dead_code, clippy::needless_pass_by_value, reason = "scaffold")]
     fn new(joined: PathBuf) -> Result<Self, DirectoryError> {
         todo!()

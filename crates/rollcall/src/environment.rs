@@ -1,6 +1,9 @@
-//! What the shell reads from the host before anything else (stage 1a).
-
-#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
+#![expect(
+    unused_variables,
+    clippy::missing_errors_doc,
+    clippy::needless_pass_by_value,
+    reason = "scaffold"
+)]
 
 use std::path::{Path, PathBuf};
 
@@ -27,17 +30,10 @@ impl HostEnvironment {
         todo!()
     }
 
-    /// Reads the host: `USERPROFILE`, whether `TZ` is present, and both directories.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`InvocationError::WorkingDirectory`] or
-    /// [`InvocationError::ExecutableDirectory`] if that directory cannot be read.
     pub fn read() -> Result<Self, InvocationError> {
         todo!()
     }
 
-    /// The directories that paths resolve against, for a document in `config_dir`.
     #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn host_paths(&self, config_dir: &Path) -> HostPaths {
         todo!()

@@ -1,22 +1,22 @@
-//! The pattern list, the admission policy, and the rules version that classify a snapshot.
-
-#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
+#![expect(
+    unused_variables,
+    clippy::missing_errors_doc,
+    clippy::needless_pass_by_value,
+    reason = "scaffold"
+)]
 
 use super::rules::MatchingRulesVersion;
 use super::snapshot::{Adapter, OsText, SuffixSource};
 
-/// An office pattern, exactly as the user supplied it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
-/// The nonempty, ordered pattern list, with the rules version that accepted every pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternList {
     rules: MatchingRulesVersion,
     patterns: Vec<OfficePattern>,
 }
 
-/// The suffix sources that may produce a match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdmittedSources {
     PrimaryOnly,
@@ -24,7 +24,6 @@ pub enum AdmittedSources {
     Both,
 }
 
-/// An adapter that is never considered, named by its exact name or kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterExclusion {
     Name(String),
@@ -78,21 +77,12 @@ impl PatternList {
         &self.patterns
     }
 
-    /// Checks every text under `rules`. This is the only way to build a pattern.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ProfileError::NoPatterns`] if `texts` is empty, and
-    /// [`ProfileError::InvalidPatterns`] naming every text that `rules` rejects.
     pub fn new(rules: MatchingRulesVersion, texts: Vec<String>) -> Result<Self, ProfileError> {
         todo!()
     }
 }
 
 impl AdmittedSources {
-    /// # Errors
-    ///
-    /// Returns [`ProfileError::NoSources`] if `sources` is empty.
     pub fn from_sources(sources: &[SuffixSource]) -> Result<Self, ProfileError> {
         todo!()
     }
@@ -119,9 +109,6 @@ impl AdmissionPolicy {
         &self.exclusions
     }
 
-    /// # Errors
-    ///
-    /// Returns [`ProfileError::EmptyExclusion`] if an exclusion has an empty text (D17).
     pub fn new(
         sources: AdmittedSources,
         exclusions: Vec<AdapterExclusion>,

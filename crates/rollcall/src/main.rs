@@ -1,5 +1,3 @@
-//! The composition root.
-
 use std::process::ExitCode;
 
 #[cfg(windows)]

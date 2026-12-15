@@ -1,5 +1,3 @@
-//! Matching rules by version.
-
 #![expect(unused_variables, reason = "scaffold")]
 
 use super::profile::OfficePattern;
@@ -7,10 +5,8 @@ use super::snapshot::OsText;
 
 pub(crate) mod v1;
 
-/// The version new observations are classified with.
 pub const CURRENT: MatchingRulesVersion = MatchingRulesVersion::V1;
 
-/// A revision of the matching rules (D4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchingRulesVersion {
     V1,
@@ -26,7 +22,6 @@ pub(crate) struct NormalizedSuffix {
 #[error("unknown matching-rules version {0}")]
 pub struct UnknownRulesVersion(pub u32);
 
-/// Whether `text` is a valid office pattern under `version`.
 #[expect(dead_code, reason = "scaffold")]
 pub(crate) fn is_valid_pattern(version: MatchingRulesVersion, text: &str) -> bool {
     todo!()

@@ -1,5 +1,3 @@
-//! Stage-1 failures.
-
 use rollcall::InvocationError;
 
 use crate::harness::{Harness, INVALID_INPUTS, OPERATIONS, config_toml};

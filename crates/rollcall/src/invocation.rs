@@ -1,5 +1,3 @@
-//! The stage order of the technical proposal, Section 10.2.
-
 #![expect(
     dead_code,
     unused_variables,

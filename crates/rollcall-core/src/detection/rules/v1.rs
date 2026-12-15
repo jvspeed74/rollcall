@@ -1,11 +1,8 @@
-//! Version 1 of the matching rules.
-
 #![expect(unused_variables, reason = "scaffold")]
 #![expect(dead_code, reason = "scaffold")]
 
 use crate::detection::snapshot::OsText;
 
-/// Whether `text` is an exact or subdomain pattern of version 1.
 pub(crate) fn is_valid_pattern(text: &str) -> bool {
     todo!()
 }
