@@ -6,11 +6,13 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use crate::attendance::effective::{AttendanceStatus, HolidayStatus};
 use crate::attendance::qualification::{DailyQualification, DayCounts};
 use crate::attendance::quarter::Quarter;
 use crate::attendance::view::RecordView;
+use crate::backup::BackupSequenceNumber;
 use crate::calendar::ManualCorrection;
 use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
 use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
@@ -309,5 +311,28 @@ impl DayEntry {
 impl DailyHistory {
     pub fn days(&self) -> impl DoubleEndedIterator<Item = &DayEntry> + ExactSizeIterator + '_ {
         self.days.iter()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupReport {
+    path: PathBuf,
+    sequence: BackupSequenceNumber,
+}
+
+impl BackupReport {
+    #[must_use]
+    pub fn new(path: PathBuf, sequence: BackupSequenceNumber) -> Self {
+        Self { path, sequence }
+    }
+
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    #[must_use]
+    pub fn sequence(&self) -> BackupSequenceNumber {
+        self.sequence
     }
 }

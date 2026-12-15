@@ -8,7 +8,7 @@ use rollcall_core::config::ConfigError;
 use rollcall_core::detection::snapshot::InspectionFailure;
 use rollcall_core::observation::ObservationNumber;
 use rollcall_core::paths::DirectoryError;
-use rollcall_persistence::StoreError;
+use rollcall_persistence::{BackupError, StoreError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
@@ -40,6 +40,8 @@ pub enum InvocationError {
     Clock(#[from] ClockError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Backup(#[from] BackupError),
     #[error("the TZ environment variable is set; remove it (D16)")]
     TzSet,
     #[error(

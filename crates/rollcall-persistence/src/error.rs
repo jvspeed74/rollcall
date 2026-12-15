@@ -6,6 +6,7 @@ use std::num::NonZeroI32;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use rollcall_core::backup::BackupSequenceNumber;
 use rollcall_core::calendar::{EmptyReason, InvalidDate};
 use rollcall_core::detection::profile::ProfileError;
 use rollcall_core::detection::rules::UnknownRulesVersion;
@@ -54,6 +55,85 @@ pub enum StoreError {
         #[source]
         source: io::Error,
     },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum BackupError {
+    #[error("the backup reservation was not confirmed")]
+    ReservationNotConfirmed {
+        #[source]
+        cause: StoreError,
+    },
+    #[error("the backup sequence in {} is exhausted", file.display())]
+    SequenceExhausted { file: PathBuf },
+    #[error("backup {} already exists at {}", sequence.get(), path.display())]
+    DestinationExists {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+    },
+    #[error("cannot create backup {} at {}", sequence.get(), path.display())]
+    CreateFailed {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+        #[source]
+        source: io::Error,
+    },
+    #[error("copy for backup {} to {} failed", sequence.get(), path.display())]
+    CopyFailed {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+        #[source]
+        cause: CopyFailure,
+    },
+    #[error(
+        "copy for backup {} to {} failed and its removal failed: {removal}",
+        sequence.get(),
+        path.display()
+    )]
+    CopyAndRemovalFailed {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+        #[source]
+        copy: CopyFailure,
+        removal: io::Error,
+    },
+    #[error("backup {} at {} was not confirmed as the created file", sequence.get(), path.display())]
+    ArtifactUnconfirmed {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+        #[source]
+        cause: UnconfirmedArtifact,
+    },
+    #[error("the store did not close after backup {} at {}", sequence.get(), path.display())]
+    StoreNotClosed {
+        path: PathBuf,
+        sequence: BackupSequenceNumber,
+        #[source]
+        cause: StoreError,
+    },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum UnconfirmedArtifact {
+    #[error("the header cannot be read")]
+    Unreadable(#[source] io::Error),
+    #[error("the file has no sqlite header")]
+    NoSqliteHeader,
+    #[error("application id {0:#010x} is not rollcall's")]
+    ApplicationId(u32),
+    #[error("the header gives {header} bytes and the file has {file}")]
+    Length { header: u64, file: u64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CopyFailure {
+    #[error("engine code {code}")]
+    Engine {
+        code: EngineCode,
+        message: Option<String>,
+    },
+    #[error("the integrity check reported {reported}")]
+    IntegrityCheck { reported: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

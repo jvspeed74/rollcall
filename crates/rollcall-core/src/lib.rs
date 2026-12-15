@@ -1,4 +1,5 @@
 pub mod attendance;
+pub mod backup;
 pub mod calendar;
 pub mod config;
 pub mod detection;
