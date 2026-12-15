@@ -4,10 +4,14 @@ mod cli;
 mod environment;
 mod error;
 mod invocation;
+mod ops;
 mod present;
 mod sources;
 
 use std::ffi::OsString;
+
+use rollcall_core::report::{CorrectionList, HolidayList};
+use rollcall_persistence::Removal;
 
 pub use environment::HostEnvironment;
 pub use error::{ClockError, InvocationError};
@@ -24,7 +28,14 @@ pub struct Outcome {
 
 /// What a successful operation returns. Each later slice adds its variants.
 #[derive(Debug)]
-pub enum Report {}
+pub enum Report {
+    CorrectionSet,
+    CorrectionRemoval(Removal),
+    CorrectionListing(CorrectionList),
+    HolidayAdded,
+    HolidayRemoval(Removal),
+    HolidayListing(HolidayList),
+}
 
 /// Performs the one operation that `args` names. `args` starts with the program name.
 #[expect(unused_variables, reason = "scaffold")]

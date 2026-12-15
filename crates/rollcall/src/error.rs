@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use rollcall_core::calendar::InputError;
 use rollcall_core::config::ConfigError;
 use rollcall_core::paths::DirectoryError;
+use rollcall_persistence::StoreError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
@@ -35,6 +36,8 @@ pub enum InvocationError {
     Input(#[from] InputError),
     #[error(transparent)]
     Clock(#[from] ClockError),
+    #[error(transparent)]
+    Store(#[from] StoreError),
     #[error("the TZ environment variable is set; remove it (D16)")]
     TzSet,
 }

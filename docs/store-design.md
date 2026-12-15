@@ -481,7 +481,7 @@ Executed end to end: creating a new store took 15.5 ms, and reopening it with th
    - These header pragmas are transactional: in a rolled-back transaction, the change to `user_version` was discarded
      (executed).
 7. **Switch into live mode.**
-   - Read `PRAGMA journal_mode`. If it is not `wal`, execute `PRAGMA journal_mode = WAL` and require the result `wal`.
+   - Read `PRAGMA journal_mode`. If it is not `wal`, execute `PRAGMA journal_mode = WAL` and require the result `wal`; any other result is `LiveModeUnavailable`.
    - On `SQLITE_BUSY`, read `journal_mode` again, once: another invocation may have just switched (executed).
 8. **Ordinary durability.** Set `PRAGMA synchronous = NORMAL`. The bundled default is FULL: a fresh connection reported
    2 (executed).

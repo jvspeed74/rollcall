@@ -35,9 +35,13 @@ pub struct CorrectionBounds {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is not a date of the form YYYY-MM-DD")]
+pub struct InvalidDate(pub String);
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
-    #[error("`{0}` is not a date of the form YYYY-MM-DD")]
-    InvalidDate(String),
+    #[error(transparent)]
+    InvalidDate(#[from] InvalidDate),
     #[error("the range from {from} to {to} is inverted")]
     InvertedRange {
         from: CalendarDate,
@@ -49,8 +53,8 @@ pub enum InputError {
 ///
 /// # Errors
 ///
-/// Returns [`InputError::InvalidDate`] for any other text, and for a date that does not exist.
-pub fn parse_date(text: &str) -> Result<CalendarDate, InputError> {
+/// Returns [`InvalidDate`] for any other text, and for a date that does not exist.
+pub fn parse_date(text: &str) -> Result<CalendarDate, InvalidDate> {
     todo!()
 }
 
@@ -69,12 +73,27 @@ impl CorrectionReason {
     pub fn from_input(text: String) -> Option<Self> {
         todo!()
     }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl ManualCorrection {
     #[must_use]
     pub fn new(status: AttendanceStatus, reason: Option<CorrectionReason>) -> Self {
         todo!()
+    }
+
+    #[must_use]
+    pub fn status(&self) -> AttendanceStatus {
+        self.status
+    }
+
+    #[must_use]
+    pub fn reason(&self) -> Option<&CorrectionReason> {
+        self.reason.as_ref()
     }
 }
 
@@ -85,6 +104,16 @@ impl DateRange {
     pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InputError> {
         todo!()
     }
+
+    #[must_use]
+    pub fn first(self) -> CalendarDate {
+        self.first
+    }
+
+    #[must_use]
+    pub fn last(self) -> CalendarDate {
+        self.last
+    }
 }
 
 impl CorrectionBounds {
@@ -92,6 +121,27 @@ impl CorrectionBounds {
     ///
     /// Returns [`InputError::InvertedRange`] if `to` is before `from`.
     pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn lower(self) -> Option<CalendarDate> {
+        self.from
+    }
+
+    #[must_use]
+    pub fn upper(self) -> Option<CalendarDate> {
+        self.to
+    }
+
+    #[must_use]
+    pub fn contains(self, date: CalendarDate) -> bool {
+        todo!()
+    }
+}
+
+impl From<DateRange> for CorrectionBounds {
+    fn from(range: DateRange) -> Self {
         todo!()
     }
 }
@@ -134,7 +184,7 @@ mod tests {
         ] {
             assert_eq!(
                 parse_date(text),
-                Err(InputError::InvalidDate(text.to_owned())),
+                Err(InvalidDate(text.to_owned())),
                 "input {text:?}"
             );
         }
