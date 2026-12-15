@@ -99,6 +99,14 @@ pub enum ConfigError {
 
 impl ReportingPolicy {
     #[must_use]
+    pub fn new(quarterly_quota: QuarterlyQuota, daily_threshold: DailyThreshold) -> Self {
+        Self {
+            quarterly_quota,
+            daily_threshold,
+        }
+    }
+
+    #[must_use]
     pub fn quarterly_quota(self) -> QuarterlyQuota {
         self.quarterly_quota
     }
