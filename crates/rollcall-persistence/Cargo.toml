@@ -11,6 +11,7 @@ rollcall-core = {
 rusqlite.workspace = true
 libsqlite3-sys.workspace = true
 thiserror.workspace = true
+jiff.workspace = true
 
 [lints]
 workspace = true
