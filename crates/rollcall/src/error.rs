@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use rollcall_core::calendar::InputError;
 use rollcall_core::config::ConfigError;
+use rollcall_core::detection::snapshot::InspectionFailure;
 use rollcall_core::paths::DirectoryError;
 use rollcall_persistence::StoreError;
 
@@ -40,4 +41,10 @@ pub enum InvocationError {
     Store(#[from] StoreError),
     #[error("the TZ environment variable is set; remove it (D16)")]
     TzSet,
+    #[error(
+        "the diagnosis failed at inspection step {}{}",
+        failure.step(),
+        failure.os_error().map_or_else(String::new, |code| format!(" with operating-system error {}", code.get()))
+    )]
+    DiagnoseInspectionFailed { failure: InspectionFailure },
 }

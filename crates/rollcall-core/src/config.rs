@@ -88,6 +88,13 @@ pub enum ConfigError {
     Invalid(Vec<SettingViolation>),
 }
 
+impl Configuration {
+    #[must_use]
+    pub fn detection(&self) -> &DetectionProfile {
+        &self.detection
+    }
+}
+
 /// Parses the TOML document and validates every setting.
 ///
 /// # Errors

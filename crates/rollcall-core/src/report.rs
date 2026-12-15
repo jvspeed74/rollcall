@@ -1,9 +1,17 @@
-#![expect(unused_variables, reason = "scaffold")]
+#![expect(
+    dead_code,
+    unused_variables,
+    clippy::needless_pass_by_value,
+    reason = "scaffold"
+)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::calendar::ManualCorrection;
-use crate::time::CalendarDate;
+use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
+use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
+use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
+use crate::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CorrectionList {
@@ -51,5 +59,97 @@ impl HolidayList {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.dates.is_empty()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagnoseReport {
+    clock: ClockReading,
+    snapshot: Snapshot,
+    profile: DetectionProfile,
+    classification: Classification,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AdapterDiagnosis<'report> {
+    adapter: &'report Adapter,
+    trace: &'report AdapterTrace,
+    profile: &'report DetectionProfile,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct CandidateDiagnosis<'report> {
+    candidate: &'report SuffixCandidate,
+    admitted: bool,
+    pattern_match: Option<&'report OfficePattern>,
+}
+
+#[must_use]
+pub fn assemble_diagnose(
+    clock: ClockReading,
+    snapshot: Snapshot,
+    profile: DetectionProfile,
+) -> DiagnoseReport {
+    todo!()
+}
+
+impl DiagnoseReport {
+    #[must_use]
+    pub fn clock(&self) -> &ClockReading {
+        &self.clock
+    }
+
+    #[must_use]
+    pub fn profile(&self) -> &DetectionProfile {
+        &self.profile
+    }
+
+    #[must_use]
+    pub fn verdict(&self) -> Verdict {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn matched(&self) -> Option<Provenance> {
+        todo!()
+    }
+
+    pub fn adapters(&self) -> impl ExactSizeIterator<Item = AdapterDiagnosis<'_>> + '_ {
+        std::iter::empty()
+    }
+}
+
+impl<'report> AdapterDiagnosis<'report> {
+    #[must_use]
+    pub fn adapter(self) -> &'report Adapter {
+        self.adapter
+    }
+
+    #[must_use]
+    pub fn excluded_by(self) -> Option<&'report AdapterExclusion> {
+        todo!()
+    }
+
+    pub fn candidates(
+        self,
+    ) -> impl ExactSizeIterator<Item = CandidateDiagnosis<'report>> + 'report {
+        std::iter::empty()
+    }
+}
+
+impl<'report> CandidateDiagnosis<'report> {
+    #[must_use]
+    pub fn candidate(self) -> &'report SuffixCandidate {
+        self.candidate
+    }
+
+    #[must_use]
+    pub fn is_admitted(self) -> bool {
+        self.admitted
+    }
+
+    #[must_use]
+    pub fn pattern_match(self) -> Option<&'report OfficePattern> {
+        self.pattern_match
     }
 }

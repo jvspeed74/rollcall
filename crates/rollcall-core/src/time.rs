@@ -79,9 +79,37 @@ impl RecordedInstant {
     }
 }
 
+impl RecordedInstant {
+    #[must_use]
+    pub fn timestamp(self) -> Timestamp {
+        self.timestamp
+    }
+
+    #[must_use]
+    pub fn offset(self) -> Offset {
+        self.offset
+    }
+
+    #[must_use]
+    pub fn local_date(self) -> CalendarDate {
+        todo!()
+    }
+}
+
 impl TimeZoneName {
     #[must_use]
-    pub fn new(name: String) -> Self {
+    pub fn new(name: String) -> Option<Self> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for TimeZoneName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         todo!()
     }
 }
@@ -90,6 +118,16 @@ impl ClockReading {
     #[must_use]
     pub fn new(instant: RecordedInstant, tz_name: Option<TimeZoneName>) -> Self {
         todo!()
+    }
+
+    #[must_use]
+    pub fn instant(&self) -> RecordedInstant {
+        self.instant
+    }
+
+    #[must_use]
+    pub fn tz_name(&self) -> Option<&TimeZoneName> {
+        self.tz_name.as_ref()
     }
 }
 

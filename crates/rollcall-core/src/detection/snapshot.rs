@@ -1,4 +1,16 @@
-//! What one inspection of the host reports. The Diagnose slice defines the contents.
+//! What one inspection of the host reports.
+
+#![expect(
+    unused_variables,
+    clippy::needless_pass_by_value,
+    clippy::missing_errors_doc,
+    reason = "scaffold"
+)]
+
+use std::fmt;
+use std::net::Ipv4Addr;
+use std::num::NonZeroU32;
+use std::str::FromStr;
 
 /// The role in which the operating system reports a DNS suffix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -7,17 +19,219 @@ pub enum SuffixSource {
     Search,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OsText(Box<[u16]>);
+
 /// The active adapters of one successful reading.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Snapshot {}
+pub struct Snapshot {
+    adapters: Vec<Adapter>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Adapter {
+    name: OsText,
+    kind: OsText,
+    candidates: Vec<SuffixCandidate>,
+    ipv4: Vec<Ipv4Addr>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuffixCandidate {
+    value: OsText,
+    source: SuffixSource,
+}
 
 /// A reading that could not be completed.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InspectionFailure {}
+pub struct InspectionFailure {
+    step: InspectionStep,
+    os_error: Option<Win32ErrorCode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct InspectionStep(String);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum InvalidInspectionStep {
+    #[error("an inspection step is empty")]
+    Empty,
+    #[error("an inspection step of {length} bytes exceeds 64 bytes")]
+    TooLong { length: usize },
+    #[error("byte {byte:#04x} at index {index} is outside [a-z0-9_.-]")]
+    InvalidByte { index: usize, byte: u8 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Win32ErrorCode(NonZeroU32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("0 is NO_ERROR, which is not an operating-system failure code")]
+pub struct ZeroWin32ErrorCode;
 
 /// One reading of the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Inspection {
     Completed(Snapshot),
     Failed(InspectionFailure),
+}
+
+impl OsText {
+    #[must_use]
+    pub fn new(units: Vec<u16>) -> Self {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn units(&self) -> &[u16] {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn is_well_formed(&self) -> bool {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn to_utf8(&self) -> Option<String> {
+        todo!()
+    }
+}
+
+impl From<Vec<u16>> for OsText {
+    fn from(units: Vec<u16>) -> Self {
+        todo!()
+    }
+}
+
+impl From<&str> for OsText {
+    fn from(text: &str) -> Self {
+        todo!()
+    }
+}
+
+impl Snapshot {
+    #[must_use]
+    pub fn new(adapters: Vec<Adapter>) -> Self {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn adapters(&self) -> &[Adapter] {
+        &self.adapters
+    }
+}
+
+impl Adapter {
+    #[must_use]
+    pub fn new(
+        name: OsText,
+        kind: OsText,
+        candidates: Vec<SuffixCandidate>,
+        ipv4: Vec<Ipv4Addr>,
+    ) -> Self {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn name(&self) -> &OsText {
+        &self.name
+    }
+
+    #[must_use]
+    pub fn kind(&self) -> &OsText {
+        &self.kind
+    }
+
+    #[must_use]
+    pub fn candidates(&self) -> &[SuffixCandidate] {
+        &self.candidates
+    }
+
+    #[must_use]
+    pub fn ipv4(&self) -> &[Ipv4Addr] {
+        &self.ipv4
+    }
+}
+
+impl SuffixCandidate {
+    #[must_use]
+    pub fn new(value: OsText, source: SuffixSource) -> Self {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn value(&self) -> &OsText {
+        &self.value
+    }
+
+    #[must_use]
+    pub fn source(&self) -> SuffixSource {
+        self.source
+    }
+}
+
+impl InspectionFailure {
+    #[must_use]
+    pub fn new(step: InspectionStep, os_error: Option<Win32ErrorCode>) -> Self {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn step(&self) -> &InspectionStep {
+        &self.step
+    }
+
+    #[must_use]
+    pub fn os_error(&self) -> Option<Win32ErrorCode> {
+        self.os_error
+    }
+}
+
+impl InspectionStep {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for InspectionStep {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        todo!()
+    }
+}
+
+impl FromStr for InspectionStep {
+    type Err = InvalidInspectionStep;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        todo!()
+    }
+}
+
+impl TryFrom<String> for InspectionStep {
+    type Error = InvalidInspectionStep;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        todo!()
+    }
+}
+
+impl Win32ErrorCode {
+    pub fn new(code: u32) -> Result<Self, ZeroWin32ErrorCode> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0.get()
+    }
+}
+
+impl TryFrom<u32> for Win32ErrorCode {
+    type Error = ZeroWin32ErrorCode;
+
+    fn try_from(code: u32) -> Result<Self, Self::Error> {
+        todo!()
+    }
 }

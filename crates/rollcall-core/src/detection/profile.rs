@@ -3,7 +3,7 @@
 #![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
 
 use super::rules::MatchingRulesVersion;
-use super::snapshot::SuffixSource;
+use super::snapshot::{Adapter, OsText, SuffixSource};
 
 /// An office pattern, exactly as the user supplied it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +63,21 @@ impl OfficePattern {
 }
 
 impl PatternList {
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn first_match(&self, suffix: &OsText) -> Option<u32> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn rules(&self) -> MatchingRulesVersion {
+        self.rules
+    }
+
+    #[must_use]
+    pub fn patterns(&self) -> &[OfficePattern] {
+        &self.patterns
+    }
+
     /// Checks every text under `rules`. This is the only way to build a pattern.
     ///
     /// # Errors
@@ -84,6 +99,26 @@ impl AdmittedSources {
 }
 
 impl AdmissionPolicy {
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn admits(&self, source: SuffixSource) -> bool {
+        todo!()
+    }
+
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn sources(&self) -> AdmittedSources {
+        self.sources
+    }
+
+    #[must_use]
+    pub fn exclusions(&self) -> &[AdapterExclusion] {
+        &self.exclusions
+    }
+
     /// # Errors
     ///
     /// Returns [`ProfileError::EmptyExclusion`] if an exclusion has an empty text (D17).
@@ -96,6 +131,16 @@ impl AdmissionPolicy {
 }
 
 impl DetectionProfile {
+    #[must_use]
+    pub fn patterns(&self) -> &PatternList {
+        &self.patterns
+    }
+
+    #[must_use]
+    pub fn admission(&self) -> &AdmissionPolicy {
+        &self.admission
+    }
+
     #[must_use]
     pub fn new(patterns: PatternList, admission: AdmissionPolicy) -> Self {
         todo!()
