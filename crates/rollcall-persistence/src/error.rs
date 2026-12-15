@@ -62,7 +62,7 @@ pub enum BackupError {
     #[error("the backup reservation was not confirmed")]
     ReservationNotConfirmed {
         #[source]
-        cause: StoreError,
+        cause: Box<StoreError>,
     },
     #[error("the backup sequence in {} is exhausted", file.display())]
     SequenceExhausted { file: PathBuf },
@@ -109,7 +109,7 @@ pub enum BackupError {
         path: PathBuf,
         sequence: BackupSequenceNumber,
         #[source]
-        cause: StoreError,
+        cause: Box<StoreError>,
     },
 }
 
