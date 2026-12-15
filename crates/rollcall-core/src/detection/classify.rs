@@ -1,5 +1,3 @@
-//! The classification of a snapshot under a detection profile.
-
 #![expect(unused_variables, reason = "scaffold")]
 
 use super::profile::DetectionProfile;
