@@ -15,6 +15,8 @@ serde_json = "1.0.157"
 toml = "1.2.3"
 tempfile = "3.27.0"
 proptest = "1.12.0"
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
+libsqlite3-sys = "=0.41.0"
 
 [profile.release]
 overflow-checks = true
