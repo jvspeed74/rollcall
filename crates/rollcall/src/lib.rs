@@ -32,6 +32,7 @@ pub struct Outcome {
 /// What a successful operation returns. Each later slice adds its variants.
 #[derive(Debug)]
 pub enum Report {
+    HelpOrVersion(clap::Error),
     CorrectionSet,
     CorrectionRemoval(Removal),
     CorrectionListing(CorrectionList),
