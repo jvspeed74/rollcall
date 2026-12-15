@@ -22,7 +22,7 @@ pub(crate) const DDL: &[&str] = &[
     profile_id         INTEGER NOT NULL REFERENCES detection_profile (profile_id),
     exclusion_position INTEGER NOT NULL CHECK (exclusion_position BETWEEN 0 AND 4294967295),
     target             TEXT    NOT NULL CHECK (target IN ('name', 'kind')),
-    exclusion_text     TEXT    NOT NULL,
+    exclusion_text     TEXT    NOT NULL CHECK (length(exclusion_text) >= 1),
     PRIMARY KEY (profile_id, exclusion_position)
 ) STRICT, WITHOUT ROWID;",
     r"CREATE TABLE snapshot (
