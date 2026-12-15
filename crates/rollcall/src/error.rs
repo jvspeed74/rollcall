@@ -8,12 +8,15 @@ use rollcall_core::config::ConfigError;
 use rollcall_core::detection::snapshot::InspectionFailure;
 use rollcall_core::observation::ObservationNumber;
 use rollcall_core::paths::DirectoryError;
+use rollcall_core::time::InstantOutOfRange;
 use rollcall_persistence::{BackupError, StoreError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
     UnresolvableTimezone,
+    #[error(transparent)]
+    InstantOutOfRange(#[from] InstantOutOfRange),
 }
 
 #[derive(Debug, thiserror::Error)]
