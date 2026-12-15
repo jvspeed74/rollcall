@@ -16,9 +16,9 @@ pub(crate) const INVOCATION_DEADLINE: Duration = Duration::from_millis(10_000);
 
 #[derive(Debug)]
 pub struct Store {
-    connection: rusqlite::Connection,
-    file: PathBuf,
-    deadline: Instant,
+    pub(crate) connection: rusqlite::Connection,
+    pub(crate) file: PathBuf,
+    pub(crate) deadline: Instant,
 }
 
 impl Store {

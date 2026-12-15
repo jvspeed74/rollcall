@@ -7,13 +7,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::attendance::effective::{AttendanceStatus, HolidayStatus};
 use crate::attendance::qualification::{DailyQualification, DayCounts};
+use crate::attendance::quarter::Quarter;
+use crate::attendance::view::RecordView;
 use crate::calendar::ManualCorrection;
-use crate::config::DailyThreshold;
+use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
 use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
 use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
 use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
-use crate::observation::NewObservation;
+use crate::observation::{NewObservation, ObservationNumber};
 use crate::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -192,5 +195,119 @@ impl SampleReport {
     #[must_use]
     pub fn qualification(self) -> DailyQualification {
         self.qualification
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuarterSummary {
+    quarter: Quarter,
+    in_person_days: u8,
+    quota: QuarterlyQuota,
+    days_still_required: u8,
+    days_left: u8,
+    weekday_holidays: Vec<CalendarDate>,
+}
+
+#[must_use]
+pub fn assemble_quarter_summary(
+    view: &RecordView,
+    today: CalendarDate,
+    policy: ReportingPolicy,
+) -> QuarterSummary {
+    todo!()
+}
+
+impl QuarterSummary {
+    #[must_use]
+    pub fn quarter(&self) -> Quarter {
+        self.quarter
+    }
+
+    #[must_use]
+    pub fn first(&self) -> CalendarDate {
+        self.quarter.first()
+    }
+
+    #[must_use]
+    pub fn last(&self) -> CalendarDate {
+        self.quarter.last()
+    }
+
+    #[must_use]
+    pub fn in_person_days(&self) -> u8 {
+        self.in_person_days
+    }
+
+    #[must_use]
+    pub fn quota(&self) -> QuarterlyQuota {
+        self.quota
+    }
+
+    #[must_use]
+    pub fn days_still_required(&self) -> u8 {
+        self.days_still_required
+    }
+
+    #[must_use]
+    pub fn days_left(&self) -> u8 {
+        self.days_left
+    }
+
+    pub fn weekday_holidays(
+        &self,
+    ) -> impl DoubleEndedIterator<Item = CalendarDate> + ExactSizeIterator + '_ {
+        self.weekday_holidays.iter().copied()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DayEntry {
+    date: CalendarDate,
+    attendance: AttendanceStatus,
+    holiday: HolidayStatus,
+    correction: Option<ManualCorrection>,
+    regressions: Vec<ObservationNumber>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DailyHistory {
+    days: Vec<DayEntry>,
+}
+
+#[must_use]
+pub fn assemble_daily_history(view: &RecordView, threshold: DailyThreshold) -> DailyHistory {
+    todo!()
+}
+
+impl DayEntry {
+    #[must_use]
+    pub fn date(&self) -> CalendarDate {
+        self.date
+    }
+
+    #[must_use]
+    pub fn attendance(&self) -> AttendanceStatus {
+        self.attendance
+    }
+
+    #[must_use]
+    pub fn holiday(&self) -> HolidayStatus {
+        self.holiday
+    }
+
+    #[must_use]
+    pub fn correction(&self) -> Option<&ManualCorrection> {
+        self.correction.as_ref()
+    }
+
+    #[must_use]
+    pub fn regressions(&self) -> &[ObservationNumber] {
+        &self.regressions
+    }
+}
+
+impl DailyHistory {
+    pub fn days(&self) -> impl DoubleEndedIterator<Item = &DayEntry> + ExactSizeIterator + '_ {
+        self.days.iter()
     }
 }

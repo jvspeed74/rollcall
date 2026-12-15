@@ -10,7 +10,9 @@ mod sources;
 
 use std::ffi::OsString;
 
-use rollcall_core::report::{CorrectionList, DiagnoseReport, HolidayList, SampleReport};
+use rollcall_core::report::{
+    CorrectionList, DailyHistory, DiagnoseReport, HolidayList, QuarterSummary, SampleReport,
+};
 use rollcall_persistence::Removal;
 
 pub use environment::HostEnvironment;
@@ -37,6 +39,8 @@ pub enum Report {
     HolidayListing(HolidayList),
     Diagnose(DiagnoseReport),
     Sample(SampleReport),
+    QuarterSummary(QuarterSummary),
+    DailyHistory(DailyHistory),
 }
 
 /// Performs the one operation that `args` names. `args` starts with the program name.

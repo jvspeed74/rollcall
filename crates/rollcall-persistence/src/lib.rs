@@ -5,6 +5,7 @@ mod observations;
 mod open;
 mod schema;
 mod store;
+mod view;
 
 pub use calendar::Removal;
 pub use error::{
