@@ -30,7 +30,7 @@ The core's record types use jiff: `RecordedInstant` holds a `jiff::Timestamp` an
 Which time library should Rollcall use, and how does the invocation shell read the host's timezone?
 
 This decision covers the time library of every crate and the source of the offset that `SystemClock` captures. The
-stored encoding of instants and dates is in [persistence](../components/persistence.md#2-stored-formats).
+stored encoding of instants and dates is in [persistence](../components/persistence.md#2-binary--text-wire-formats).
 
 ## Considered Options
 

@@ -1107,7 +1107,7 @@ This proposal does not settle the following matters. Each has one owner:
 | Matter                                                                    | Owner                                                                        |
 |---------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | The representation of records in the store, and the store's structure     | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs` |
-| The bounded waiting time for store access                                 | [Persistence](components/persistence.md#4-transactions-and-waiting)          |
+| The bounded waiting time for store access                                 | [Persistence](components/persistence.md#4-concurrency--timeout-budgeting)          |
 | The internal structure of each component and the interfaces between them  | The code; the reasons are in [`components/`](components/)                    |
 | The command-line syntax and the defaults of operation inputs              | `crates/rollcall/src/cli.rs`; [Invocation shell](components/shell.md)        |
 | The classification of failures                                            | `StoreError`, `BackupError`, and `InvocationError` in the code               |

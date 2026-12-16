@@ -1,78 +1,63 @@
 # Invocation shell
 
-The invocation shell is the program you run. It reads the command line, collects what the requested operation needs,
-runs the operation, and presents the result. The rules for attendance and detection live in the decision core, and the
-shell calls them. The shell's code is in `crates/rollcall`.
+The invocation shell (`crates/rollcall`) is the user-facing CLI executable. It gathers host context, parses arguments, orchestrates I/O and persistence, delegates domain logic to the decision core, and formats terminal output and exit codes.
 
-## How an invocation runs
+---
 
-`main` starts by reading four facts about the host into a `HostEnvironment`: the working directory, the user's profile
-directory, the directory of the executable, and whether the `TZ` variable is set. It passes them to `run`, together with
-the real clock and the real network reader. `run` returns an `Outcome`, and `present` turns that into output and an exit
-code.
+## Execution Lifecycle
 
-Every invocation goes through the same steps inside `run`:
+`main` captures four host facts into a `HostEnvironment`—the current working directory, user profile directory, executable directory, and whether `TZ` is set—and passes them to `run` alongside the real clock and network reader. `run` returns an `Outcome`, which `present` turns into stdout/stderr and a process exit code.
 
-1. `Cli` parses the command line. A usage error ends the invocation here, and so do `--help` and `--version`, which
-   count as successful results.
-2. The shell stops if `TZ` is set, even to an empty value. [ADR 002](../decisions/002-jiff-chosen-for-time.md) explains
-   why.
-3. The shell reads the configuration document and passes its text to the decision core, which validates every setting
-   and resolves the directories.
-4. `Command::into_request` validates the operation's own inputs, such as its dates, and returns an `OperationRequest`.
-5. A function in `ops` performs the operation.
+Every invocation executes five sequential stages inside `run`:
 
-The first four steps do not read the clock or the network, and they do not open the store. An invalid command or
-configuration therefore fails without leaving anything behind.
+1. **CLI parsing (`Cli`):** Parses flags and subcommands. Usage errors, `--help`, and `--version` end the invocation here; `--help` and `--version` count as successful results.
+2. **Timezone guard:** Aborts immediately if the `TZ` environment variable is set—even if empty—per [ADR 002](../decisions/002-jiff-chosen-for-time.md).
+3. **Configuration loading:** Reads `rollcall.toml` and passes its raw text to the decision core for validation and directory resolution.
+4. **Request validation (`Command::into_request`):** Validates operation-specific arguments (such as date ranges) and produces an `OperationRequest`.
+5. **Operation execution (`ops`):** Dispatches the request to the appropriate handler module:
+   * `ops::evidence` — `sample` and `diagnose`
+   * `ops::reports` — quarter summaries and daily history
+   * `ops::calendar` — manual corrections and holidays
+   * `ops::protection` — database backups
 
-`ops` has one module for each group of operations: `evidence` for sample and diagnose, `reports` for the quarter summary
-and the daily history, `calendar` for corrections and holidays, and `protection` for backup.
+> **Fail-Fast Guarantee:** Stages 1–4 never touch the system clock, network, or database. Invalid CLI arguments or broken configurations always fail cleanly without side effects.
 
-## What a sample does
+---
 
-A sample uses all four components, so it shows how they fit together.
+## End-to-End Flow: `sample`
 
-`evidence::observe` reads the clock, inspects the network, and builds a `NewObservation`, which classifies the
-inspection. The shell then opens the store, and `evidence::sample` appends the observation and reports the day's counts.
-The store opens after the inspection so that a sample never holds it open while it waits for Windows.
+The `sample` command exercises all four workspace crates and illustrates how side effects are ordered:
 
-When the inspection fails, the failure is still evidence. The shell stores it as an observation and then reports
-`SampleInspectionFailed`. That error requires the number of the stored observation, so the code cannot report the
-failure before storing it.
+1. `evidence::observe` reads the clock, queries Windows network adapters, and builds a `NewObservation` (which immediately runs `classify`).
+2. The shell opens the SQLite `Store` *after* the network inspection finishes so database locks are never held while waiting on Windows APIs.
+3. `evidence::sample` appends the observation and returns the updated daily attendance counts.
 
-## The clock and the network
+If the Windows network inspection fails, the failure itself is recorded as evidence: the shell persists the failed observation first so it can include the newly assigned observation sequence number in the resulting `SampleInspectionFailed` error.
 
-The shell reads the clock through the `Clock` trait and the network through the `NetworkSource` trait. `SystemClock` and
-`SystemNetwork` are the real versions. The test harness replaces them with `FixedClock` and `FakeNetwork`, which return
-prepared readings and count how often they are called. The tests use those counts to prove that an operation did not
-read something it does not need.
+---
 
-Both traits belong to the shell because it is the only crate that calls them. The store has no trait, because the tests
-use a real store in a temporary directory.
+## Testability & Dependency Injection
 
-## Failures
+* **Clock & network traits:** The shell abstracts system time and network queries behind `Clock` and `NetworkSource` (implemented in production by `SystemClock` and `SystemNetwork`). Tests inject `FixedClock` and `FakeNetwork` to supply deterministic readings and assert call counts—proving operations never read the clock or network unnecessarily.
+* **Real store in tests:** Both traits live in `crates/rollcall` because no other crate calls them. Persistence is not abstracted behind a trait; integration tests run against a real SQLite `Store` in a temporary directory.
 
-`InvocationError` holds every way an invocation can fail. It keeps the original error from the decision core or from
-persistence, so a test can check exactly what went wrong without reading the output text.
+---
 
-`present` matches every variant by name, including the variants of the errors that come from the other crates. When you
-add a variant, the build fails until you decide how to present it. Marking an error type in another crate
-`#[non_exhaustive]` would turn that check off, so none of them is.
+## Error Handling & Panics
 
-A bug in Rollcall causes a panic, and the shell does not catch it. The panic ends the process instead of appearing as an
-ordinary failure.
+* **Structured error propagation:** `InvocationError` wraps every recoverable failure mode alongside the underlying error values from the decision core and persistence, allowing tests to assert exact error variants rather than parsing output strings.
+* **Exhaustive presentation matching:** `present` exhaustively matches every variant of `InvocationError` and all inner crate errors. None of the workspace error enums are marked `#[non_exhaustive]`, ensuring the compiler forces a presentation decision whenever a new error variant is introduced.
+* **Uncaught panics:** Internal Rollcall bugs trigger panics that are intentionally left uncaught so the process terminates immediately rather than disguising a bug as a normal operational error.
 
-## Finding the configuration document
+---
 
-Without `--config`, the shell reads `rollcall.toml` from the directory of the running executable. If you start Rollcall
-through a hard link, that is the directory of the link (measured on 2026-12-11 on Windows 11 Home 10.0.26300 with rustc
-1.100.0). Symbolic links have not been tested.
+## Configuration Discovery
 
-No environment variable sets the path. A scheduled task and a terminal can have different environments, and the same
-command would then read different configurations.
+* **Default lookup path:** When `--config` is omitted, the shell loads `rollcall.toml` from the directory containing the running executable. When launched via a Windows hard link, this resolves to the hard link's directory (verified on 2026-12-11 on Windows 11 Home `10.0.26300` with `rustc 1.100.0`; symbolic links have not been tested).
+* **No environment override:** Rollcall intentionally ignores environment variables for config file paths so interactive terminal sessions and scheduled tasks cannot silently load different configurations.
 
-## Other operating systems
+---
 
-The workspace compiles on other operating systems, so you can work on the rest of the code there. The program itself
-prints that it runs only on Windows and exits with a failure. CI builds only for Windows, so nothing checks that
-message.
+## Non-Windows Platforms
+
+The entire workspace compiles on non-Windows operating systems to support cross-platform development and core testing. Tests that open a `Store` pass only on Windows, because `paths` accepts only Windows paths. On non-Windows targets, the compiled CLI binary prints a message stating that Rollcall runs only on Windows and exits with a failure code (this fallback message is not verified by CI, which builds exclusively for Windows).

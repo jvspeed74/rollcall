@@ -81,13 +81,13 @@ The choice fixes the following:
   executed results.
 * Good, because the lockfile grows by 22 packages rather than 108–149.
 * Good, because the online backup API remains available without `unsafe` code. The current design uses `VACUUM INTO`
-  instead ([persistence](../components/persistence.md#6-backup)).
+  instead ([persistence](../components/persistence.md#6-backup-workflow)).
 * Bad, because no SQL is checked at build time. A malformed statement or a column-type mismatch surfaces only when a
   test runs it, so every statement needs a test against a real store.
 * Bad, because the result-decoding code is handwritten for each query, and every decode must also pass core
   validation ([§9.2](../technical-proposal.md#92-record-guarantees) item 4).
 * Neutral, because the busy timeout still applies per statement under either client. The invocation deadline of
-  [persistence](../components/persistence.md#4-transactions-and-waiting) is needed either way.
+  [persistence](../components/persistence.md#4-concurrency--timeout-budgeting) is needed either way.
 
 ### Confirmation
 

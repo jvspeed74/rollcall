@@ -1,49 +1,46 @@
 # Network inspection
 
-Network inspection asks Windows which network adapters are active and returns the answer as a `Snapshot` for the
-decision core to classify. Its code is in `crates/rollcall-inspection`, and `inspect` is its only public function.
+Network inspection (`crates/rollcall-inspection`) queries Windows for active network adapters and translates the results into a `Snapshot` for the decision core. Its sole public entry point is `inspect`.
 
-## How an inspection runs
+---
+
+## Inspection Pipeline
 
 ```mermaid
 flowchart LR
-    windows["Windows"] -->|" calls "| reader["reader"]
+    windows["Windows APIs"] -->|" queries "| reader["reader"]
     reader -->|" RawReport "| translate["translate"]
     translate -->|" Snapshot "| core["Decision core"]
 ```
 
-`reader` uses three Windows functions. `GetAdaptersAddresses` lists the adapters with their names, suffixes, and
-addresses. For each adapter, `ConvertInterfaceLuidToGuid` finds the identifier that the DNS settings use, and
-`GetInterfaceDnsSettings` returns the adapter's DNS search list. `reader` copies everything into a `RawReport`.
+1. **`reader` (OS boundary):** Calls three Windows APIs and copies the raw results into a `RawReport`:
+   * `GetAdaptersAddresses` — enumerates adapters along with their names, primary suffixes, and IP addresses.
+   * `ConvertInterfaceLuidToGuid` — resolves each adapter's LUID into the GUID required for DNS queries.
+   * `GetInterfaceDnsSettings` — retrieves each adapter's DNS search list.
+2. **`translate` (Normalization):** Converts the `RawReport` into a `Snapshot`. It filters out inactive (non-up) adapters, splits DNS search lists into individual suffixes, and tags each suffix as `primary` or `search`. All remaining values—including empty or duplicate entries—are preserved verbatim for the decision core to evaluate. (See [network sources and translation](../technical-proposal.md#131-network-sources-and-their-translation) for exact field mappings.)
 
-`translate` turns the `RawReport` into a `Snapshot`. It drops the adapters that are not up, splits each search list into
-separate suffixes, and labels each suffix as primary or search. It keeps everything else exactly as Windows reported it,
-including empty and repeated values. Deciding which suffixes matter is the decision core's job. The proposal lists
-[where each value comes from](../technical-proposal.md#131-network-sources-and-their-translation).
+If any Windows API call fails, `reader` returns a `ReadError` identifying the failed call, and `inspect` returns an `InspectionFailure`. Partial readings are never converted into a `Snapshot`.
 
-When a Windows call fails, `reader` returns a `ReadError` that names the call, and `inspect` returns an
-`InspectionFailure`. A partly completed reading is never returned as a snapshot.
+---
 
-## Why reading and translating are separate
+## Separation of Reading and Translation
 
-A `RawReport` is plain data, so the tests build one by hand and check the translation without calling Windows.
+Keeping `reader` and `translate` decoupled makes OS-dependent logic testable without live network state:
 
-`reader` compiles only on Windows. `raw` and `translate` also compile for tests on other systems. They are left out of
-an ordinary build there, because nothing would call them and the unused code would fail the lint check.
+* **Deterministic unit tests:** Because `RawReport` is plain data, tests construct reports by hand to verify translation rules without invoking Windows APIs.
+* **Cross-platform builds:** `reader` compiles exclusively on Windows. `raw` and `translate` compile on Windows and in non-Windows test builds, but are excluded from standard non-Windows builds so unused code does not trigger lint failures.
 
-## Unsafe code
+---
 
-Calling Windows requires `unsafe` code. `reader` is the only module in the workspace that contains any. The other three
-crates inherit a workspace lint that forbids it.
+## Unsafe Code & Lint Policy
 
-This crate cannot inherit the workspace lints, because Cargo does not let a crate inherit lints and also change them.
-Its `Cargo.toml` lists its own. When you add a lint to the workspace, add it here too.
+Interfacing with Windows APIs requires `unsafe` code, which is strictly isolated to `reader`. The other three workspace crates inherit a workspace-level lint forbidding `unsafe`.
 
-## Changes that affect stored records
+Because Cargo does not permit a crate to inherit workspace lints while overriding specific rules, `crates/rollcall-inspection/Cargo.toml` maintains its own lint table. Any new lint added to the workspace must also be mirrored here.
 
-The name of a failed call is stored with the observation. Once a release has used a name, never change it or use it for
-something else. The core accepts names of 1 to 64 characters from `a-z`, `0-9`, `_`, `.`, and `-`. That limit is
-arbitrary, and it can only be widened, because narrowing it would make stored names invalid.
+---
 
-`translate` has no version number. If you change how it works, later snapshots differ from earlier ones and nothing in
-the store shows when that happened.
+## Storage Compatibility Constraints
+
+* **Failed API names:** When an inspection fails, the name of the failed Windows call is persisted in the observation record. Never rename or repurpose an existing call identifier once released. The decision core accepts names of 1–64 characters matching `[a-z0-9_.-]`; this constraint may only be relaxed in future versions, never tightened, to keep historical records valid.
+* **Unversioned translation:** `translate` carries no schema or rule version number. Changing how raw Windows data is translated alters future snapshots without any marker in the database distinguishing old behavior from new.

@@ -1,91 +1,75 @@
 # Decision core
 
-The decision core works out every conclusion that Rollcall reaches: whether an inspection shows the office network,
-whether a day counts as in-person, and how far a quarter has progressed. It takes values in and returns values. It never
-touches the clock, the network, or the disk. Its code is in `crates/rollcall-core`.
+The decision core (`crates/rollcall-core`) computes every conclusion Rollcall reaches—whether a network inspection matches the office, whether a day counts as in-person, and how far a quarter has progressed. It is pure business logic: it accepts values, returns values, and never touches the system clock, network, or disk.
 
-## How the modules fit together
+---
 
-- `config` turns the text of the configuration document into a `Configuration`. It uses `paths` to resolve directories.
-- `detection` holds the `Snapshot` of the network, the `DetectionProfile` that says what an office looks like, and
-  `classify`, which compares the two.
-- `observation` combines an instant, a profile, and an inspection into the record that a sample stores.
-- `attendance` turns observations, corrections, and holidays into the attendance of a day.
-- `report` builds the result of each operation that reports something.
-- `time`, `calendar`, and `backup` hold the values that the other modules share, such as `CalendarDate`,
-  `ManualCorrection`, and `BackupSequenceNumber`.
+## Module Architecture
 
-## From an inspection to a verdict
+* **`config`**: Parses TOML configuration text into a validated `Configuration`, using `paths` to resolve directories.
+* **`detection`**: Defines the network `Snapshot`, the office `DetectionProfile`, and the `classify` function that compares them.
+* **`observation`**: Combines a timestamp, detection profile, and network inspection into a storable sample record.
+* **`attendance`**: Evaluates observations, manual corrections, and holidays to determine daily attendance status.
+* **`report`**: Assembles output models for reporting operations (summaries and histories).
+* **`time`, `calendar`, & `backup`**: Provide shared domain primitives such as `CalendarDate`, `ManualCorrection`, and `BackupSequenceNumber`.
 
-`classify` goes through every adapter and every suffix in a snapshot. It records which adapters are excluded, which
-suffixes are admitted, and which pattern each suffix matches. The resulting `Classification` gives the first match and
-the verdict. Diagnose shows the whole classification, and sample stores the match. Both use the same function, so they
-always agree.
+---
 
-`NewObservation::new` takes the inspection and calls `classify` itself. The caller has no way to supply a verdict that
-disagrees with the evidence.
+## Inspection Classification & Provenance
 
-A match is stored as a `Provenance`, which holds the positions of the adapter, the suffix, and the pattern. The text is
-looked up by position when it is needed, so it is always the text that was recorded.
+The `classify` function evaluates every adapter and DNS suffix in a `Snapshot`, recording excluded adapters, admitted suffixes, and pattern matches. The resulting `Classification` exposes the full audit trail alongside the first matching verdict:
 
-Adapter names and suffixes are kept in `OsText`, as the UTF-16 code units that Windows reported. Converting them to a
-`String` would replace invalid units with U+FFFD. Two different suffixes could then become identical in a record that
-never changes.
+* **Single source of truth:** Both `diagnose` (which displays the full classification) and `sample` (which stores the winning match) call `classify`, guaranteeing identical verdicts.
+* **Tamper-proof observations:** `NewObservation::new` invokes `classify` internally—callers cannot construct an observation whose verdict contradicts its underlying inspection evidence.
+* **Index-based provenance:** A match is recorded as a `Provenance` storing integer indices for the adapter, suffix, and pattern rather than duplicated strings. Text is resolved by index on demand, ensuring it always reflects the exact recorded data.
+* **Lossless encoding (`OsText`):** Adapter names and suffixes are stored as raw UTF-16 code units reported by Windows. Converting to standard UTF-8 `String` would replace unpaired surrogates with `U+FFFD`, risking collisions between distinct suffixes in immutable records.
 
-## Versions of the matching rules
+---
 
-Each version of the matching rules is a module under `detection::rules`, and `v1` is the first. The module decides which
-patterns are valid, how a suffix is normalized and compared, and what admission and exclusion mean.
+## Matching Rule Versioning
 
-New configuration is checked under `rules::CURRENT`. A stored profile is checked under the version it was stored with,
-so old observations keep their meaning when the rules change.
+Matching rules are versioned as submodules under `detection::rules` (starting with `v1`). Each rule module defines valid pattern syntax, suffix normalization and comparison logic, and admission/exclusion semantics.
 
-Once a release has stored observations under a version, that module is frozen. Any change to its behavior goes into a
-new module with a new number. Old modules stay in the code and numbers are never reused, because stored observations
-still refer to them.
+* **Forward validation:** New configuration files are validated against `rules::CURRENT`.
+* **Historical fidelity:** Stored profiles are evaluated using the rule version recorded alongside them so historical observations never change meaning across upgrades.
+* **Immutability:** Once a release stores observations under a rule version, that module is frozen. Behavioral changes require a new module with a new version number; old modules remain in the codebase and version numbers are never reused.
 
-## From observations to attendance
+---
 
-`DayCounts::tally` counts a day's observations, and `qualify` compares the office count with the daily threshold.
-`effective_attendance` then combines that answer with the day's correction and holiday to decide whether the day is
-in-person.
+## Daily Attendance & Reporting
 
-Reports work on a `RecordView`, which holds every observation, correction, and holiday in a range of dates. The date is
-what connects these records. An observation is identified by its number, and a correction or a holiday by its date. None
-of them refers to another. Corrections and holidays have no history, so only their current state is known.
+1. `DayCounts::tally` aggregates a day's observations.
+2. `qualify` compares the office observation count against the daily threshold.
+3. `effective_attendance` combines the qualification result with any manual correction or holiday to determine final in-person status.
 
-The [range of dates](../technical-proposal.md#8-time-model) covers the years 0000 to 9999 because the store sorts dates
-as `YYYY-MM-DD` text, and that order is correct only for four-digit years.
+Reports operate over a `RecordView`, which gathers all observations, corrections, and holidays within a date range. Records are linked strictly by date rather than foreign keys—observations are keyed by sequence number, while corrections and holidays are keyed by date and retain only their current state (no edit history).
 
-## Invalid values
+> **Date Range Constraint:** The [time model](../technical-proposal.md#8-time-model) restricts dates to years `0000` through `9999` because persistence sorts dates lexicographically as `YYYY-MM-DD` strings, which only preserves chronological order for four-digit years.
 
-Constructors such as `QuarterlyQuota::new` check their input and return an error when it is invalid. Persistence builds
-stored values through the same constructors, so a damaged record fails the same checks as bad input. These types have no
-`Default`, because a default would hide a missing value.
+---
 
-Some combinations can only come from a bug in Rollcall, and those panic:
+## Validation & Panic Boundaries
 
-- `RecordView::new` panics when a record lies outside its range of dates or an observation number appears twice.
-- `DayCounts::tally` panics when it receives an observation from another date.
-- `assemble_sample` panics when the counts belong to another date or do not include the sample.
-- `assemble_quarter_summary` panics when the view does not cover exactly one quarter.
+Domain constructors (such as `QuarterlyQuota::new`) validate inputs and return `Err` on invalid data. Persistence reconstructs stored values through these exact same constructors so corrupted database records fail the same checks as bad user input. These types intentionally omit `Default` to prevent silent fallback values.
 
-## Configuration and directories
+Panics are reserved strictly for internal invariant violations that indicate a bug in Rollcall:
 
-`parse_and_validate` walks the parsed TOML table one setting at a time. Deserializing into a struct would be shorter,
-but it stops at the first error, and Rollcall [reports every invalid setting at
-once](../technical-proposal.md#112-rules).
+* `RecordView::new` panics if a record falls outside its date bounds or contains a duplicate observation number.
+* `DayCounts::tally` panics if passed an observation from a different date.
+* `assemble_sample` panics if the daily counts belong to another date or omit the sample being assembled.
+* `assemble_quarter_summary` panics if the `RecordView` does not span exactly one calendar quarter.
 
-`paths` has its own rules for Windows paths. The answers from `std::path` depend on the operating system that the code
-is compiled for, so the same text would be classified differently on a development computer that does not run Windows.
-The rules are applied again after a relative path is joined to its base directory. A store directory that ends up on a
-network share is therefore rejected, even when the setting itself looks local.
+---
 
-## Keeping the core free of input and output
+## Configuration & Path Resolution
 
-`crates/rollcall-core/clippy.toml` bans the functions that read the clock, the environment, or a file. Turning off the
-clock features of `jiff` would not work, because Cargo compiles one copy of `jiff` for the whole workspace and the shell
-needs them.
+* **Exhaustive error reporting:** `parse_and_validate` walks the parsed TOML table setting by setting rather than deserializing directly into a struct. This ensures Rollcall [reports every invalid setting at once](../technical-proposal.md#112-rules) instead of halting on the first error.
+* **Platform-independent Windows paths:** `paths` implements custom Windows path classification instead of relying on `std::path`, whose behavior varies by host OS during cross-platform development. Validation runs a second time after joining relative paths to their base directory—ensuring a store directory resolving to a network share is rejected even if the raw setting appeared local.
 
-The other crates call the core instead of repeating its rules. The local date, the day's counts, the next backup number,
-and the name of a backup file are calculated only here.
+---
+
+## Enforcing I/O Purity
+
+`crates/rollcall-core/clippy.toml` forbids calling functions that read the system clock, environment variables, or filesystem. (Disabling `jiff` clock features at the crate level is ineffective because Cargo unifies feature flags across the workspace and the invocation shell requires them.)
+
+All other crates delegate domain calculations to the core—including local date derivation, daily observation tallies, next backup sequence numbers, and backup filenames.
