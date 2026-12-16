@@ -1081,13 +1081,16 @@ figures are estimates; neither has been measured.
 
 ## 19. Deferred to Detailed Design
 
-The following matters are outside the scope of this proposal and will be settled in detailed design:
+This proposal does not settle the following matters. Each has one owner:
 
-- the representation of records in the store, and the store's structure;
-- the internal structure of each component and the interfaces between components;
-- the classification of failures, their presentation, and the program's exit statuses;
-- the command-line syntax, the format of results, and the defaults of operation inputs;
-- the bounded waiting time for store access;
-- the selection of libraries;
-- the testing strategy;
-- the delivery plan and its milestones.
+| Matter                                                                    | Owner                                                                        |
+|---------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| The representation of records in the store, and the store's structure     | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs` |
+| The bounded waiting time for store access                                 | [Persistence](components/persistence.md#4-transactions-and-waiting)          |
+| The internal structure of each component and the interfaces between them  | The code; the reasons are in [`components/`](components/)                    |
+| The command-line syntax and the defaults of operation inputs              | `crates/rollcall/src/cli.rs`; [Invocation shell](components/shell.md)        |
+| The classification of failures                                            | `StoreError`, `BackupError`, and `InvocationError` in the code               |
+| The presentation of failures, the format of results, and the exit statuses | Undecided; [Invocation shell](components/shell.md) owns the reasons once they are decided |
+| The delivery plan                                                         | Kept outside the repository                                                  |
+| The selection of libraries, and the form of distribution                  | [`decisions/`](decisions/)                                                   |
+| The testing strategy                                                      | [Testing](testing.md)                                                        |

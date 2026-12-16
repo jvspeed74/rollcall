@@ -21,9 +21,7 @@ permanent. Three further constraints apply:
 * Only network inspection may use `unsafe` code ([§12.1](../technical-proposal.md#121-components)).
 
 The core's record types use jiff: `RecordedInstant` holds a `jiff::Timestamp` and a `jiff::tz::Offset`, and dates are
-`CalendarDate`, a range-checked `jiff::civil::Date` ([codebase-design §3.1](../codebase-design.md#31-rollcall-core)).
-Two jiff functions depart from §2.3
-([codebase-design §8](../codebase-design.md#8-objections-to-the-proposals-architecture) objection 1):
+`CalendarDate`, a range-checked `jiff::civil::Date`. Two jiff functions depart from §2.3:
 
 * `TimeZone::system()` falls back to `Etc/Unknown` when it cannot determine the timezone;
 * `TimeZone::try_system()` reads the `TZ` environment variable before the Windows timezone setting, and `TZ` can
@@ -32,7 +30,7 @@ Two jiff functions depart from §2.3
 Which time library should Rollcall use, and how does the invocation shell read the host's timezone?
 
 This decision covers the time library of every crate and the source of the offset that `SystemClock` captures. The
-stored encoding of instants and dates is in [store-design §4.3](../store-design.md#43-encoding-decisions).
+stored encoding of instants and dates is in [persistence](../components/persistence.md#2-stored-formats).
 
 ## Considered Options
 
@@ -51,7 +49,7 @@ tag.
 | A failed timezone read is reported, not a panic or UTC   | Met: `try_system()` returns an error, which becomes `ClockError::UnresolvableTimezone` (source)                         | **Not met:** `Local::now()` calls `offset_from_utc_datetime(..).unwrap()`, which panics when the Windows call fails (source) | **Not met**                                                       |
 | The timezone name is available to diagnose ([§5.1](../technical-proposal.md#51-evidence)) | Met: an IANA name, mapped from the Windows identifier through CLDR `windowsZones` (documentation) | Not met: `Local` exposes only a `FixedOffset` (source)                                                              | Not met                                                           |
 | Offset rules come from Windows                           | Partly: jiff selects the zone from the Windows identifier and applies the rules of its embedded tz database (documentation) | Met: Windows rules for each year from 2004, chosen by the UTC year, which chrono's own comment calls "technically wrong" (source) | Met                                                               |
-| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `RecordedInstant`, `civil::Date`, the floor convention of store-design §4.3, and D8 change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
+| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `RecordedInstant`, `civil::Date`, the stored form of an instant, and the stored local date change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
 | No `unsafe` code outside network inspection              | Met                                                                                                                     | Met                                                                                                                 | Met                                                               |
 | Time libraries in the build                              | 1                                                                                                                       | 1                                                                                                                   | 2                                                                 |
 
@@ -69,7 +67,7 @@ The choice fixes the following:
 * `SystemClock` reads the timezone through `TimeZone::try_system()`. `clippy.toml` bans `TimeZone::system()` and
   `ZonedDateTime::now()`, which fall back to `Etc/Unknown`.
 * `HostEnvironment` records whether `TZ` is present, including with an empty value. When it is, stage 1 fails before
-  the clock, the network, or the store is read (D16 in [codebase-design §9](../codebase-design.md#9-decisions)).
+  the clock, the network, or the store is read.
 
 ### Consequences
 
@@ -84,12 +82,9 @@ The choice fixes the following:
 
 ### Confirmation
 
-* Review rejects `chrono` as a direct dependency of any workspace crate
-  ([test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2)).
-* The `clippy.toml` bans of [codebase-design §3](../codebase-design.md#3-per-crate-design) reject the fallback
-  functions.
-* The shell tests `tz_set_fails_in_stage_1` and `host_environment_read_detects_tz` of
-  [test-plan §5.4](../test-plan.md#54-rollcall-shell-l4-and-l5) check the refusal.
+* Review rejects `chrono` as a direct dependency of any workspace crate.
+* The bans in `clippy.toml` reject the fallback functions.
+* The shell tests `tz_set_fails_in_stage_1` and `host_environment_read_detects_tz` check the refusal.
 
 Revisit this decision if refusing `TZ` blocks a real use, if jiff gains a public function that reads the Windows
 setting without consulting `TZ`, or if an offset from the embedded tz database differs from the Windows display on a
