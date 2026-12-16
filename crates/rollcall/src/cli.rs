@@ -67,7 +67,7 @@ pub enum HolidayCommand {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum StatusArgument {
-    InPerson,
+    Office,
     Remote,
 }
 

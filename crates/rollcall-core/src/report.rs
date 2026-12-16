@@ -206,7 +206,7 @@ impl SampleReport {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuarterSummary {
     quarter: Quarter,
-    in_person_days: u8,
+    office_days: u8,
     quota: QuarterlyQuota,
     days_still_required: u8,
     days_left: u8,
@@ -239,8 +239,8 @@ impl QuarterSummary {
     }
 
     #[must_use]
-    pub fn in_person_days(&self) -> u8 {
-        self.in_person_days
+    pub fn office_days(&self) -> u8 {
+        self.office_days
     }
 
     #[must_use]

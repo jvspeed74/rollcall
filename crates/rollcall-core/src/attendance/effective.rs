@@ -6,7 +6,7 @@ use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttendanceStatus {
-    InPerson,
+    Office,
     Remote,
 }
 

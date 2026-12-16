@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 use crate::detection::profile::DetectionProfile;
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 
-/// The number of in-person days required to have in every quarter.
+/// The number of office days required to have in every quarter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct QuarterlyQuota(u8);
 
