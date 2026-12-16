@@ -15,12 +15,36 @@
 
 ## Documents
 
+- **Write only what the code cannot say:** reasons, measurements, rejected options, and rules that nothing enforces. Do
+  not copy signatures, fields, error variants, schema text, or test lists into a document. If a change to the code would
+  force an edit to a document that only repeats it, delete that text.
+- **State each fact once, in the document that owns it,** and link to it from elsewhere.
+
+  | Document                     | Owns                                                                                  |
+  |------------------------------|---------------------------------------------------------------------------------------|
+  | `docs/technical-proposal.md` | All observable behavior, the vocabulary, the components, and their dependencies. If another document disagrees with it, the proposal wins; to change a behavior, change the proposal |
+  | `docs/components/<name>.md`  | One component's internal reasons and rules. It links to the proposal and the decisions, never to another component's document |
+  | `docs/decisions/`            | A choice between real alternatives                                                    |
+  | `docs/testing.md`            | The testing policy                                                                    |
+  | `docs/test-plan.md`          | Tests that do not exist yet. Delete a row when its test exists                        |
+
+- Do not add another kind of document unless asked. Outside the proposal, do not number decisions, objections, or
+  questions. Report an open question to the user instead of giving it a document.
 - Write everything under `docs/` as current fact: state the rule as it holds, never the change that produced it or a
   pending one (no "now", "no longer", "until X merges", "retired", "resolved"). Git history and commit messages record
   the change. Evidence tied to a date, such as a repository state "as read on" a date, keeps that date.
 - When a question, objection, or decision is settled, delete the entry if it only records the settlement, along with
   references to it; otherwise state the decision or mechanism it carries, without a "resolved" label. Keep the IDs
   of entries that remain, so cross-references hold.
+
+---
+
+## Comments
+
+- **Never name a document identifier in a comment:** not a decision, requirement, or question number (`D16`, `SC-1`,
+  `Q-2`), not a section number, and not a path under `docs/`. State the fact itself. A reader of the code must not need a
+  document to understand a comment, and a deleted document must not leave a comment behind.
+- The same rule covers doc comments, error messages, and any other text that the program shows.
 
 ---
 
