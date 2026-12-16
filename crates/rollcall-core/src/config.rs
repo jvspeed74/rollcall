@@ -137,7 +137,7 @@ impl Configuration {
 /// # Errors
 ///
 /// Returns [`ConfigError::Malformed`] for text that is not TOML, and otherwise
-/// [`ConfigError::Invalid`] listing every violation (D3).
+/// [`ConfigError::Invalid`] listing every violation.
 #[expect(unused_variables, reason = "scaffold")]
 pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration, ConfigError> {
     todo!()
@@ -253,7 +253,7 @@ backup_directory = 'backup'
             .join("\n")
     }
 
-    /// The names of the violated settings, sorted: D3 fixes no order.
+    /// The names of the violated settings, sorted because the order of violations is unspecified.
     fn violated_settings_for(text: &str, host: &HostPaths) -> Vec<String> {
         let Err(ConfigError::Invalid(violations)) = parse_and_validate(text, host) else {
             panic!("expected invalid settings for {text}");
