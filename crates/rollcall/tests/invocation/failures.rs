@@ -11,7 +11,7 @@ fn invalid_configuration_touches_nothing() {
         harness.write_config(&config_toml(93));
         let outcome = harness.run(operation);
         assert!(
-            matches!(outcome.result, Err(InvocationError::Config(_))),
+            matches!(outcome.result, Err(InvocationError::Config { .. })),
             "{operation:?}: {outcome:?}"
         );
         harness.assert_untouched();

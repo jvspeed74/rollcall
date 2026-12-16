@@ -31,8 +31,12 @@ pub enum InvocationError {
         #[source]
         source: io::Error,
     },
-    #[error(transparent)]
-    Config(#[from] ConfigError),
+    #[error("invalid configuration document {}", path.display())]
+    Config {
+        path: PathBuf,
+        #[source]
+        source: ConfigError,
+    },
     #[error(transparent)]
     Directory(#[from] DirectoryError),
     #[error(transparent)]
