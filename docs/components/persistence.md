@@ -62,9 +62,8 @@ and trailing bytes. Equal bytes therefore mean equal snapshots, and the reuse ru
 with no adapters is `0x01 0x00`, which is distinct from an inspection failure.
 
 **Profile `content_key`, format 1.** `0x01`; the rules version; a source byte (`1` primary, `2` search, `3` both); the
-number of patterns, then each one; the number of exclusions, then each one preceded by a target byte that says whether
-it names an adapter name or kind. Each text is its length in bytes, then UTF-8. Numbers are encoded as above. **The two
-values of the target byte are not assigned.** They must be fixed before a release stores a profile.
+number of patterns, then each one; the number of exclusions, then each one preceded by a target byte (`1` adapter name,
+`2` adapter kind). Each text is its length in bytes, then UTF-8. Numbers are encoded as above.
 
 **Instant.** A second and a nanosecond from 0 to 999,999,999, with the second rounded down, also before 1970. `jiff`
 gives a negative nanosecond for a negative instant, so the codec converts it. One 64-bit count of nanoseconds is not

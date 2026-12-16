@@ -182,8 +182,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
   `content_key_round_trips`). It must fail when a text's length is written in bytes or a source byte is dropped.
 - `snapshot_encoding_matches_golden_bytes` and `content_key_matches_golden_bytes`: expected bytes written by hand from
   the format. A round trip cannot detect a changed format, because both directions change together. Use 2 adapters, one
-  with an empty primary candidate and one with a lone surrogate and an address; and 2 patterns with 1 exclusion. The
-  profile's bytes are blocked until the values of the exclusion's target byte are assigned.
+  with an empty primary candidate and one with a lone surrogate and an address; and 2 patterns with 1 exclusion.
 - `empty_snapshot_encodes_as_0100`.
 - `stored_observations_replay_to_recorded_provenance`: append snapshots A, A, B, a failure, A. Each decodes to what was
   appended, classifying it again gives the stored match, and the store holds 3 snapshot rows and 1 profile row.
