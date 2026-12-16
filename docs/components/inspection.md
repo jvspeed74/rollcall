@@ -1,33 +1,49 @@
 # Network inspection
 
-`crates/rollcall-inspection` reads the network adapters of Windows 11 and translates the report into a snapshot. The
-proposal states [what is read](../technical-proposal.md#131-network-sources-and-their-translation) and [what the
-translation keeps](../technical-proposal.md#61-from-the-host-to-suffix-candidates). This document states how the crate
-is split and what must not change.
+Network inspection asks Windows which network adapters are active and returns the answer as a `Snapshot` for the
+decision core to classify. Its code is in `crates/rollcall-inspection`, and `inspect` is its only public function.
 
-## Reading and translating are separate
+## How an inspection runs
 
 ```mermaid
 flowchart LR
-    windows["Windows calls"] -->|" unsafe "| reader["reader"]
-    reader -->|" raw report "| translate["translate"]
-    translate -->|" snapshot "| core["Decision core"]
+    windows["Windows"] -->|" calls "| reader["reader"]
+    reader -->|" RawReport "| translate["translate"]
+    translate -->|" Snapshot "| core["Decision core"]
 ```
 
-The raw report is plain data, so translation is tested with values written by hand, with no Windows calls. `reader`
-compiles only on Windows. The other two modules also compile for tests on every target; compiling them unconditionally
-would leave them without a caller off Windows, and the unused code would fail the lint gate.
+`reader` uses three Windows functions. `GetAdaptersAddresses` lists the adapters with their names, suffixes, and
+addresses. For each adapter, `ConvertInterfaceLuidToGuid` finds the identifier that the DNS settings use, and
+`GetInterfaceDnsSettings` returns the adapter's DNS search list. `reader` copies everything into a `RawReport`.
 
-## `unsafe` code
+`translate` turns the `RawReport` into a `Snapshot`. It drops the adapters that are not up, splits each search list into
+separate suffixes, and labels each suffix as primary or search. It keeps everything else exactly as Windows reported it,
+including empty and repeated values. Deciding which suffixes matter is the decision core's job. The proposal lists
+[where each value comes from](../technical-proposal.md#131-network-sources-and-their-translation).
 
-This is the only crate that may contain `unsafe` code, and only in `reader`. The other crates inherit a workspace lint
-that forbids it. Cargo rejects a `[lints]` table that both inherits and adds entries, so this crate's manifest lists its
-own lints. **A lint added to the workspace reaches this crate only when it is also added here.**
+When a Windows call fails, `reader` returns a `ReadError` that names the call, and `inspect` returns an
+`InspectionFailure`. A partly completed reading is never returned as a snapshot.
 
-## What must not change
+## Why reading and translating are separate
 
-- **Step names.** An inspection failure names the call that failed, and that name is stored permanently. A name that has
-  been released is never changed or reused. The core limits a name to 1–64 characters of `a-z`, `0-9`, `_`, `.`, and
-  `-`. The limit is arbitrary; it gives decoding a rule to check, and it may only be widened.
-- **Translation.** It carries no version. A change to it alters the snapshots stored afterward and leaves nothing in the
-  record to show that it happened, unlike a change to the matching rules.
+A `RawReport` is plain data, so the tests build one by hand and check the translation without calling Windows.
+
+`reader` compiles only on Windows. `raw` and `translate` also compile for tests on other systems. They are left out of
+an ordinary build there, because nothing would call them and the unused code would fail the lint check.
+
+## Unsafe code
+
+Calling Windows requires `unsafe` code. `reader` is the only module in the workspace that contains any. The other three
+crates inherit a workspace lint that forbids it.
+
+This crate cannot inherit the workspace lints, because Cargo does not let a crate inherit lints and also change them.
+Its `Cargo.toml` lists its own. When you add a lint to the workspace, add it here too.
+
+## Changes that affect stored records
+
+The name of a failed call is stored with the observation. Once a release has used a name, never change it or use it for
+something else. The core accepts names of 1 to 64 characters from `a-z`, `0-9`, `_`, `.`, and `-`. That limit is
+arbitrary, and it can only be widened, because narrowing it would make stored names invalid.
+
+`translate` has no version number. If you change how it works, later snapshots differ from earlier ones and nothing in
+the store shows when that happened.

@@ -1,189 +1,223 @@
 # Persistence
 
-`crates/rollcall-persistence` owns the store and backups. The proposal states [what they
-guarantee](../technical-proposal.md#9-persistence-and-backup), and `src/schema.rs` holds the schema. This document
-states how the guarantees are met, why, and what must not change.
+Persistence keeps Rollcall's records in a SQLite database and makes backups of it. Its code is in
+`crates/rollcall-persistence`. Everything goes through one type, `Store`: the shell opens it, calls a method such as
+`append_observation`, `record_view`, or `set_correction`, and closes it.
 
-- The client is synchronous rusqlite with a pinned, bundled SQLite ([ADR
-  001](../decisions/001-rusqlite-chosen-for-persistence.md)). No `rusqlite` type appears in a public signature.
-- There is no trait over the store. Tests use a real store in a temporary directory.
-- An engine error that only a program defect can cause panics. Every other one is reported with the engine's code.
+`schema` holds the tables, `open` opens the file, and `codec` converts values to and from their stored form. The methods
+of `Store` are in `observations`, `calendar`, `view`, and `backup`.
 
-**Evidence.** Results marked *measured* or *executed* come from SQLite 3.55.0 and rustc 1.100.0 on one host: Windows 11
-Home 10.0.26300, NTFS, 2026-12-11. The programs are on the branch `probes/store-design`.
+Persistence uses `rusqlite` with its own copy of SQLite, and [ADR
+001](../decisions/001-rusqlite-chosen-for-persistence.md) explains that choice. No `rusqlite` type appears in the public
+functions, so the rest of the workspace does not depend on it. SQLite errors are returned with their error code, except
+for errors that only a bug in Rollcall can cause, which panic.
+
+The measurements in this document were made on 2026-12-11 with SQLite 3.55.0 and rustc 1.100.0, on one Windows 11 Home
+10.0.26300 computer with an NTFS disk. The programs that made them are on the branch `probes/store-design`.
 
 ---
 
 ## 1. Records
 
-Observations, snapshots, and profiles are append-only. Triggers reject every update, every delete, and every insert that
-would replace a row. The inserts need their own triggers, because SQLite does not fire delete triggers for a replacement
-by default. Manual corrections, holidays, and the backup reservation can change. Triggers do not stop another tool from
-changing the schema itself; the next open detects that.
+Observations, snapshots, and detection profiles never change after they are stored. Triggers in the schema reject any
+update or delete. They also reject an insert that would replace a row, because SQLite does not run delete triggers for
+that by default. Corrections, holidays, and the last backup number can change.
 
-**Enforced only in Rust.** The schema does not check these rules, so a change to the code can break them silently:
+`append_observation` does all its work in one transaction. It finds or inserts the profile, reuses or inserts the
+snapshot, inserts the observation, and reads the day's observations back so that the core can count them.
 
-- A stored local date is the date of its instant at its offset. It is computed only by the core and rechecked on every
-  read. It is never derived in SQL.
-- The matched positions of an observation exist in its snapshot. SQL cannot see inside the snapshot. Reports do not
-  decode snapshots either, so only an audit that decodes one would notice.
-- A profile's `content_key` agrees with its pattern and exclusion rows.
-- An observation's match is what classification produces.
+Each observation gets the highest stored number plus one. After a restore or a power loss, the store is back at an
+earlier state and can issue the same number again.
 
-**Observation numbers** are one more than the highest stored number, assigned in the transaction that stores the
-observation. A number identifies an observation only within the store's current history: after a restore or a power
-loss, the same number can be issued again.
+A detection profile cannot change once an observation uses it. Each profile records the first observation number that
+could use it, so the trigger only searches from there. With one year of data, this reduces the check from 154 ms to 0.14
+ms.
 
-**Profiles** become immutable once an observation uses them. Each profile row records the first observation number it
-could apply to, so the trigger that checks this scans only later observations: 0.14 ms instead of 154 ms over one year
-of data (measured).
+Every table has an explicit key, because SQLite's `VACUUM` command can renumber rows that have none.
 
-**Keys.** Every table has an explicit key, because `VACUUM` may renumber implicit ones.
+### What the schema cannot check
+
+SQLite enforces most of the rules about stored data. These four depend on the Rust code:
+
+- The local date of an observation matches its instant and offset. The core calculates the date, and every read checks
+  it again. SQL never calculates it.
+- The match of an observation points to an adapter and a suffix that exist in its snapshot. SQL cannot see inside a
+  snapshot, and reports do not decode them, so a wrong position goes unnoticed until something decodes that snapshot.
+- The `content_key` of a profile agrees with the profile's patterns and exclusions.
+- The match of an observation is the one that `classify` found.
+
+The triggers do not stop another program from changing the schema itself. Rollcall detects that the next time it opens
+the store.
 
 ---
 
 ## 2. Stored formats
 
-These formats are permanent: the bytes are in append-only records.
+`codec` writes these formats into records that never change, so the formats cannot change either.
 
-**Snapshot, format 1.** One canonical BLOB:
+### Snapshots
 
-| Element     | Encoding                                                                                                |
-|-------------|---------------------------------------------------------------------------------------------------------|
-| Snapshot    | `0x01`, the number of adapters, then each adapter in order                                              |
-| Adapter     | Name, kind, the number of candidates, each candidate, the number of IPv4 addresses, each address        |
-| Candidate   | A source byte (`0x01` primary, `0x02` search), then its text                                            |
-| Address     | 4 bytes, big-endian                                                                                     |
-| Text        | The number of UTF-16 code units, then each unit, little-endian                                          |
-| Any number  | Unsigned LEB128 in its shortest form, at most 5 bytes                                                   |
+A snapshot is stored as one block of bytes:
 
-The decoder rejects any other format byte, a number not in its shortest form, an unknown source byte, truncated input,
-and trailing bytes. Equal bytes therefore mean equal snapshots, and the reuse rule below depends on that. A snapshot
-with no adapters is `0x01 0x00`, which is distinct from an inspection failure.
+| Element    | Encoding                                                                                         |
+|------------|--------------------------------------------------------------------------------------------------|
+| Snapshot   | `0x01`, the number of adapters, then each adapter in order                                       |
+| Adapter    | Name, kind, the number of candidates, each candidate, the number of IPv4 addresses, each address |
+| Candidate  | A source byte (`0x01` primary, `0x02` search), then its text                                     |
+| Address    | 4 bytes, big-endian                                                                              |
+| Text       | The number of UTF-16 code units, then each unit, little-endian                                   |
+| Any number | Unsigned LEB128 in its shortest form, at most 5 bytes                                            |
 
-**Profile `content_key`, format 1.** `0x01`; the rules version; a source byte (`1` primary, `2` search, `3` both); the
-number of patterns, then each one; the number of exclusions, then each one preceded by a target byte (`1` adapter name,
-`2` adapter kind). Each text is its length in bytes, then UTF-8. Numbers are encoded as above.
+Each snapshot has exactly one valid encoding. The decoder enforces this by rejecting an unknown format or source byte, a
+number that is not in its shortest form, missing bytes, and extra bytes. Two snapshots are therefore equal exactly when
+their bytes are equal.
 
-**Instant.** A second and a nanosecond from 0 to 999,999,999, with the second rounded down, also before 1970. `jiff`
-gives a negative nanosecond for a negative instant, so the codec converts it. One 64-bit count of nanoseconds is not
-used: it ends in 2262, and a host clock can be set later than that.
+A snapshot with no adapters is stored as `0x01 0x00`. This is different from a failed inspection, which has no snapshot.
 
-**Date.** Text, `YYYY-MM-DD`. It sorts in date order and can be read in any SQLite tool. An integer would save about 1.5
-MB per year (estimated).
+### Why a snapshot is one block
 
-### Why one BLOB per snapshot
+Before it stores a snapshot, Rollcall compares it with the newest one in the store. If the bytes are equal, the new
+observation points to the existing row. Comparing it with older rows as well would need an index that holds a second
+copy of every snapshot.
 
-A new snapshot is compared with the newest stored one. If the bytes are equal, the observation points to that row;
-otherwise a row is added. Older rows are not compared, because that would need an index holding a second copy of every
-snapshot.
+This table compares the designs for one year of samples taken every 5 minutes, which is 105,120 observations:
 
-Measured for one year of samples at 5-minute intervals (105,120 observations):
+| Storage                                            | File size | Insert time |
+|----------------------------------------------------|-----------|-------------|
+| Separate tables for adapters, candidates, addresses | 209.6 MB | 16.3 s      |
+| One block, and every snapshot differs              | 160.7 MB  | 3.5 s       |
+| One block, and the snapshot changes every 12 samples | 21.7 MB | 1.7–1.9 s   |
 
-| Storage                                                | File size | Insert time |
-|--------------------------------------------------------|-----------|-------------|
-| One table each for adapters, candidates, and addresses | 209.6 MB  | 16.3 s      |
-| This design, when every snapshot differs               | 160.7 MB  | 3.5 s       |
-| This design, when it changes every 12 samples          | 21.7 MB   | 1.7–1.9 s   |
+Nobody has measured how often the snapshot changes on a real computer, so the actual saving is unknown.
 
-How often a real host's snapshot changes is unknown, so the real saving is too.
+### Profile keys
+
+The `content_key` identifies a detection profile by its content, so each profile is stored once. It holds these values
+in order:
+
+1. `0x01`
+2. The version of the matching rules
+3. A source byte: `1` for primary, `2` for search, `3` for both
+4. The number of patterns, then each pattern
+5. The number of exclusions, then each exclusion. An exclusion starts with `1` for an adapter name or `2` for an adapter
+   kind.
+
+Each text is its length in bytes followed by UTF-8. Numbers use the same encoding as in a snapshot.
+
+### Instants and dates
+
+An instant is stored as a whole second and a nanosecond from 0 to 999,999,999. The second is always rounded down. `jiff`
+uses negative nanoseconds for instants before 1970, so `codec` converts them. A single 64-bit count of nanoseconds would
+run out in 2262, and a computer's clock can be set later than that.
+
+A date is stored as `YYYY-MM-DD` text, which sorts correctly and is readable in any SQLite tool. Storing it as an
+integer would save an estimated 1.5 MB per year.
 
 ---
 
 ## 3. Opening the store
 
-The order leaves a file that is not Rollcall's untouched.
+`Store::open` checks that the file belongs to Rollcall before it changes the file.
 
-1. Create the store directory.
-2. **Read the file header without SQLite.** SQLite applies a leftover companion file on its first read, before any check
-   that Rollcall could make. A missing or empty file is new. Any other file must begin with the SQLite magic and carry
-   Rollcall's application identifier in bytes 68–71, or it is refused untouched. The structure version is not read here,
-   because the header can be older than the write-ahead log.
-3. Open the connection and apply the settings below.
-4. **Compare the identity and the whole schema text** with `src/schema.rs`. A matching version number with a different
-   schema is refused.
-5. If the store is new, create the schema and the identity in one transaction, after checking again that it is empty.
-6. Switch into live mode (WAL) if necessary. If the store is busy, read the mode once more: another invocation may have
-   just switched it.
-7. Lower `synchronous` to `NORMAL`.
+1. It creates the store directory if the directory does not exist.
+2. It reads the first bytes of the file without SQLite. A missing or empty file is a new store. Any other file must be a
+   SQLite database with Rollcall's application identifier in bytes 68 to 71, or it is refused. SQLite cannot make this
+   check safely, because it applies a leftover companion file as soon as it reads the database.
+3. It opens the connection and applies the settings in the table below.
+4. It compares the structure version, the text encoding, and the full text of the schema with `schema`. A store that
+   differs is refused. The version is checked here and not in step 2, because the newest version can still be in the
+   write-ahead log.
+5. If the store is new, it checks again that the store is empty, then creates the schema in one transaction.
+6. It switches the database to WAL mode if necessary. If the database is busy, it checks the mode once more, because
+   another invocation can have switched it in the meantime.
+7. It sets `synchronous` to `NORMAL`, which section 5 explains.
 
-A companion file left beside a genuine store is applied by SQLite before step 4. The proposal's [restore
-procedure](../technical-proposal.md#95-restoring-a-backup) requires the user to remove such files first.
+If someone leaves a companion file from another database beside a genuine store, SQLite applies it before step 4. The
+[restore procedure](../technical-proposal.md#95-restoring-a-backup) tells the user to remove those files first.
 
-**Connection settings that differ from the default, or must not depend on it:**
+| Setting                                          | Value | Reason                                                              |
+|--------------------------------------------------|-------|---------------------------------------------------------------------|
+| `foreign_keys`                                   | On    | The default depends on how SQLite was compiled, so it is set and read back |
+| `SQLITE_DBCONFIG_DEFENSIVE`                      | On    | It blocks edits to SQLite's own schema table                        |
+| `SQLITE_DBCONFIG_TRUSTED_SCHEMA`                 | Off   | The checks in Rollcall's schema work without it                     |
+| `SQLITE_DBCONFIG_DQS_DML`, `_DQS_DDL`            | Off   | A misquoted name becomes an error instead of a text value           |
+| `SQLITE_DBCONFIG_ENABLE_ATTACH_CREATE`, `_WRITE` | Off   | Rollcall attaches no databases, and `VACUUM INTO` works without them |
+| `cell_size_check`                                | On    | It finds some kinds of damage earlier                               |
 
-| Setting                                       | Value  | Reason                                                          |
-|-----------------------------------------------|--------|-----------------------------------------------------------------|
-| `foreign_keys`                                | On     | The default is a compile-time option; set it and read it back   |
-| `SQLITE_DBCONFIG_DEFENSIVE`                   | On     | Blocks edits to the schema table                                |
-| `SQLITE_DBCONFIG_TRUSTED_SCHEMA`              | Off    | The schema's own checks work without it (executed)              |
-| `SQLITE_DBCONFIG_DQS_DML`, `_DQS_DDL`         | Off    | A misquoted name becomes an error instead of a text value       |
-| `SQLITE_DBCONFIG_ENABLE_ATTACH_CREATE`, `_WRITE` | Off | Not needed; `VACUUM INTO` works without them (executed)         |
-| `cell_size_check`                             | On     | Finds some damage earlier                                       |
-
-Extensions are never loaded, and `ANALYZE` is never run. The schema comparison ignores `sqlite_stat1` and
-`sqlite_stat4`, in case a user runs it.
+Rollcall never loads SQLite extensions and never runs `ANALYZE`. If a user runs `ANALYZE`, it adds the tables
+`sqlite_stat1` and `sqlite_stat4`, and the schema comparison ignores them.
 
 ---
 
 ## 4. Transactions and waiting
 
-- **Every write begins with `BEGIN IMMEDIATE`.** A transaction that reads first and then writes fails at once if another
-  connection has committed in between, whatever the timeout (executed).
-- **Every report reads in one `BEGIN DEFERRED` transaction,** so it sees one state of the store.
-- **Reports fetch rows, and the core counts them.** A count in SQL would trust the stored local date without rechecking
-  it. The extra cost is 0.7 ms per quarter (measured).
+Every change starts with `BEGIN IMMEDIATE`, which takes the write lock at once. A transaction that starts by reading and
+then writes fails immediately if another invocation has written in between, however long the timeout is.
 
-**One deadline covers the whole invocation:** 10,000 ms from the moment the store is opened. SQLite's busy timeout
-applies to each statement separately, so an invocation with several waiting statements could wait several times over.
-The timeout is therefore set to the remaining time before each statement that can wait: the identity read, the switch
-into live mode, every `BEGIN IMMEDIATE`, and the commit that creates the store. A wait of 5,000 ms overshot by about 10%
-(measured), so the real limit is about 11 s. The longest lock measured was 496 ms.
+Every report reads in one `BEGIN DEFERRED` transaction, so it sees the store at a single moment. Reports read individual
+rows, and the core counts them. Counting in SQL would trust the stored local date without checking it. Reading the rows
+costs an extra 0.7 ms per quarter.
+
+An invocation waits at most 10 seconds for other invocations, counted from the moment it opens the store. SQLite applies
+its timeout to each statement separately, so several statements in a row could each wait the full time. Before each
+statement that can wait, Rollcall sets the timeout to the time that is left. Those statements are the identity check,
+the switch to WAL mode, every `BEGIN IMMEDIATE`, and the commit that creates the store.
+
+Windows overshoots the timeout: a 5-second wait took about 10% longer. The real limit is therefore about 11 seconds. The
+longest lock in the measurements lasted 496 ms.
 
 ---
 
 ## 5. Durability
 
-Ordinary changes commit with `synchronous = NORMAL`, which does not force them to the device. The proposal accepts the
-[resulting loss window](../technical-proposal.md#93-durability). Forcing each commit took 0.94 ms at the median and 23.1
-ms at most (measured, 100 commits, on a variant with the snapshot stored in the observation row).
+Ordinary changes use `synchronous = NORMAL`, which does not force each change to the disk. A power loss can therefore
+undo the most recent changes, and the proposal [accepts that](../technical-proposal.md#93-durability). Forcing every
+change to the disk took 0.94 ms at the median and 23.1 ms at most, over 100 commits. That test used a variant of the
+schema that stored the snapshot in the observation row.
 
-A backup reservation must survive a power loss. `synchronous = FULL` is set before its `BEGIN IMMEDIATE`, because SQLite
-refuses the change inside a transaction. It stays set for the rest of the backup, so SQLite also forces the copy to the
-device.
+A backup number must survive a power loss, because it must never be used twice. Rollcall sets `synchronous = FULL`
+before it reserves the number. SQLite does not allow the change inside a transaction, so it comes before
+`BEGIN IMMEDIATE`. The setting stays on for the rest of the backup, and SQLite then forces the copy to the disk as
+well.
 
-One assumption is unverified: that the directory entry of a newly created write-ahead log survives a power loss on NTFS.
+One assumption has not been tested: that a newly created write-ahead log file still appears in its folder after a power
+loss on NTFS.
 
 ---
 
 ## 6. Backup
 
-1. **Reserve** the next number, under `FULL`.
-2. **Create** the destination exclusively, and keep the file open with a share mode that denies deletion and renaming.
-   The standard library offers `share_mode`, so this needs no `unsafe` code. The path then names Rollcall's file for the
-   whole copy.
-3. **Copy** with `VACUUM INTO`. It accepts the empty file, reads in one transaction, and blocks no writer.
-4. **Confirm** through the open handle that the file is the copy: the SQLite magic, Rollcall's identifier, and a length
-   equal to the header's page size times its page count.
-5. **Check** the copy with `PRAGMA integrity_check`.
-6. **Close** the store, then report success.
+`Store::backup` takes ownership of the store and closes it before it returns. The steps are methods of the `BackupSteps`
+trait, so a test can make a single step fail.
 
-**Why not SQLite's backup API:** its copy stays in live mode, and opening it creates a companion file (executed), so it
-does not stand alone.
+1. It reserves the next backup number.
+2. It creates the destination file, which must not exist yet. It keeps the file open with a share mode that stops other
+   programs from deleting or renaming it, so the path keeps pointing to the same file during the copy. The standard
+   library provides `share_mode`, so this needs no `unsafe` code.
+3. It copies the store with `VACUUM INTO`. Other invocations can keep writing during the copy.
+4. It checks through the open file that the copy arrived there. The file must be a SQLite database with Rollcall's
+   identifier, and its length must equal the page size times the number of pages.
+5. It runs `PRAGMA integrity_check` on the copy.
+6. It closes the store and returns the path and the number.
 
-**When a step fails,** the proposal states [which files are kept](../technical-proposal.md#94-backup-guarantees). The
-open handle also stops Rollcall from deleting the file, so the handle must be released first. In the moment between,
-another program can replace the file at that path. This gap is not closed.
+For a store of about 165 MB, the copy took 1.8 to 2.3 seconds and the integrity check took 0.4 seconds.
 
-Measured for a store of about 165 MB: the copy took 1.8–2.3 s and the integrity check 0.4 s.
+SQLite also has a backup API. Its copy stays in WAL mode and creates a companion file when it is opened, so it is not a
+single file that stands on its own.
+
+When a step fails, the proposal says [which files are kept](../technical-proposal.md#94-backup-guarantees). The share
+mode also stops Rollcall from deleting its own file, so Rollcall closes the file before it deletes it. Another program
+can replace the file in the moment between, and Rollcall would then delete the replacement. This problem has no fix yet.
 
 ---
 
 ## 7. Changing the schema
 
-- There are no migrations. Any change to the schema raises `user_version`, and older stores are then refused.
-- A new matching-rules version needs no schema change. An older release can still report on a store that contains newer
-  profiles, because reports never decode profiles.
-- A new suffix source does need one.
-- If an explicit migration is ever added, `PRAGMA foreign_keys = OFF` must come before `BEGIN`. Inside a transaction it
-  is silently ignored (executed).
+Rollcall does not migrate stores. Any change to the schema must raise `USER_VERSION`, and stores with the old version
+are then refused.
+
+A new version of the matching rules does not change the schema. An older release can still report on a store that
+contains the new version, because reports do not decode profiles. A new kind of suffix source does change the schema.
+
+If a migration command is added later, it must run `PRAGMA foreign_keys = OFF` before `BEGIN`. SQLite silently ignores
+it inside a transaction.
