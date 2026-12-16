@@ -5,10 +5,16 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DirectorySetting(String);
 
+/// The host directories that directory settings resolve against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostPaths {
+    /// The directory of the configuration document, the base of a relative setting.
     pub config_dir: PathBuf,
+    /// The caller's working directory, the base of a relative command-line path.
     pub working_dir: PathBuf,
+    /// The base of `~` and `%USERPROFILE%`.
+    ///
+    /// Resolving either token fails when this is `None` or not absolute.
     pub profile_dir: Option<PathBuf>,
 }
 
@@ -43,6 +49,9 @@ impl DirectorySetting {
 }
 
 impl HostPaths {
+    /// Resolves the store directory; a relative `setting` joins `config_dir`.
+    ///
+    /// Rejects a UNC result, including one reached through a UNC base.
     pub fn resolve_store(
         &self,
         setting: &DirectorySetting,
@@ -50,6 +59,9 @@ impl HostPaths {
         todo!()
     }
 
+    /// Resolves the configured backup directory; a relative `setting` joins `config_dir`.
+    ///
+    /// Unlike [`resolve_store`](Self::resolve_store), accepts a UNC result.
     pub fn resolve_backup(
         &self,
         setting: &DirectorySetting,
@@ -57,6 +69,9 @@ impl HostPaths {
         todo!()
     }
 
+    /// Resolves a command-line backup destination; a relative `argument` joins `working_dir`.
+    ///
+    /// Unlike [`resolve_store`](Self::resolve_store), accepts a UNC result.
     pub fn resolve_backup_argument(
         &self,
         argument: &DirectorySetting,

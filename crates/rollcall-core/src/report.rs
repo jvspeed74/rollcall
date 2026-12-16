@@ -123,6 +123,8 @@ impl DiagnoseReport {
     }
 
     pub fn adapters(&self) -> impl ExactSizeIterator<Item = AdapterDiagnosis<'_>> + '_ {
+        // Placeholder that yields nothing until this method is implemented. A lone `todo!()` does
+        // not compile as an `impl ExactSizeIterator` body, so the `todo!()` count omits this.
         std::iter::empty()
     }
 }
@@ -141,6 +143,7 @@ impl<'report> AdapterDiagnosis<'report> {
     pub fn candidates(
         self,
     ) -> impl ExactSizeIterator<Item = CandidateDiagnosis<'report>> + 'report {
+        // Placeholder, as in `DiagnoseReport::adapters`.
         std::iter::empty()
     }
 }

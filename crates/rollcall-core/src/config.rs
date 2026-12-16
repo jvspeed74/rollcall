@@ -9,7 +9,7 @@ use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct QuarterlyQuota(u8);
 
-/// The number of office samples a date needs before it counts as an in-person day.
+/// The number of office observations a date needs to qualify.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DailyThreshold(NonZeroU32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -82,7 +82,10 @@ pub struct Configuration {
     locations: ResolvedLocations,
 }
 
-/// One rejected setting, named as `table.key`, or as `table` when the table itself is not one.
+/// One rejected setting.
+///
+/// `setting` is `table.key`, or the bare name of a rejected table or top-level key. For an entry
+/// of an array, it begins with `table.key`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingViolation {
     pub setting: String,
