@@ -10,7 +10,9 @@ use std::path::Path;
 use rollcall_core::attendance::qualification::DayCounts;
 use rollcall_core::detection::profile::DetectionProfile;
 use rollcall_core::detection::snapshot::Snapshot;
-use rollcall_core::observation::{NewObservation, ObservationHeader, ObservationNumber};
+use rollcall_core::observation::{
+    NewObservation, ObservationHeader, ObservationNumber, StoredObservation,
+};
 use rollcall_core::time::CalendarDate;
 use rusqlite::Transaction;
 
@@ -22,6 +24,13 @@ impl Store {
         &mut self,
         observation: &NewObservation,
     ) -> Result<(ObservationNumber, DayCounts), StoreError> {
+        todo!()
+    }
+
+    pub fn stored_observation(
+        &mut self,
+        number: ObservationNumber,
+    ) -> Result<Option<StoredObservation>, StoreError> {
         todo!()
     }
 }

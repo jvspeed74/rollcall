@@ -1,9 +1,23 @@
 #![expect(unused_variables, reason = "scaffold")]
 #![expect(dead_code, reason = "scaffold")]
 
-use crate::detection::snapshot::OsText;
+use super::PatternDefect;
+use crate::detection::profile::{AdapterExclusion, AdmissionPolicy, ProfileError};
+use crate::detection::snapshot::{Adapter, OsText, SuffixSource};
 
-pub(crate) fn is_valid_pattern(text: &str) -> bool {
+pub(crate) fn check_pattern(text: &str) -> Result<(), PatternDefect> {
+    todo!()
+}
+
+pub(crate) fn check_exclusion(exclusion: &AdapterExclusion) -> Result<(), ProfileError> {
+    todo!()
+}
+
+pub(crate) fn admits(policy: &AdmissionPolicy, source: SuffixSource) -> bool {
+    todo!()
+}
+
+pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Option<u32> {
     todo!()
 }
 
@@ -21,7 +35,7 @@ mod tests {
 
     #[test]
     #[ignore = "scaffold"]
-    fn is_valid_pattern_accepts_exact_and_subdomain_forms() {
+    fn check_pattern_accepts_exact_and_subdomain_forms() {
         for text in [
             "corp.example",
             "*.corp.example",
@@ -30,13 +44,13 @@ mod tests {
             "host1.example",
             "ß.example",
         ] {
-            assert!(is_valid_pattern(text), "input {text:?}");
+            assert_eq!(check_pattern(text), Ok(()), "input {text:?}");
         }
     }
 
     #[test]
     #[ignore = "scaffold"]
-    fn is_valid_pattern_rejects_invalid_forms() {
+    fn check_pattern_rejects_invalid_forms() {
         for text in [
             "*corp.example",
             "a.*.example",
@@ -55,7 +69,16 @@ mod tests {
             "*.*.example",
             "",
         ] {
-            assert!(!is_valid_pattern(text), "input {text:?}");
+            assert!(check_pattern(text).is_err(), "input {text:?}");
+        }
+        for (text, defect) in [
+            ("", PatternDefect::Empty),
+            ("corp..example", PatternDefect::EmptyLabel),
+            ("corp.example.", PatternDefect::TrailingDot),
+            (" corp.example", PatternDefect::Whitespace),
+            ("*corp.example", PatternDefect::MisplacedStar),
+        ] {
+            assert_eq!(check_pattern(text), Err(defect), "input {text:?}");
         }
     }
 }

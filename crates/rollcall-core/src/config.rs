@@ -143,8 +143,9 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detection::profile::{AdmissionPolicy, AdmittedSources, PatternList};
+    use crate::detection::profile::DetectionSettings;
     use crate::detection::rules::CURRENT;
+    use crate::detection::snapshot::SuffixSource;
     use std::path::Path;
 
     use proptest::prelude::*;
@@ -340,10 +341,12 @@ backup_directory = 'backup'
             .collect::<Vec<_>>()
             .join("\n");
         let configuration = parse_and_validate(&text, &host()).unwrap();
-        let expected = DetectionProfile::new(
-            PatternList::new(CURRENT, vec!["corp.example".to_owned()]).unwrap(),
-            AdmissionPolicy::new(AdmittedSources::Both, Vec::new()).unwrap(),
-        );
+        let settings = DetectionSettings {
+            patterns: vec!["corp.example".to_owned()],
+            sources: vec![SuffixSource::Primary, SuffixSource::Search],
+            exclusions: Vec::new(),
+        };
+        let expected = DetectionProfile::parse(CURRENT, settings).unwrap();
         assert_eq!(configuration.detection, expected);
     }
 

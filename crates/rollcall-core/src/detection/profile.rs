@@ -5,15 +5,14 @@
     reason = "scaffold"
 )]
 
-use super::rules::MatchingRulesVersion;
-use super::snapshot::{Adapter, OsText, SuffixSource};
+use super::rules::{MatchingRulesVersion, PatternDefect};
+use super::snapshot::{OsText, SuffixSource};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternList {
-    rules: MatchingRulesVersion,
     patterns: Vec<OfficePattern>,
 }
 
@@ -38,20 +37,47 @@ pub struct AdmissionPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectionProfile {
+    rules: MatchingRulesVersion,
     patterns: PatternList,
     admission: AdmissionPolicy,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DetectionSettings {
+    pub patterns: Vec<String>,
+    pub sources: Vec<SuffixSource>,
+    pub exclusions: Vec<AdapterExclusion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{text}`: {defect}")]
+pub struct InvalidPattern {
+    pub text: String,
+    pub defect: PatternDefect,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileError {
-    #[error("invalid office patterns: {0:?}")]
-    InvalidPatterns(Vec<String>),
+    #[error("invalid office patterns: {}", join(.0))]
+    InvalidPatterns(Vec<InvalidPattern>),
     #[error("the pattern list is empty")]
     NoPatterns,
     #[error("no suffix source is admitted")]
     NoSources,
     #[error("an adapter exclusion has an empty text")]
     EmptyExclusion,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid detection settings: {}", join(.0))]
+pub struct ProfileErrors(pub Vec<ProfileError>);
+
+fn join<T: ToString>(items: &[T]) -> String {
+    items
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 impl OfficePattern {
@@ -63,42 +89,24 @@ impl OfficePattern {
 
 impl PatternList {
     #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn first_match(&self, suffix: &OsText) -> Option<u32> {
+    pub(crate) fn first_match(&self, rules: MatchingRulesVersion, suffix: &OsText) -> Option<u32> {
         todo!()
-    }
-
-    #[must_use]
-    pub fn rules(&self) -> MatchingRulesVersion {
-        self.rules
     }
 
     #[must_use]
     pub fn patterns(&self) -> &[OfficePattern] {
         &self.patterns
     }
-
-    pub fn new(rules: MatchingRulesVersion, texts: Vec<String>) -> Result<Self, ProfileError> {
-        todo!()
-    }
 }
 
 impl AdmittedSources {
-    pub fn from_sources(sources: &[SuffixSource]) -> Result<Self, ProfileError> {
+    #[expect(dead_code, reason = "scaffold")]
+    fn from_sources(sources: &[SuffixSource]) -> Result<Self, ProfileError> {
         todo!()
     }
 }
 
 impl AdmissionPolicy {
-    #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn admits(&self, source: SuffixSource) -> bool {
-        todo!()
-    }
-
-    #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
-        todo!()
-    }
-
     #[must_use]
     pub fn sources(&self) -> AdmittedSources {
         self.sources
@@ -108,16 +116,21 @@ impl AdmissionPolicy {
     pub fn exclusions(&self) -> &[AdapterExclusion] {
         &self.exclusions
     }
-
-    pub fn new(
-        sources: AdmittedSources,
-        exclusions: Vec<AdapterExclusion>,
-    ) -> Result<Self, ProfileError> {
-        todo!()
-    }
 }
 
 impl DetectionProfile {
+    pub fn parse(
+        rules: MatchingRulesVersion,
+        settings: DetectionSettings,
+    ) -> Result<Self, ProfileErrors> {
+        todo!()
+    }
+
+    #[must_use]
+    pub fn rules(&self) -> MatchingRulesVersion {
+        self.rules
+    }
+
     #[must_use]
     pub fn patterns(&self) -> &PatternList {
         &self.patterns
@@ -126,11 +139,6 @@ impl DetectionProfile {
     #[must_use]
     pub fn admission(&self) -> &AdmissionPolicy {
         &self.admission
-    }
-
-    #[must_use]
-    pub fn new(patterns: PatternList, admission: AdmissionPolicy) -> Self {
-        todo!()
     }
 }
 
@@ -141,18 +149,51 @@ mod tests {
 
     #[test]
     #[ignore = "scaffold"]
-    fn pattern_list_new_reports_every_invalid_pattern() {
-        let texts = ["a..example", "corp.example", "*"].map(str::to_owned);
+    fn parse_reports_every_invalid_pattern() {
+        let settings = |patterns: &[&str]| DetectionSettings {
+            patterns: patterns.iter().map(|text| (*text).to_owned()).collect(),
+            sources: vec![SuffixSource::Primary],
+            exclusions: Vec::new(),
+        };
         assert_eq!(
-            PatternList::new(CURRENT, texts.to_vec()),
-            Err(ProfileError::InvalidPatterns(vec![
-                "a..example".to_owned(),
-                "*".to_owned()
-            ]))
+            DetectionProfile::parse(CURRENT, settings(&["a..example", "corp.example", "*"])),
+            Err(ProfileErrors(vec![ProfileError::InvalidPatterns(vec![
+                InvalidPattern {
+                    text: "a..example".to_owned(),
+                    defect: PatternDefect::EmptyLabel,
+                },
+                InvalidPattern {
+                    text: "*".to_owned(),
+                    defect: PatternDefect::MisplacedStar,
+                },
+            ])]))
         );
         assert_eq!(
-            PatternList::new(CURRENT, Vec::new()),
-            Err(ProfileError::NoPatterns)
+            DetectionProfile::parse(CURRENT, settings(&[])),
+            Err(ProfileErrors(vec![ProfileError::NoPatterns]))
+        );
+    }
+
+    #[test]
+    fn to_string_names_each_pattern_and_its_defect() {
+        let errors = ProfileErrors(vec![
+            ProfileError::InvalidPatterns(vec![
+                InvalidPattern {
+                    text: "a..example".to_owned(),
+                    defect: PatternDefect::EmptyLabel,
+                },
+                InvalidPattern {
+                    text: "*".to_owned(),
+                    defect: PatternDefect::MisplacedStar,
+                },
+            ]),
+            ProfileError::NoSources,
+        ]);
+        assert_eq!(
+            errors.to_string(),
+            "invalid detection settings: invalid office patterns: \
+             `a..example`: a label is empty; `*`: `*` is not a whole leftmost label; \
+             no suffix source is admitted"
         );
     }
 }

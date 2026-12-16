@@ -5,8 +5,8 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::detection::profile::{AdapterExclusion, AdmittedSources, DetectionProfile};
-use rollcall_core::detection::snapshot::Snapshot;
+use rollcall_core::detection::profile::{AdapterExclusion, DetectionProfile};
+use rollcall_core::detection::snapshot::{Snapshot, SuffixSource};
 use rollcall_core::time::RecordedInstant;
 
 use crate::error::{ProfileAttribute, ValueDefect};
@@ -48,7 +48,7 @@ pub(crate) fn decode_profile(
     todo!()
 }
 
-fn decode_admitted_sources(text: &str) -> Result<AdmittedSources, ValueDefect> {
+fn decode_admitted_sources(text: &str) -> Result<Vec<SuffixSource>, ValueDefect> {
     todo!()
 }
 

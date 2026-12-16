@@ -1,7 +1,8 @@
 #![expect(unused_variables, reason = "scaffold")]
+#![deny(clippy::wildcard_enum_match_arm)]
 
-use super::profile::OfficePattern;
-use super::snapshot::OsText;
+use super::profile::{AdapterExclusion, AdmissionPolicy, OfficePattern, ProfileError};
+use super::snapshot::{Adapter, OsText, SuffixSource};
 
 pub(crate) mod v1;
 
@@ -22,9 +23,60 @@ pub(crate) struct NormalizedSuffix {
 #[error("unknown matching-rules version {0}")]
 pub struct UnknownRulesVersion(pub u32);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PatternDefect {
+    #[error("the pattern is empty")]
+    Empty,
+    #[error("a label is empty")]
+    EmptyLabel,
+    #[error("the pattern ends in a dot")]
+    TrailingDot,
+    #[error("the pattern contains whitespace")]
+    Whitespace,
+    #[error("`*` is not a whole leftmost label")]
+    MisplacedStar,
+}
+
 #[expect(dead_code, reason = "scaffold")]
-pub(crate) fn is_valid_pattern(version: MatchingRulesVersion, text: &str) -> bool {
-    todo!()
+pub(crate) fn check_pattern(
+    version: MatchingRulesVersion,
+    text: &str,
+) -> Result<(), PatternDefect> {
+    match version {
+        MatchingRulesVersion::V1 => v1::check_pattern(text),
+    }
+}
+
+#[expect(dead_code, reason = "scaffold")]
+pub(crate) fn check_exclusion(
+    version: MatchingRulesVersion,
+    exclusion: &AdapterExclusion,
+) -> Result<(), ProfileError> {
+    match version {
+        MatchingRulesVersion::V1 => v1::check_exclusion(exclusion),
+    }
+}
+
+#[expect(dead_code, reason = "scaffold")]
+pub(crate) fn admits(
+    version: MatchingRulesVersion,
+    policy: &AdmissionPolicy,
+    source: SuffixSource,
+) -> bool {
+    match version {
+        MatchingRulesVersion::V1 => v1::admits(policy, source),
+    }
+}
+
+#[expect(dead_code, reason = "scaffold")]
+pub(crate) fn exclusion_for(
+    version: MatchingRulesVersion,
+    policy: &AdmissionPolicy,
+    adapter: &Adapter,
+) -> Option<u32> {
+    match version {
+        MatchingRulesVersion::V1 => v1::exclusion_for(policy, adapter),
+    }
 }
 
 #[expect(dead_code, reason = "scaffold")]

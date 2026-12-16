@@ -8,10 +8,12 @@ use std::time::Duration;
 
 use rollcall_core::backup::BackupSequenceNumber;
 use rollcall_core::calendar::{EmptyReason, InvalidDate};
-use rollcall_core::detection::profile::ProfileError;
+use rollcall_core::detection::profile::ProfileErrors;
 use rollcall_core::detection::rules::UnknownRulesVersion;
 use rollcall_core::detection::snapshot::InvalidInspectionStep;
-use rollcall_core::observation::{InvalidObservationNumber, LocalDateMismatch};
+use rollcall_core::observation::{
+    InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
+};
 use rollcall_core::time::InstantOutOfRange;
 
 #[derive(Debug, thiserror::Error)]
@@ -182,6 +184,7 @@ pub enum StoredRecord {
     Snapshot {
         id: i64,
     },
+    BackupReservation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,7 +245,7 @@ pub enum ValueDefect {
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]
-    Profile(#[from] ProfileError),
+    Profile(#[from] ProfileErrors),
     #[error(transparent)]
     ObservationNumber(#[from] InvalidObservationNumber),
     #[error(transparent)]
@@ -253,6 +256,8 @@ pub enum ValueDefect {
     SnapshotEncoding(#[from] SnapshotDefect),
     #[error("the stored content key disagrees with the profile rows")]
     ContentKeyMismatch,
+    #[error(transparent)]
+    Observation(#[from] InvalidStoredObservation),
 }
 
 impl EngineCode {
