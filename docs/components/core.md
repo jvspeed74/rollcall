@@ -25,8 +25,8 @@ name are each computed only here.
 Everything else is a value, compared by content. The date joins observations, corrections, and holidays; no record
 refers to another. Corrections and holidays keep only their current state, with no history of changes.
 
-Dates run from 0000-01-01 to 9999-12-31. Text in `YYYY-MM-DD` form sorts in date order only within that range, and the
-store depends on that order.
+The [range of dates](../technical-proposal.md#8-time-model) is limited because text in `YYYY-MM-DD` form sorts in date
+order only within it, and the store depends on that order.
 
 ## Construction is validation
 
@@ -62,21 +62,6 @@ exclusion.
 - New configuration is validated under the current version. A stored profile is validated under its own.
 
 ## Configuration
-
-```toml
-[reporting]
-quarterly_quota = 13
-daily_threshold = 2
-
-[detection]
-patterns = ["corp.example", "*.corp.example"]
-admitted_sources = ["primary", "search"]    # optional
-adapter_exclusions = [{ name = "VPN" }]     # optional; each entry has a name or a kind
-
-[locations]
-store_directory = 'data'
-backup_directory = '~\backup'
-```
 
 Validation walks the parsed table instead of deserializing into a struct, because a derived deserializer stops at the
 first error and [every violation must be reported](../technical-proposal.md#112-rules).

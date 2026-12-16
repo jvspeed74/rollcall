@@ -9,10 +9,11 @@ document states the reasons behind the shell's structure. `src/cli.rs` is the co
 Before it captures the instant, the shell works in this order:
 
 1. read the working, profile, and executable directories, and whether `TZ` is set;
-2. refuse to continue when `TZ` is set, even to an empty value ([ADR 002](../decisions/002-jiff-chosen-for-time.md));
-3. find and read the configuration document;
-4. have the decision core validate it and resolve its directories;
-5. validate the operation's own inputs.
+2. parse the command line, where a usage error, `--help`, and `--version` end the invocation;
+3. refuse to continue when `TZ` is set, even to an empty value ([ADR 002](../decisions/002-jiff-chosen-for-time.md));
+4. find and read the configuration document;
+5. have the decision core validate it and resolve its directories;
+6. validate the operation's own inputs.
 
 Host facts are read once, in `main`, and passed on as values, so a test describes a host by constructing one.
 

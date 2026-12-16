@@ -643,6 +643,9 @@ one rule in the decision core defines that determination. Because the timezone r
 can differ from the time that the host displays when the host has received a rule change that the Rollcall build
 predates.
 
+Rollcall works with dates from 0000-01-01 through 9999-12-31. A date outside that range is invalid input, and an
+invocation that captures an instant whose local date lies outside it fails.
+
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
 before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
 sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that supplies no timezone
@@ -700,8 +703,9 @@ A backup proceeds in a fixed order, and each step depends on the success of the 
 
 1. **Reserve.** Rollcall reserves the next backup sequence number and confirms that the reservation is durable.
 2. **Create.** Rollcall creates the destination file exclusively. If a file already exists at that path, the backup
-   fails and the existing file is left untouched. Where the platform allows, Rollcall confirms that the file into which
-   it copies is the file it created.
+   fails and the existing file is left untouched. If the file cannot be created for another reason, such as a missing
+   directory, the backup fails and no file is created. The reserved number is consumed in both cases. Where the platform
+   allows, Rollcall confirms that the file into which it copies is the file it created.
 3. **Copy.** Rollcall writes into the new file a consistent copy of the store that includes every change committed
    before the copy began. The copy must open on its own, without the store's companion files, and must pass the database
    engine's full integrity check. During the copy, the database engine writes a temporary file beside the destination.
@@ -717,6 +721,7 @@ flowchart TD
     success(["Success: path and backup sequence number"])
     noFile["Failure: no file created"]
     collision["Failure: existing file untouched, number consumed"]
+    notCreated["Failure: no file created, number consumed"]
     cleanup["Remove the file this backup created"]
     removed["Failure: number consumed"]
     residual["Failure: both causes and the remaining path reported"]
@@ -725,6 +730,7 @@ flowchart TD
     reserve -->|" not confirmed "| noFile
     create -->|" created "| copy
     create -->|" path already exists "| collision
+    create -->|" creation failed "| notCreated
     copy -->|" complete "| release
     copy -->|" failed "| cleanup
     copy -->|" file not confirmed as the one created "| kept
@@ -825,15 +831,30 @@ the file `rollcall.toml` in the directory that holds the running Rollcall execut
 invocation fails and reports the path it checked; Rollcall looks in no other place. The document is TOML. The
 configuration has three parts.
 
-| Part                   | Setting                 | Constraint                        | Default                               |
-|------------------------|-------------------------|-----------------------------------|---------------------------------------|
-| **Reporting policy**   | Quarterly quota         | An integer from 0 through 92      | None; required                        |
-|                        | Daily threshold         | An integer of at least 1          | None; required                        |
-| **Detection settings** | Pattern list            | At least one valid office pattern | None; required                        |
-|                        | Admitted suffix sources | At least one suffix source        | Primary and search (provisional, Q-1) |
-|                        | Adapter exclusions      | Any number; each text nonempty    | None                                  |
-| **Location settings**  | Store directory         | A directory                       | None; required                        |
-|                        | Backup directory        | A directory                       | None; required                        |
+| Part                   | Setting                 | Key                            | Constraint                            | Default                               |
+|------------------------|-------------------------|--------------------------------|---------------------------------------|---------------------------------------|
+| **Reporting policy**   | Quarterly quota         | `reporting.quarterly_quota`    | An integer from 0 through 92          | None; required                        |
+|                        | Daily threshold         | `reporting.daily_threshold`    | An integer from 1 through 4,294,967,295 | None; required                      |
+| **Detection settings** | Pattern list            | `detection.patterns`           | At least one valid office pattern     | None; required                        |
+|                        | Admitted suffix sources | `detection.admitted_sources`   | At least one suffix source            | Primary and search (provisional, Q-1) |
+|                        | Adapter exclusions      | `detection.adapter_exclusions` | Any number; each a nonempty `name` or `kind` | None                                  |
+| **Location settings**  | Store directory         | `locations.store_directory`    | A directory                           | None; required                        |
+|                        | Backup directory        | `locations.backup_directory`   | A directory                           | None; required                        |
+
+```toml
+[reporting]
+quarterly_quota = 13
+daily_threshold = 2
+
+[detection]
+patterns = ["corp.example", "*.corp.example"]
+admitted_sources = ["primary", "search"]
+adapter_exclusions = [{ name = "VPN" }, { kind = "Example Tunnel Adapter" }]
+
+[locations]
+store_directory = 'data'
+backup_directory = '~\backup'
+```
 
 A backup invocation may supply its own destination directory, which applies to that invocation only.
 
