@@ -44,7 +44,7 @@
         * [6.6 Detection without side effects](#66-detection-without-side-effects)
     * [7. Attendance Model](#7-attendance-model)
         * [7.1 Daily qualification](#71-daily-qualification)
-        * [7.2 Holidays, manual corrections, and effective attendance](#72-holidays-manual-corrections-and-effective-attendance)
+        * [7.2 Holidays, manual overrides, and effective attendance](#72-holidays-manual-overrides-and-effective-attendance)
         * [7.3 Quarterly progress](#73-quarterly-progress)
         * [7.4 Timestamp regressions](#74-timestamp-regressions)
     * [8. Time Model](#8-time-model)
@@ -87,9 +87,9 @@
 ## Abstract
 
 Rollcall is a command-line program that keeps a personal, local record of the days on which its user worked in person at
-an office, and reports progress toward a quarterly requirement for in-person days. It infers, from the network
+an office, and reports progress toward a quarterly requirement for office days. It infers, from the network
 configuration of the user's own computer, whether that computer was connected to an office network; it stores the
-reading taken at each sample as append-only evidence; it lets the user correct the status of individual days and declare
+reading taken at each sample as append-only evidence; it lets the user override the status of individual days and declare
 holidays; and it produces consistent backups of its records. This proposal defines what the system is: its vocabulary,
 its operations, the rules by which it reaches conclusions, the guarantees it offers about its records, and the division
 of responsibilities among its parts. It deliberately stops short of low-level design.
@@ -100,7 +100,7 @@ of responsibilities among its parts. It deliberately stops short of low-level de
 
 ### 1.1 Motivation
 
-An employer with a hybrid work arrangement may require a minimum number of in-person days per calendar quarter. Keeping
+An employer with a hybrid work arrangement may require a minimum number of office days per calendar quarter. Keeping
 that tally by hand is error-prone: days are forgotten, holidays are miscounted, and the record cannot be checked after
 the fact. A computer connected to an office network can carry evidence of that connection in its own network
 configuration, in the form of the domain names that the office network assigns to it; [Section 13](#13-platform-support) records how this
@@ -276,25 +276,27 @@ least 1, a date with no observations cannot qualify.
 **Holiday.** A date that the user has declared a non-working day. A **weekday holiday** is a holiday that is a weekday;
 a **weekend holiday** is a holiday that is a weekend date.
 
-**Attendance status.** Either **in-person** or **remote**, as applied to a date. It is distinct from the verdict of an
+**Attendance status.** Either **office** or **remote**, as applied to a date. It is distinct from the verdict of an
 observation, and a non-office verdict does not by itself make a date remote.
 
-**Manual correction.** A user-recorded attendance status for one date, with an optional free-text reason. An empty
-reason is the same as no reason. A date has at most one manual correction.
+**Manual override.** A user-recorded attendance status for one date, with an optional free-text reason. An empty
+reason is the same as no reason. A date has at most one manual override.
 
 **Effective attendance.** The attendance status of a date, determined in this order of precedence:
 
-1. a manual correction, if one exists, decides;
-2. otherwise, a weekday holiday is in-person;
-3. otherwise, the date is in-person exactly when it qualifies.
+1. a manual override, if one exists, decides;
+2. otherwise, a weekday holiday is office;
+3. otherwise, the date is office exactly when it qualifies.
 
-A date with no observations, no holiday, and no manual correction is therefore remote.
+A date with no observations, no holiday, and no manual override is therefore remote.
+
+**Office day.** A date whose effective attendance is office.
 
 **Quarter.** A calendar year together with one of its four quarters: January through March, April through June, July
 through September, or October through December, each inclusive. The quarter **containing** a date is the quarter of that
 date's year whose months include the date's month.
 
-**Quarterly quota.** The number of in-person days, set in the configuration, required in every quarter.
+**Quarterly quota.** The number of office days, set in the configuration, required in every quarter.
 
 **Timestamp regression.** An observation whose captured instant is strictly earlier than the latest captured instant
 among the observations of the same local date that precede it in ingestion order. The first observation of a local date
@@ -356,7 +358,7 @@ orders the work of an invocation.
 |-----|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | G-1 | Record, at each sample, what the host's network showed and the verdict reached from it, as append-only evidence with its provenance, subject to the durability limits of [Section 9.3](#93-durability). |
 | G-2 | Report effective attendance for any range of dates and progress toward the quarterly quota for any quarter.                                                                           |
-| G-3 | Allow the user to record manual corrections and manage holidays without altering any observation.                                                                                     |
+| G-3 | Allow the user to record manual overrides and manage holidays without altering any observation.                                                                                       |
 | G-4 | Retain with each observation enough evidence to explain its verdict and to identify the observations that a different detection profile would have classified differently.            |
 | G-5 | Produce backup artifacts that are consistent, open independently, never overwrite an existing file, and are numbered by a sequence whose reservations survive power loss.             |
 | G-6 | Run on Windows 11 hosts that have x64 or ARM64 processors, with the user's ordinary access rights and no supporting services beyond those of the operating system.                    |
@@ -393,7 +395,7 @@ orders the work of an invocation.
 |------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | SC-1 | For every observation with a snapshot, applying its recorded detection profile to its recorded snapshot reproduces its recorded verdict and provenance exactly.                                                                                                                                            |
 | SC-2 | For the same snapshot and the same detection profile, the sample operation and the diagnose operation reach the same verdict and provenance.                                                                                                                                                               |
-| SC-3 | Effective attendance agrees with the precedence of [Section 2.5](#25-attendance) for all 27 combinations of manual correction (none, in-person, remote), holiday status (none, weekday holiday, weekend holiday), and daily qualification (no observations, below threshold, qualifies).                                     |
+| SC-3 | Effective attendance agrees with the precedence of [Section 2.5](#25-attendance) for all 27 combinations of manual override (none, office, remote), holiday status (none, weekday holiday, weekend holiday), and daily qualification (no observations, below threshold, qualifies).                        |
 | SC-4 | Every backup artifact reported as complete opens on its own and passes the database engine's full integrity check, including when another invocation writes to the store during the copy.                                                                                                                  |
 | SC-5 | No two backup operations on one store receive the same backup sequence number, except across a restore ([Section 9.5](#95-restoring-a-backup)).                                                                                                                                                                                      |
 | SC-6 | The complete test suite passes on Windows 11 for each supported processor architecture; [Section 13](#13-platform-support) states, for each architecture, whether the suite ran natively or under emulation. |
@@ -447,10 +449,10 @@ Rollcall offers eleven operations in four groups.
 
 | Operation           | Behavior                                                                                                                                     | Result                                                                                                                                                                                            |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Quarter summary** | Selects the quarter containing a requested date and assesses every date in that quarter.                                                     | The quarter and its first and last dates; the number of in-person days; the quarterly quota; the number of days still required; the number of days left; and the weekday holidays in the quarter. |
-| **Daily history**   | Assesses every date in a requested inclusive range, in ascending order, including dates with no observations. An inverted range is rejected. | For each date: its effective attendance, whether it is a holiday, whether it has a manual correction, and the observation numbers of its timestamp regressions.                                   |
+| **Quarter summary** | Selects the quarter containing a requested date and assesses every date in that quarter.                                                     | The quarter and its first and last dates; the number of office days; the quarterly quota; the number of days still required; the number of days left; and the weekday holidays in the quarter.    |
+| **Daily history**   | Assesses every date in a requested inclusive range, in ascending order, including dates with no observations. An inverted range is rejected. | For each date: its effective attendance, whether it is a holiday, whether it has a manual override, and the observation numbers of its timestamp regressions.                                     |
 
-The number of days still required is the quarterly quota minus the number of in-person days, or zero if that difference
+The number of days still required is the quarterly quota minus the number of office days, or zero if that difference
 is negative. The number of days left is the number of dates in the selected quarter that are on or after the
 invocation's local date: the whole quarter when the quarter lies in the future, and zero when it lies in the past.
 
@@ -458,9 +460,9 @@ invocation's local date: the whole quarter when the quarter lies in the future, 
 
 | Operation             | Behavior                                                                                                                                         | Result                                                         |
 |-----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| **Set correction**    | Creates or replaces the manual correction for one date. Replacing a manual correction replaces its reason.                                       | Acknowledgment.                                                |
-| **Remove correction** | Deletes the manual correction for one date.                                                                                                      | Acknowledgment, or a report that no manual correction existed. |
-| **List corrections**  | Lists manual corrections in ascending date order, optionally bounded below, above, or both, inclusively. An inverted pair of bounds is rejected. | Each manual correction's date, attendance status, and reason.  |
+| **Set override**      | Creates or replaces the manual override for one date. Replacing a manual override replaces its reason.                                           | Acknowledgment.                                                |
+| **Remove override**   | Deletes the manual override for one date.                                                                                                        | Acknowledgment, or a report that no manual override existed.   |
+| **List overrides**    | Lists manual overrides in ascending date order, optionally bounded below, above, or both, inclusively. An inverted pair of bounds is rejected.   | Each manual override's date, attendance status, and reason.    |
 | **Add holiday**       | Declares one date a holiday. Declaring an existing holiday succeeds and creates no duplicate.                                                    | Acknowledgment.                                                |
 | **Remove holiday**    | Removes one holiday.                                                                                                                             | Acknowledgment, or a report that the date was not a holiday.   |
 | **List holidays**     | Lists all holidays in ascending date order.                                                                                                      | The holiday dates, possibly none.                              |
@@ -483,8 +485,8 @@ Each operation accesses only the resources marked in the following table.
 | Diagnose                          | read          | read  | read    | —              | —                  |
 | Quarter summary                   | read          | read  | —       | read           | —                  |
 | Daily history                     | read          | —     | —       | read           | —                  |
-| Set correction, Remove correction | read          | —     | —       | read and write | —                  |
-| List corrections, List holidays   | read          | —     | —       | read           | —                  |
+| Set override, Remove override     | read          | —     | —       | read and write | —                  |
+| List overrides, List holidays     | read          | —     | —       | read           | —                  |
 | Add holiday, Remove holiday       | read          | —     | —       | read and write | —                  |
 | Backup                            | read          | read  | —       | read and write | write              |
 
@@ -564,7 +566,7 @@ did not admit, together with the detection profile that produced its verdict. Th
 
 Rollcall retains the ability to apply every version of the matching rules that appears in its record. Retained evidence
 never changes a stored verdict; the user changes the effective attendance of a past date by recording a manual
-correction for it.
+override for it.
 
 ### 6.5 Inspection failure
 
@@ -591,34 +593,34 @@ under an unchanged daily threshold, a date that qualifies continues to qualify u
 committed state. A change to the daily threshold may change the daily qualification of any date, past or future, without
 any change to the record.
 
-### 7.2 Holidays, manual corrections, and effective attendance
+### 7.2 Holidays, manual overrides, and effective attendance
 
-Effective attendance is derived for every date from its manual correction, its holiday status, and its daily
+Effective attendance is derived for every date from its manual override, its holiday status, and its daily
 qualification, by the precedence stated in [Section 2.5](#25-attendance):
 
 ```mermaid
 flowchart TD
-    date(["Date"]) --> correction{"Manual correction?"}
-    correction -->|" in-person "| inperson["In-person"]
-    correction -->|" remote "| remote["Remote"]
-    correction -->|" none "| holiday{"Weekday holiday?"}
-    holiday -->|" yes "| inperson
+    date(["Date"]) --> manualOverride{"Manual override?"}
+    manualOverride -->|" office "| office["Office"]
+    manualOverride -->|" remote "| remote["Remote"]
+    manualOverride -->|" none "| holiday{"Weekday holiday?"}
+    holiday -->|" yes "| office
     holiday -->|" no "| qualification{"Daily qualification"}
-    qualification -->|" qualifies "| inperson
+    qualification -->|" qualifies "| office
     qualification -->|" below threshold or no observations "| remote
 ```
 
 Its consequences are as follows:
 
-- a manual correction applies to a date with no observations and to a holiday;
-- a weekday holiday is in-person without any observations;
-- a weekend holiday is reported as a holiday but receives no automatic credit; it is in-person only by daily
-  qualification or by manual correction.
+- a manual override applies to a date with no observations and to a holiday;
+- a weekday holiday is an office day without any observations;
+- a weekend holiday is reported as a holiday but receives no automatic credit; it is an office day only by daily
+  qualification or by manual override.
 
 ### 7.3 Quarterly progress
 
 The quarter summary counts each date of the selected quarter at most once, according to its effective attendance. It
-includes dates later than the invocation's local date: a future weekday holiday or a future in-person manual correction
+includes dates later than the invocation's local date: a future weekday holiday or a future manual override to office
 already counts toward the quarter. The quarterly quota is the same for every quarter.
 
 ### 7.4 Timestamp regressions
@@ -664,7 +666,7 @@ timezone.
 
 The store is a single local database file, managed by an embedded database engine ([Section 12.4](#124-technology-choices)), together with the
 companion files that the engine maintains beside it. It holds observations, including their snapshots or inspection
-failures and their detection profiles; manual corrections; holidays; and the most recently reserved backup sequence
+failures and their detection profiles; manual overrides; holidays; and the most recently reserved backup sequence
 number. The store must reside on a file system local to the host. Any operation that uses the store creates it, and the
 directory that contains it, when they do not exist. Rollcall creates no other directory: a backup into a directory that
 does not exist fails.
@@ -673,9 +675,9 @@ does not exist fails.
 
 1. **Append-only evidence.** No operation modifies or deletes an observation. Each sample adds exactly one observation;
    repeated samples are never merged.
-2. **Atomic changes.** Each sample, each change to a manual correction, and each change to holidays is applied
+2. **Atomic changes.** Each sample, each change to a manual override, and each change to holidays is applied
    completely or not at all. Everything that an observation contains is committed together.
-3. **Consistent reports.** Each report reads observations, manual corrections, and holidays from one consistent view of
+3. **Consistent reports.** Each report reads observations, manual overrides, and holidays from one consistent view of
    the store, so that a change committed by a concurrent invocation is either wholly included or wholly excluded.
 4. **Validation on read.** A stored value that violates its rules causes a reported failure; Rollcall never substitutes
    a default for an invalid stored value.
@@ -687,10 +689,10 @@ does not exist fails.
 
 All guarantees in this section assume a storage device that honors requests to flush data to it.
 
-Ordinary changes, which are observations, manual corrections, and holidays, are committed without forcing them to the
+Ordinary changes, which are observations, manual overrides, and holidays, are committed without forcing them to the
 storage device at each commit. A loss of power or a crash of the operating system can therefore discard ordinary changes
 committed since the database engine last forced its files to the device; the store then returns to one earlier committed
-state, in which recently added records may be absent and recently removed manual corrections or holidays may be present
+state, in which recently added records may be absent and recently removed manual overrides or holidays may be present
 again. This proposal does not bound the size of that window; it depends on the engine's schedule for forcing its files
 to the device. On Windows 11, a flush reaches the storage device (assumption A-6).
 
@@ -1059,15 +1061,15 @@ figures are estimates; neither has been measured.
 
 | ID   | Risk                                                                                                                                                                                                                  | Basis                                                                                                                      | Consequence                                                                                                                                                         | Mitigation                                                                                                                                                                                                                                    |
 |------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R-1  | An admission policy that is too broad produces office verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)).  | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office verdict permanently.                                                                           | Adapter exclusions, which match an adapter name or kind exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual corrections for affected dates; retained evidence to identify them. |
-| R-2  | An admission policy that is too narrow produces non-office verdicts for office connections.                                                                                                                           | The primary and search sources are distinct ([Section 2.4](#24-network-evidence)), and an office network need not assign its domain in both roles. | Office verdicts are under-counted permanently, so affected dates may fail to qualify.                                                                               | The proposed default admits both sources; manual corrections.                                                                                                                                                                                 |
+| R-1  | An admission policy that is too broad produces office verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)). | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office verdict permanently.                                                                           | Adapter exclusions, which match an adapter name or kind exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual overrides for affected dates; retained evidence to identify them. |
+| R-2  | An admission policy that is too narrow produces non-office verdicts for office connections.                                                                                                                           | The primary and search sources are distinct ([Section 2.4](#24-network-evidence)), and an office network need not assign its domain in both roles. | Office verdicts are under-counted permanently, so affected dates may fail to qualify.                                                                               | The proposed default admits both sources; manual overrides.                                                                                                                                                                                   |
 | R-3  | Retained evidence forms a location history that no operation removes.                                                                                                                                                 | [Section 15.2](#152-retained-data).                                                                                                              | Disclosure of the store or of a backup artifact exposes the user's movements.                                                                                       | Local storage only; the user chooses backup destinations; retention controls are open (Q-3).                                                                                                                                                  |
 | R-4  | A change to the matching rules made without a new version makes the audit record misleading.                                                                                                                          | [Section 6.4](#64-evidence-retained-for-audit) relies on the recorded version identifying the rules that produced each verdict.                               | An audit attributes a verdict to the wrong rules.                                                                                                                   | Every revision of the matching rules receives a distinct version, and every version in the record remains implemented.                                                                                                                        |
 | R-5  | The first invocation to open a restored store fails at once if another invocation is writing to the store, and fails after the bounded waiting time if another invocation reads it for longer than that time, because the switch into live mode requires exclusive access. This applies to reports as well. | Database engine source and experiment ([Section 13.3](#133-storage-facts)). | A report or sample fails after a restore.                                                                                                                           | [Section 9.5](#95-restoring-a-backup) requires that restores take place while no invocation runs; a later invocation succeeds.                                                                                                                                          |
-| R-6  | Ordinary changes can be lost on power loss or operating-system crash.                                                                                                                                                 | [Section 9.3](#93-durability).                                                                                                               | Recent observations, manual corrections, or holidays may be absent, and recently removed ones may reappear.                                                         | Accepted: the strongest durability is reserved for backup sequence numbers, where reuse would be harmful.                                                                                                                                     |
+| R-6  | Ordinary changes can be lost on power loss or operating-system crash.                                                                                                                                                 | [Section 9.3](#93-durability).                                                                                             | Recent observations, manual overrides, or holidays may be absent, and recently removed ones may reappear.                                                           | Accepted: the strongest durability is reserved for backup sequence numbers, where reuse would be harmful.                                                                                                                                     |
 | R-7  | Restoring a backup returns the backup sequence to an earlier number.                                                                                                                                                  | [Section 9.5](#95-restoring-a-backup).                                                                                                               | Backup sequence numbers issued after the restored artifact was taken can be issued again; artifact names remain distinct because they include the captured instant. | Documented restore procedure; a restore operation is open (Q-5).                                                                                                                                                                              |
 | R-8  | A later release that changes the structure of the store cannot open stores created by earlier releases, because Rollcall does not migrate stores (N-6).                                                               | [Section 9.2](#92-record-guarantees) item 5.                                                                                                        | Upgrading Rollcall can make an existing store unusable.                                                                                                             | The identity check reports the incompatibility without modifying the store; an explicit, user-invoked migration is open (Q-6).                                                                                                                |
-| R-9  | A scheduling facility that stops starting the sample operation produces no observations and no warning.                                                                                                               | Rollcall owns no schedule (N-1).                                                                                           | Affected dates other than weekday holidays are remote unless corrected.                                                                                             | Daily history shows dates with no observations; the user verifies the schedule.                                                                                                                                                               |
+| R-9  | A scheduling facility that stops starting the sample operation produces no observations and no warning.                                                                                                               | Rollcall owns no schedule (N-1).                                                                                           | Affected dates other than weekday holidays are remote unless overridden.                                                                                            | Daily history shows dates with no observations; the user verifies the schedule.                                                                                                                                                               |
 | R-10 | A relative path supplied with an invocation, such as a configuration document or a backup destination, resolves against the working directory of the invocation, which a scheduling facility may set differently from a terminal. | [Section 11.2](#112-rules) rule 4.                                                                                                       | Scheduled and interactive invocations read different configurations or write backups to different places.                                                       | Relative directories inside the configuration document resolve against the document's directory, and the default document is found beside the executable, so an invocation that supplies no relative path is unaffected. Recommend absolute paths on the command line. |
 
 ---
@@ -1081,7 +1083,7 @@ figures are estimates; neither has been measured.
 | **Other detection signals**: the name of the wireless network, the identity of the network gateway, or the range of the host's addresses. | A DNS suffix is present on both wired and wireless connections and is assigned by the office network's administrators. A wireless network name is absent on wired connections; a gateway identity requires reading address-resolution data; private address ranges are reused by home networks. Resolved names and address ranges remain reserved for future consideration (N-5). |
 | **A resident background service** that samples on a timer.                                                                                | It duplicates the host's scheduling facility and adds a long-running process with its own lifecycle and failure modes.                                                                                                                                                                                                                                                            |
 | **A separate database server.**                                                                                                           | One user on one host needs no server; an embedded engine provides the required transactions and consistency.                                                                                                                                                                                                                                                                      |
-| **Store daily assessments** alongside the evidence.                                                                                       | A change to the daily threshold, a manual correction, or a holiday would require recomputing stored assessments, which could then disagree with their inputs.                                                                                                                                                                                                                     |
+| **Store daily assessments** alongside the evidence.                                                                                       | A change to the daily threshold, a manual override, or a holiday would require recomputing stored assessments, which could then disagree with their inputs.                                                                                                                                                                                                                       |
 | **Back up by copying the database file directly.**                                                                                        | A direct copy can miss committed changes held in the companion files and can capture an inconsistent state.                                                                                                                                                                                                                                                                       |
 | **Treat the host's global search list as search candidates of every adapter.**                                                            | The global list is configured for the host rather than learned from the connected network, so it is present at every location; counting it would produce office verdicts wherever the host connects.                                                                                                                                                                              |
 

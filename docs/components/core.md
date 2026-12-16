@@ -1,6 +1,6 @@
 # Decision core
 
-The decision core (`crates/rollcall-core`) computes every conclusion Rollcall reaches—whether a network inspection matches the office, whether a day counts as in-person, and how far a quarter has progressed. It is pure business logic: it accepts values, returns values, and never touches the system clock, network, or disk.
+The decision core (`crates/rollcall-core`) computes every conclusion Rollcall reaches—whether a network inspection matches the office, whether a day counts as an office day, and how far a quarter has progressed. It is pure business logic: it accepts values, returns values, and never touches the system clock, network, or disk.
 
 ---
 
@@ -9,9 +9,9 @@ The decision core (`crates/rollcall-core`) computes every conclusion Rollcall re
 * **`config`**: Parses TOML configuration text into a validated `Configuration`, using `paths` to resolve directories.
 * **`detection`**: Defines the network `Snapshot`, the office `DetectionProfile`, and the `classify` function that compares them.
 * **`observation`**: Combines a timestamp, detection profile, and network inspection into a storable sample record.
-* **`attendance`**: Evaluates observations, manual corrections, and holidays to determine daily attendance status.
+* **`attendance`**: Evaluates observations, manual overrides, and holidays to determine daily attendance status.
 * **`report`**: Assembles output models for reporting operations (summaries and histories).
-* **`time`, `calendar`, & `backup`**: Provide shared domain primitives such as `CalendarDate`, `ManualCorrection`, and `BackupSequenceNumber`.
+* **`time`, `calendar`, & `backup`**: Provide shared domain primitives such as `CalendarDate`, `ManualOverride`, and `BackupSequenceNumber`.
 
 ---
 
@@ -40,9 +40,9 @@ Matching rules are versioned as submodules under `detection::rules` (starting wi
 
 1. `DayCounts::tally` aggregates a day's observations.
 2. `qualify` compares the office observation count against the daily threshold.
-3. `effective_attendance` combines the qualification result with any manual correction or holiday to determine final in-person status.
+3. `effective_attendance` combines the qualification result with any manual override or holiday to determine the final attendance status.
 
-Reports operate over a `RecordView`, which gathers all observations, corrections, and holidays within a date range. Records are linked strictly by date rather than foreign keys—observations are keyed by sequence number, while corrections and holidays are keyed by date and retain only their current state (no edit history).
+Reports operate over a `RecordView`, which gathers all observations, overrides, and holidays within a date range. Records are linked strictly by date rather than foreign keys—observations are keyed by sequence number, while overrides and holidays are keyed by date and retain only their current state (no edit history).
 
 > **Date Range Constraint:** The [time model](../technical-proposal.md#8-time-model) restricts dates to years `0000` through `9999` because persistence sorts dates lexicographically as `YYYY-MM-DD` strings, which only preserves chronological order for four-digit years.
 

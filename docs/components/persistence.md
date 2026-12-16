@@ -1,6 +1,6 @@
 # Persistence
 
-Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database and backups. All external access flows through a single `Store` type—the shell opens a `Store`, invokes domain methods (`append_observation`, `record_view`, `set_correction`, etc.), and closes it.
+Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database and backups. All external access flows through a single `Store` type—the shell opens a `Store`, invokes domain methods (`append_observation`, `record_view`, `set_override`, etc.), and closes it.
 
 * **Internal layout:** `schema` defines tables and triggers; `open` initializes connections; `codec` handles binary/text serialization; `observations`, `calendar`, `view`, and `backup` implement `Store` operations.
 * **Encapsulation:** Persistence bundles SQLite via `rusqlite` ([ADR 001](../decisions/001-rusqlite-chosen-for-persistence.md)) without exposing any `rusqlite` types in its public API. SQLite failures return structured error codes, while invariant violations caused by Rollcall bugs panic.
@@ -12,7 +12,7 @@ Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database a
 ## 1. Data Model & Immutability
 
 * **Append-only evidence:** Observations, snapshots, and detection profiles are immutable once written. Database triggers reject `UPDATE`, `DELETE`, and `INSERT OR REPLACE` statements (since SQLite does not fire `DELETE` triggers on replacement by default).
-* **Mutable state:** Manual corrections, holidays, and the last backup sequence number can be updated over time.
+* **Mutable state:** Manual overrides, holidays, and the last backup sequence number can be updated over time.
 * **Atomic observation writes:** `append_observation` runs inside a single transaction that resolves or inserts the detection profile, deduplicates or inserts the snapshot, inserts the observation, and queries back the day's observations for the core to tally.
 * **Sequence numbering:** Each observation receives `MAX(number) + 1`. Following a backup restore or power loss, the database reverts to an earlier state and may reissue previously used sequence numbers.
 * **Trigger optimization:** Once referenced by an observation, a detection profile cannot be modified. Storing the first observation number eligible to reference a profile bounds the trigger's scan range—cutting verification time on a one-year dataset from **154 ms** to **0.14 ms**.

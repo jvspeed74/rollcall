@@ -17,7 +17,7 @@ Every invocation executes five sequential stages inside `run`:
 5. **Operation execution (`ops`):** Dispatches the request to the appropriate handler module:
    * `ops::evidence` — `sample` and `diagnose`
    * `ops::reports` — quarter summaries and daily history
-   * `ops::calendar` — manual corrections and holidays
+   * `ops::calendar` — manual overrides and holidays
    * `ops::protection` — database backups
 
 > **Fail-Fast Guarantee:** Stages 1–4 never touch the system clock, network, or database. Invalid CLI arguments or broken configurations always fail cleanly without side effects.
