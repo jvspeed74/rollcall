@@ -156,8 +156,9 @@ program defect, an operating-system crash, or loss of power to the host.
 provides. An invocation captures at most one instant. Two captured instants are equal only if they are identical at that
 resolution.
 
-**Timezone rules.** The host's rules that assign to each instant the difference between local time and Coordinated
-Universal Time (UTC).
+**Timezone rules.** The rules that assign to each instant the difference between local time and Coordinated Universal
+Time (UTC) in the timezone to which the host is set. The host's setting selects the timezone; the rules themselves come
+from the timezone database built into Rollcall.
 
 **Offset.** The difference between local time and UTC that the timezone rules assign to the captured instant, to the
 second.
@@ -184,8 +185,8 @@ unique among the adapters of one host.
 `corp.example`, whose labels are `corp` and `example`.
 
 **DNS suffix.** A text that the operating system associates with an adapter for the purpose of name resolution. A DNS
-suffix is compared after one trailing dot, if present, is removed. A DNS suffix is **malformed** if, after that removal,
-it is not a domain name. An empty or malformed DNS suffix is retained as observed.
+suffix is compared after one trailing dot, if present, is removed. A DNS suffix is **malformed** if it is not valid
+UTF-16 or if, after that removal, it is not a domain name. An empty or malformed DNS suffix is retained as observed.
 
 **Suffix source.** The role in which the operating system reports a DNS suffix. There are two sources:
 
@@ -227,7 +228,8 @@ An empty or malformed DNS suffix matches no office pattern.
 
 - the set of **admitted suffix sources**; a candidate whose source is not admitted never matches;
 - a list of **adapter exclusions**; each exclusion names either an adapter name or an adapter kind, and excludes every
-  adapter whose name, or respectively kind, is exactly that text.
+  adapter whose name, or respectively kind, is exactly that text. The text must not be empty, because an empty text
+  would exclude every adapter whose name or kind is empty.
 
 **Classification.** The application of a pattern list and an admission policy to a snapshot. Classification examines the
 adapters in snapshot order and skips excluded adapters. Within each remaining adapter it examines the admitted suffix
@@ -277,8 +279,8 @@ a **weekend holiday** is a holiday that is a weekend date.
 **Attendance status.** Either **in-person** or **remote**, as applied to a date. It is distinct from the verdict of an
 observation, and a non-office verdict does not by itself make a date remote.
 
-**Manual correction.** A user-recorded attendance status for one date, with an optional free-text reason. A date has at
-most one manual correction.
+**Manual correction.** A user-recorded attendance status for one date, with an optional free-text reason. An empty
+reason is the same as no reason. A date has at most one manual correction.
 
 **Effective attendance.** The attendance status of a date, determined in this order of precedence:
 
@@ -469,7 +471,7 @@ Calendar management never alters an observation, and each of these operations ch
 
 | Operation  | Behavior                                                                                                                                                   | Result                                                     |
 |------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------|
-| **Backup** | Performs one backup into the configured backup directory, or into a destination directory supplied with the invocation. [Section 9.4](#94-backup-guarantees) states its guarantees. | The backup artifact's path and its backup sequence number. |
+| **Backup** | Performs one backup into the configured backup directory, or into a destination directory supplied with the invocation. The directory must exist. [Section 9.4](#94-backup-guarantees) states its guarantees. | The backup artifact's path and its backup sequence number. |
 
 ### 5.5 Resource access by operation
 
@@ -635,9 +637,14 @@ relative to the observations of the later date is not reported.
 
 ## 8. Time Model
 
-An invocation that needs the clock captures one instant and uses it throughout. The host's timezone rules determine the
-offset of that instant. An observation records the captured instant and its offset, and its local date is determined by
-them; one rule in the decision core defines that determination.
+An invocation that needs the clock captures one instant and uses it throughout. The timezone rules determine the offset
+of that instant. An observation records the captured instant and its offset, and its local date is determined by them;
+one rule in the decision core defines that determination. Because the timezone rules are built into Rollcall, the offset
+can differ from the time that the host displays when the host has received a rule change that the Rollcall build
+predates.
+
+Rollcall works with dates from 0000-01-01 through 9999-12-31. A date outside that range is invalid input, and an
+invocation that captures an instant whose local date lies outside it fails.
 
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
 before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
@@ -645,8 +652,9 @@ sets the `TZ` variable, which can name rules other than the host's setting, fail
 name is not a failure, provided its timezone rules yield an offset.
 
 Results that depend on the current date, such as the number of days left in a quarter, use the invocation's local date.
-Each backup artifact is named with its backup sequence number and the captured instant expressed in UTC, so that its
-name is unique and does not depend on the host's timezone.
+Each backup artifact is named with the captured instant, expressed in UTC to the whole second, and its backup sequence
+number, as in `rollcall-20251215T143005Z-42.sqlite3`, so that its name is unique and does not depend on the host's
+timezone.
 
 ---
 
@@ -658,7 +666,8 @@ The store is a single local database file, managed by an embedded database engin
 companion files that the engine maintains beside it. It holds observations, including their snapshots or inspection
 failures and their detection profiles; manual corrections; holidays; and the most recently reserved backup sequence
 number. The store must reside on a file system local to the host. Any operation that uses the store creates it, and the
-directory that contains it, when they do not exist.
+directory that contains it, when they do not exist. Rollcall creates no other directory: a backup into a directory that
+does not exist fails.
 
 ### 9.2 Record guarantees
 
@@ -694,11 +703,12 @@ A backup proceeds in a fixed order, and each step depends on the success of the 
 
 1. **Reserve.** Rollcall reserves the next backup sequence number and confirms that the reservation is durable.
 2. **Create.** Rollcall creates the destination file exclusively. If a file already exists at that path, the backup
-   fails and the existing file is left untouched. Where the platform allows, Rollcall confirms that the file into which
-   it copies is the file it created.
+   fails and the existing file is left untouched. If the file cannot be created for another reason, such as a missing
+   directory, the backup fails and no file is created. The reserved number is consumed in both cases. Where the platform
+   allows, Rollcall confirms that the file into which it copies is the file it created.
 3. **Copy.** Rollcall writes into the new file a consistent copy of the store that includes every change committed
-   before the copy began. The copy must open on its own, without the store's companion files. During the copy, the
-   database engine writes a temporary file beside the destination.
+   before the copy began. The copy must open on its own, without the store's companion files, and must pass the database
+   engine's full integrity check. During the copy, the database engine writes a temporary file beside the destination.
 4. **Release and report.** Rollcall closes every resource it holds and only then reports success with the backup
    artifact's path and backup sequence number.
 
@@ -711,23 +721,36 @@ flowchart TD
     success(["Success: path and backup sequence number"])
     noFile["Failure: no file created"]
     collision["Failure: existing file untouched, number consumed"]
+    notCreated["Failure: no file created, number consumed"]
     cleanup["Remove the file this backup created"]
     removed["Failure: number consumed"]
     residual["Failure: both causes and the remaining path reported"]
+    kept["Failure: file left in place, path and number reported"]
     reserve -->|" confirmed "| create
     reserve -->|" not confirmed "| noFile
     create -->|" created "| copy
     create -->|" path already exists "| collision
+    create -->|" creation failed "| notCreated
     copy -->|" complete "| release
     copy -->|" failed "| cleanup
+    copy -->|" file not confirmed as the one created "| kept
     cleanup -->|" removed "| removed
     cleanup -->|" removal failed "| residual
-    release --> success
+    release -->|" released "| success
+    release -->|" store did not close "| kept
 ```
 
 A reserved backup sequence number is never issued again by the same store, whether the backup succeeds, fails, or is
-interrupted; [Section 9.5](#95-restoring-a-backup) states the one exception. If a backup fails after creating its file, Rollcall attempts to
-remove that file and no other; if removal also fails, Rollcall reports both failures and the path of the remaining file.
+interrupted; [Section 9.5](#95-restoring-a-backup) states the one exception.
+
+If the copy fails, including by failing the integrity check, Rollcall attempts to remove the file it created and no
+other; if removal also fails, Rollcall reports both failures and the path of the remaining file. In two cases Rollcall
+leaves the file in place and reports a failure with its path and backup sequence number:
+
+- Rollcall cannot confirm that the file at the path is the one it created, so removing it could delete another program's
+  file;
+- the copy is complete, but the store does not close.
+
 Rollcall does not remove the temporary file that the database engine writes beside the destination. A reported success
 does not guarantee that the backup artifact itself survives a loss of power that follows immediately. Backup sequence
 numbers order reservations; when backups overlap, they do not order backup artifacts by the freshness of their contents.
@@ -808,29 +831,55 @@ the file `rollcall.toml` in the directory that holds the running Rollcall execut
 invocation fails and reports the path it checked; Rollcall looks in no other place. The document is TOML. The
 configuration has three parts.
 
-| Part                   | Setting                 | Constraint                        | Default                               |
-|------------------------|-------------------------|-----------------------------------|---------------------------------------|
-| **Reporting policy**   | Quarterly quota         | An integer from 0 through 92      | None; required                        |
-|                        | Daily threshold         | An integer of at least 1          | None; required                        |
-| **Detection settings** | Pattern list            | At least one valid office pattern | None; required                        |
-|                        | Admitted suffix sources | At least one suffix source        | Primary and search (provisional, Q-1) |
-|                        | Adapter exclusions      | Any number, including none        | None                                  |
-| **Location settings**  | Store directory         | A directory                       | None; required                        |
-|                        | Backup directory        | A directory                       | None; required                        |
+| Part                   | Setting                 | Key                            | Constraint                            | Default                               |
+|------------------------|-------------------------|--------------------------------|---------------------------------------|---------------------------------------|
+| **Reporting policy**   | Quarterly quota         | `reporting.quarterly_quota`    | An integer from 0 through 92          | None; required                        |
+|                        | Daily threshold         | `reporting.daily_threshold`    | An integer from 1 through 4,294,967,295 | None; required                      |
+| **Detection settings** | Pattern list            | `detection.patterns`           | At least one valid office pattern     | None; required                        |
+|                        | Admitted suffix sources | `detection.admitted_sources`   | At least one suffix source            | Primary and search (provisional, Q-1) |
+|                        | Adapter exclusions      | `detection.adapter_exclusions` | Any number; each a nonempty `name` or `kind` | None                                  |
+| **Location settings**  | Store directory         | `locations.store_directory`    | A directory                           | None; required                        |
+|                        | Backup directory        | `locations.backup_directory`   | A directory                           | None; required                        |
+
+```toml
+[reporting]
+quarterly_quota = 13
+daily_threshold = 2
+
+[detection]
+patterns = ["corp.example", "*.corp.example"]
+admitted_sources = ["primary", "search"]
+adapter_exclusions = [{ name = "VPN" }, { kind = "Example Tunnel Adapter" }]
+
+[locations]
+store_directory = 'data'
+backup_directory = '~\backup'
+```
 
 A backup invocation may supply its own destination directory, which applies to that invocation only.
 
 ### 11.2 Rules
 
 1. **Validated before use.** Every setting is validated before the invocation touches the clock, the network, or the
-   store, including settings that the requested operation does not use.
+   store, including settings that the requested operation does not use. A validation failure reports every violation in
+   the document, not only the first. A document that is not valid TOML is one failure.
 2. **Fixed per invocation.** The configuration is read once per invocation and does not change during it.
 3. **Unrecognized settings are rejected** (provisional, Q-4). A setting that Rollcall does not define causes a
    validation failure, so that a misspelled setting cannot silently leave its intended value at a default.
 4. **Directories resolve once.** A directory setting may begin with a reference to the user's profile directory. A
    relative directory in the configuration document resolves against the directory that holds the document; a
    relative path supplied with the invocation resolves against the working directory in which the invocation started.
-   Each invocation resolves its directories once and never falls back to a different location if access fails.
+   Each invocation resolves its directories once and never falls back to a different location if access fails. The
+   following rules apply to both directory settings and to a backup destination supplied with the invocation:
+   - The reference to the profile directory is `~` or `%USERPROFILE%`, in any letter case, at the start of the text and
+     followed by `\` or `/` and a relative path. A reference with no separator and path after it, such as `~` or
+     `~user`, is rejected, and so is any reference when no absolute profile directory is known.
+   - No other variable is expanded. A text that contains any other `%…%` token is rejected, and the failure names the two
+     recognized references.
+   - An empty text, a root-relative path (`\dir`), a drive-relative path (`C:dir`), and a device path (beginning with
+     `\\.\`) are rejected.
+   - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
+     for the store directory, also when the setting becomes one by resolving against a network directory.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
@@ -874,7 +923,8 @@ fails the build, and a declared dependency that violates these rules is visible 
 ### 12.3 Rationale
 
 1. Every rule that produces a conclusion lives in the decision core, so it contains no operating-system-specific code
-   and can be tested on any development computer without a network or a database.
+   and can be tested on any development computer without a network or a database. The one exception is the resolution of
+   directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.
 2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
    can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
 3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
@@ -1052,13 +1102,16 @@ figures are estimates; neither has been measured.
 
 ## 19. Deferred to Detailed Design
 
-The following matters are outside the scope of this proposal and will be settled in detailed design:
+This proposal does not settle the following matters. Each has one owner:
 
-- the representation of records in the store, and the store's structure;
-- the internal structure of each component and the interfaces between components;
-- the classification of failures, their presentation, and the program's exit statuses;
-- the command-line syntax, the format of results, and the defaults of operation inputs;
-- the bounded waiting time for store access;
-- the selection of libraries;
-- the testing strategy;
-- the delivery plan and its milestones.
+| Matter                                                                    | Owner                                                                        |
+|---------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| The representation of records in the store, and the store's structure     | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs` |
+| The bounded waiting time for store access                                 | [Persistence](components/persistence.md#4-concurrency--timeout-budgeting)          |
+| The internal structure of each component and the interfaces between them  | The code; the reasons are in [`components/`](components/)                    |
+| The command-line syntax and the defaults of operation inputs              | `crates/rollcall/src/cli.rs`; [Invocation shell](components/shell.md)        |
+| The classification of failures                                            | `StoreError`, `BackupError`, and `InvocationError` in the code               |
+| The presentation of failures, the format of results, and the exit statuses | Undecided; [Invocation shell](components/shell.md) owns the reasons once they are decided |
+| The delivery plan                                                         | Kept outside the repository                                                  |
+| The selection of libraries, and the form of distribution                  | [`decisions/`](decisions/)                                                   |
+| The testing strategy                                                      | [Testing](testing.md)                                                        |

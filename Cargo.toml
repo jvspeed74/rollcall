@@ -10,7 +10,13 @@ publish = false
 [workspace.dependencies]
 clap = { version = "4.6.9", features = ["derive"] }
 thiserror = "2.0.21"
-jiff = "1.0.1"
+# Without the `tzdb-zoneinfo` and `tzdb-concatenated` default features, which load timezone rules from disk. With them,
+# the `TZDIR` environment variable replaces the embedded rules and changes the offsets that are stored.
+jiff = { version = "1.0.1", default-features = false, features = [
+    "std",
+    "tz-system",
+    "tzdb-bundle-platform",
+] }
 serde_json = "1.0.157"
 toml = "1.2.3"
 tempfile = "3.27.0"

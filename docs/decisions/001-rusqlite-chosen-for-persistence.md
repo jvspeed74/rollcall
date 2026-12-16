@@ -16,13 +16,13 @@ as a transaction that requests write access at its start
 ([§9.3](../technical-proposal.md#93-durability)), copy the store into a standalone backup artifact
 ([§9.4](../technical-proposal.md#94-backup-guarantees)), and run on a pinned engine version
 ([§12.4](../technical-proposal.md#124-technology-choices)). Within an invocation, work is sequential
-([§12.3](../technical-proposal.md#123-rationale) item 5), and `rollcall-persistence` forbids `unsafe` code
-([codebase-design §3.3](../codebase-design.md#33-rollcall-persistence)).
+([§12.3](../technical-proposal.md#123-rationale) item 5), and only network inspection may contain `unsafe` code
+([§12.1](../technical-proposal.md#121-components)).
 
 Which Rust SQLite client should `rollcall-persistence` use?
 
 The decision covers the client crate, its version pin, and whether the crate runs an async runtime. It does not cover
-the schema, connection settings, or the backup mechanism; [store-design](../store-design.md) records those.
+the schema, connection settings, or the backup mechanism; [persistence](../components/persistence.md) records those.
 
 ## Considered Options
 
@@ -77,24 +77,24 @@ The choice fixes the following:
 * Good, because persistence runs on the invocation's thread, so §12.3 item 5 holds without qualification.
 * Good, because a transaction dropped during a panic rolls back before the drop returns, so the write lock is not
   held while the invocation ends.
-* Good, because the engine version matches the one on which [store-design](../store-design.md) recorded its
+* Good, because the engine version matches the one on which [persistence](../components/persistence.md) recorded its
   executed results.
 * Good, because the lockfile grows by 22 packages rather than 108–149.
 * Good, because the online backup API remains available without `unsafe` code. The current design uses `VACUUM INTO`
-  instead ([store-design §9](../store-design.md#9-backup)).
+  instead ([persistence](../components/persistence.md#6-backup-workflow)).
 * Bad, because no SQL is checked at build time. A malformed statement or a column-type mismatch surfaces only when a
   test runs it, so every statement needs a test against a real store.
 * Bad, because the result-decoding code is handwritten for each query, and every decode must also pass core
   validation ([§9.2](../technical-proposal.md#92-record-guarantees) item 4).
 * Neutral, because the busy timeout still applies per statement under either client. The invocation deadline of
-  [store-design §7.2](../store-design.md#72-bounded-wait-d12) is needed either way.
+  [persistence](../components/persistence.md#4-concurrency--timeout-budgeting) is needed either way.
 
 ### Confirmation
 
 Compliance is checked by:
 
 * review, which rejects `sqlx`, `tokio`, `async-std`, `smol`, and `rayon` anywhere in the workspace, and
-  `rusqlite` outside `rollcall-persistence` ([test-plan §8.3](../test-plan.md#83-dependency-edge-check-s2));
+  `rusqlite` outside `rollcall-persistence`;
 * `cargo tree -i libsqlite3-sys --locked`, which must show exactly version 0.41.0;
 * the source of the pinned rusqlite, where `Drop` runs ROLLBACK before it returns (`transaction.rs:241-245`), so a
   dropped transaction releases its write lock at once. The `=0.44.0` pin keeps that source fixed.
