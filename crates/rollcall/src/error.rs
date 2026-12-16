@@ -47,7 +47,7 @@ pub enum InvocationError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Backup(#[from] BackupError),
-    #[error("the TZ environment variable is set; remove it (D16)")]
+    #[error("the TZ environment variable is set; remove it")]
     TzSet,
     #[error(
         "the diagnosis failed at inspection step {}{}",
