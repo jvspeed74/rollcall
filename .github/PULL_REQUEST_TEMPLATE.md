@@ -8,7 +8,7 @@
 <!-- Read order, marking mechanical hunks as skippable. Then the points that need scrutiny, each with falsifiers. -->
 
 ## Test plan
-- [ ] No comment names a document identifier: `rg -n '//.*(\b[A-Z]{1,2}-?[0-9]+\b|§|Section [0-9]|docs/)' crates` prints nothing
+- [ ] No comment names a document identifier, such as a decision number, a section number, or a path under `docs/`
 - [ ] 
 
 ## Merge notes
