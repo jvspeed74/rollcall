@@ -1,30 +1,30 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
-use rollcall_core::calendar::{CorrectionBounds, ManualCorrection};
+use rollcall_core::calendar::{ManualOverride, OverrideBounds};
 use rollcall_core::time::CalendarDate;
 use rollcall_persistence::Store;
 
 use crate::Report;
 use crate::error::InvocationError;
 
-pub(crate) fn set_correction(
+pub(crate) fn set_override(
     store: &mut Store,
     date: CalendarDate,
-    correction: &ManualCorrection,
+    manual_override: &ManualOverride,
 ) -> Result<Report, InvocationError> {
     todo!()
 }
 
-pub(crate) fn remove_correction(
+pub(crate) fn remove_override(
     store: &mut Store,
     date: CalendarDate,
 ) -> Result<Report, InvocationError> {
     todo!()
 }
 
-pub(crate) fn list_corrections(
+pub(crate) fn list_overrides(
     store: &mut Store,
-    bounds: CorrectionBounds,
+    bounds: OverrideBounds,
 ) -> Result<Report, InvocationError> {
     todo!()
 }

@@ -9,16 +9,16 @@ use crate::attendance::effective::AttendanceStatus;
 use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CorrectionReason(String);
+pub struct OverrideReason(String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("a correction reason is empty")]
+#[error("an override reason is empty")]
 pub struct EmptyReason;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManualCorrection {
+pub struct ManualOverride {
     status: AttendanceStatus,
-    reason: Option<CorrectionReason>,
+    reason: Option<OverrideReason>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +28,7 @@ pub struct DateRange {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CorrectionBounds {
+pub struct OverrideBounds {
     from: Option<CalendarDate>,
     to: Option<CalendarDate>,
 }
@@ -52,7 +52,7 @@ pub fn parse_date(text: &str) -> Result<CalendarDate, InvalidDate> {
     todo!()
 }
 
-impl CorrectionReason {
+impl OverrideReason {
     pub fn new(text: String) -> Result<Self, EmptyReason> {
         todo!()
     }
@@ -68,9 +68,9 @@ impl CorrectionReason {
     }
 }
 
-impl ManualCorrection {
+impl ManualOverride {
     #[must_use]
-    pub fn new(status: AttendanceStatus, reason: Option<CorrectionReason>) -> Self {
+    pub fn new(status: AttendanceStatus, reason: Option<OverrideReason>) -> Self {
         todo!()
     }
 
@@ -80,7 +80,7 @@ impl ManualCorrection {
     }
 
     #[must_use]
-    pub fn reason(&self) -> Option<&CorrectionReason> {
+    pub fn reason(&self) -> Option<&OverrideReason> {
         self.reason.as_ref()
     }
 }
@@ -101,7 +101,7 @@ impl DateRange {
     }
 }
 
-impl CorrectionBounds {
+impl OverrideBounds {
     pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
         todo!()
     }
@@ -122,7 +122,7 @@ impl CorrectionBounds {
     }
 }
 
-impl From<DateRange> for CorrectionBounds {
+impl From<DateRange> for OverrideBounds {
     fn from(range: DateRange) -> Self {
         todo!()
     }
@@ -181,23 +181,23 @@ mod tests {
 
     #[test]
     #[ignore = "scaffold"]
-    fn correction_bounds_rejects_inverted() {
-        assert!(CorrectionBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
-        assert!(CorrectionBounds::new(Some(day(2026, 12, 11)), None).is_ok());
-        assert!(CorrectionBounds::new(None, None).is_ok());
+    fn override_bounds_rejects_inverted() {
+        assert!(OverrideBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
+        assert!(OverrideBounds::new(Some(day(2026, 12, 11)), None).is_ok());
+        assert!(OverrideBounds::new(None, None).is_ok());
     }
 
     #[test]
     #[ignore = "scaffold"]
-    fn correction_reason_rejects_empty() {
-        assert_eq!(CorrectionReason::new(String::new()), Err(EmptyReason));
-        assert!(CorrectionReason::new("sick".to_owned()).is_ok());
+    fn override_reason_rejects_empty() {
+        assert_eq!(OverrideReason::new(String::new()), Err(EmptyReason));
+        assert!(OverrideReason::new("sick".to_owned()).is_ok());
     }
 
     #[test]
     #[ignore = "scaffold"]
-    fn correction_reason_empty_input_is_absent() {
-        assert_eq!(CorrectionReason::from_input(String::new()), None);
-        assert!(CorrectionReason::from_input("sick".to_owned()).is_some());
+    fn override_reason_empty_input_is_absent() {
+        assert_eq!(OverrideReason::from_input(String::new()), None);
+        assert!(OverrideReason::from_input("sick".to_owned()).is_some());
     }
 }

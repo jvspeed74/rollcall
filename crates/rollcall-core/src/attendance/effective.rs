@@ -1,7 +1,7 @@
 #![expect(unused_variables, reason = "scaffold")]
 
 use crate::attendance::qualification::DailyQualification;
-use crate::calendar::ManualCorrection;
+use crate::calendar::ManualOverride;
 use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +26,7 @@ impl HolidayStatus {
 
 #[must_use]
 pub fn effective_attendance(
-    correction: Option<&ManualCorrection>,
+    manual_override: Option<&ManualOverride>,
     holiday: HolidayStatus,
     qualification: DailyQualification,
 ) -> AttendanceStatus {

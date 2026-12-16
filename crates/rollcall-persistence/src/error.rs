@@ -166,9 +166,9 @@ pub struct StoredText(Box<[u8]>);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoredRecord {
-    ManualCorrection {
+    ManualOverride {
         date: StoredText,
-        attribute: CorrectionAttribute,
+        attribute: OverrideAttribute,
     },
     Holiday {
         date: StoredText,
@@ -188,7 +188,7 @@ pub enum StoredRecord {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CorrectionAttribute {
+pub enum OverrideAttribute {
     Date,
     Status,
     Reason,

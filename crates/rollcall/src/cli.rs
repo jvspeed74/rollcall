@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use rollcall_core::calendar::{CorrectionBounds, DateRange, ManualCorrection};
+use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
 use rollcall_core::paths::{BackupDirectory, HostPaths};
 use rollcall_core::time::CalendarDate;
 
@@ -30,7 +30,7 @@ pub enum Command {
         to: String,
     },
     #[command(subcommand)]
-    Override(CorrectionCommand),
+    Override(OverrideCommand),
     #[command(subcommand)]
     Holiday(HolidayCommand),
     Backup {
@@ -40,7 +40,7 @@ pub enum Command {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CorrectionCommand {
+pub enum OverrideCommand {
     Set {
         date: String,
         status: StatusArgument,
@@ -77,9 +77,9 @@ pub enum OperationRequest {
     Diagnose,
     QuarterSummary(CalendarDate),
     DailyHistory(DateRange),
-    SetCorrection(CalendarDate, ManualCorrection),
-    RemoveCorrection(CalendarDate),
-    ListCorrections(CorrectionBounds),
+    SetOverride(CalendarDate, ManualOverride),
+    RemoveOverride(CalendarDate),
+    ListOverrides(OverrideBounds),
     AddHoliday(CalendarDate),
     RemoveHoliday(CalendarDate),
     ListHolidays,

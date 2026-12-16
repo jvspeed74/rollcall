@@ -13,7 +13,7 @@ use crate::attendance::qualification::{DailyQualification, DayCounts};
 use crate::attendance::quarter::Quarter;
 use crate::attendance::view::RecordView;
 use crate::backup::BackupSequenceNumber;
-use crate::calendar::ManualCorrection;
+use crate::calendar::ManualOverride;
 use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
 use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
 use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
@@ -22,8 +22,8 @@ use crate::observation::{NewObservation, ObservationNumber};
 use crate::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CorrectionList {
-    corrections: BTreeMap<CalendarDate, ManualCorrection>,
+pub struct OverrideList {
+    overrides: BTreeMap<CalendarDate, ManualOverride>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,8 +31,8 @@ pub struct HolidayList {
     dates: BTreeSet<CalendarDate>,
 }
 
-impl From<BTreeMap<CalendarDate, ManualCorrection>> for CorrectionList {
-    fn from(corrections: BTreeMap<CalendarDate, ManualCorrection>) -> Self {
+impl From<BTreeMap<CalendarDate, ManualOverride>> for OverrideList {
+    fn from(overrides: BTreeMap<CalendarDate, ManualOverride>) -> Self {
         todo!()
     }
 }
@@ -43,19 +43,19 @@ impl From<BTreeSet<CalendarDate>> for HolidayList {
     }
 }
 
-impl CorrectionList {
+impl OverrideList {
     pub fn iter(
         &self,
-    ) -> impl DoubleEndedIterator<Item = (CalendarDate, &ManualCorrection)> + ExactSizeIterator + '_
+    ) -> impl DoubleEndedIterator<Item = (CalendarDate, &ManualOverride)> + ExactSizeIterator + '_
     {
-        self.corrections
+        self.overrides
             .iter()
-            .map(|(date, correction)| (*date, correction))
+            .map(|(date, manual_override)| (*date, manual_override))
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.corrections.is_empty()
+        self.overrides.is_empty()
     }
 }
 
@@ -270,7 +270,7 @@ pub struct DayEntry {
     date: CalendarDate,
     attendance: AttendanceStatus,
     holiday: HolidayStatus,
-    correction: Option<ManualCorrection>,
+    manual_override: Option<ManualOverride>,
     regressions: Vec<ObservationNumber>,
 }
 
@@ -301,8 +301,8 @@ impl DayEntry {
     }
 
     #[must_use]
-    pub fn correction(&self) -> Option<&ManualCorrection> {
-        self.correction.as_ref()
+    pub fn manual_override(&self) -> Option<&ManualOverride> {
+        self.manual_override.as_ref()
     }
 
     #[must_use]

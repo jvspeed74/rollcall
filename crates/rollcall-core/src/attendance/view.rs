@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::attendance::effective::HolidayStatus;
-use crate::calendar::{DateRange, ManualCorrection};
+use crate::calendar::{DateRange, ManualOverride};
 use crate::observation::ObservationHeader;
 use crate::time::CalendarDate;
 
@@ -11,7 +11,7 @@ use crate::time::CalendarDate;
 pub struct RecordView {
     range: DateRange,
     headers: Vec<ObservationHeader>,
-    corrections: BTreeMap<CalendarDate, ManualCorrection>,
+    overrides: BTreeMap<CalendarDate, ManualOverride>,
     holidays: BTreeSet<CalendarDate>,
 }
 
@@ -20,7 +20,7 @@ impl RecordView {
     pub fn new(
         range: DateRange,
         headers: Vec<ObservationHeader>,
-        corrections: BTreeMap<CalendarDate, ManualCorrection>,
+        overrides: BTreeMap<CalendarDate, ManualOverride>,
         holidays: BTreeSet<CalendarDate>,
     ) -> Self {
         todo!()
@@ -42,7 +42,7 @@ impl RecordView {
     }
 
     #[must_use]
-    pub fn correction(&self, date: CalendarDate) -> Option<&ManualCorrection> {
-        self.corrections.get(&date)
+    pub fn manual_override(&self, date: CalendarDate) -> Option<&ManualOverride> {
+        self.overrides.get(&date)
     }
 }
