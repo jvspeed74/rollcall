@@ -400,7 +400,7 @@ Invalid patterns, each rejected by validation:
 - the empty text.
 
 `corp`, `my-corp.example`, `host1.example`, and `ß.example` are accepted.
-`pattern_list_new_reports_every_invalid_pattern` pins that one failure names every rejected text.
+`parse_reports_every_invalid_pattern` pins that one failure names every rejected text with its defect.
 
 Classification tests:
 
