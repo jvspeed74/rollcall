@@ -21,8 +21,9 @@ permanent. Three further constraints apply:
 * Only network inspection may use `unsafe` code ([§12.1](../technical-proposal.md#121-components)).
 
 The core's record types use jiff: `RecordedInstant` holds a `jiff::Timestamp` and a `jiff::tz::Offset`, and dates are
-`jiff::civil::Date` ([codebase-design §3.1](../codebase-design.md#31-rollcall-core)). Two jiff functions depart from
-§2.3 ([codebase-design §8](../codebase-design.md#8-objections-to-the-proposals-architecture) objection 1):
+`CalendarDate`, a range-checked `jiff::civil::Date` ([codebase-design §3.1](../codebase-design.md#31-rollcall-core)).
+Two jiff functions depart from §2.3
+([codebase-design §8](../codebase-design.md#8-objections-to-the-proposals-architecture) objection 1):
 
 * `TimeZone::system()` falls back to `Etc/Unknown` when it cannot determine the timezone;
 * `TimeZone::try_system()` reads the `TZ` environment variable before the Windows timezone setting, and `TZ` can

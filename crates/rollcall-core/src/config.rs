@@ -1,0 +1,491 @@
+mod document;
+
+use std::num::NonZeroU32;
+
+use crate::detection::profile::DetectionProfile;
+use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
+
+/// The number of in-person days required to have in every quarter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct QuarterlyQuota(u8);
+
+/// The number of office observations a date needs to qualify.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DailyThreshold(NonZeroU32);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ReportingPolicy {
+    quarterly_quota: QuarterlyQuota,
+    daily_threshold: DailyThreshold,
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ValueError {
+    #[error("quarterly quota must be from 0 to 92, got {0}")]
+    QuotaOutOfRange(i64),
+    #[error("daily threshold must be from 1 to 4294967295, got {0}")]
+    ThresholdOutOfRange(i64),
+}
+
+impl QuarterlyQuota {
+    #[must_use]
+    pub fn get(self) -> u8 {
+        self.0
+    }
+
+    /// # Errors
+    ///
+    /// Returns `ValueError::QuotaOutOfRange` if `quota` is not from 0 to 92.
+    pub fn new(quota: i64) -> Result<Self, ValueError> {
+        // using `as u8` would return bad values
+        let quota_u8 = u8::try_from(quota).map_err(|_| ValueError::QuotaOutOfRange(quota))?;
+        if !(0..=92).contains(&quota_u8) {
+            return Err(ValueError::QuotaOutOfRange(quota));
+        }
+
+        Ok(Self(quota_u8))
+    }
+}
+
+impl DailyThreshold {
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0.get()
+    }
+
+    /// # Errors
+    ///
+    /// Returns `ValueError::ThresholdOutOfRange` if `threshold` is not from 1 to `u32::MAX`.
+    pub fn new(threshold: i64) -> Result<Self, ValueError> {
+        // using `as u32` would return bad values
+        let threshold_u32 =
+            u32::try_from(threshold).map_err(|_| ValueError::ThresholdOutOfRange(threshold))?;
+        let threshold_nzu32 = NonZeroU32::try_from(threshold_u32)
+            .map_err(|_| ValueError::ThresholdOutOfRange(threshold))?;
+
+        Ok(Self(threshold_nzu32))
+    }
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
+#[derive(Debug)]
+pub struct ResolvedLocations {
+    store: StoreDirectory,
+    backup: BackupDirectory,
+}
+
+/// A configuration document that passed validation.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
+#[derive(Debug)]
+pub struct Configuration {
+    policy: ReportingPolicy,
+    detection: DetectionProfile,
+    locations: ResolvedLocations,
+}
+
+/// One rejected setting.
+///
+/// `setting` is `table.key`, or the bare name of a rejected table or top-level key. For an entry
+/// of an array, it begins with `table.key`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingViolation {
+    pub setting: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ConfigError {
+    #[error("the configuration document is not valid TOML: {reason}")]
+    Malformed { reason: String },
+    #[error("the configuration has {} invalid settings", .0.len())]
+    Invalid(Vec<SettingViolation>),
+}
+
+impl ReportingPolicy {
+    #[must_use]
+    pub fn new(quarterly_quota: QuarterlyQuota, daily_threshold: DailyThreshold) -> Self {
+        Self {
+            quarterly_quota,
+            daily_threshold,
+        }
+    }
+
+    #[must_use]
+    pub fn quarterly_quota(self) -> QuarterlyQuota {
+        self.quarterly_quota
+    }
+
+    #[must_use]
+    pub fn daily_threshold(self) -> DailyThreshold {
+        self.daily_threshold
+    }
+}
+
+impl Configuration {
+    #[must_use]
+    pub fn policy(&self) -> ReportingPolicy {
+        self.policy
+    }
+
+    #[must_use]
+    pub fn detection(&self) -> &DetectionProfile {
+        &self.detection
+    }
+}
+
+/// Parses the TOML document and validates every setting.
+///
+/// # Errors
+///
+/// Returns [`ConfigError::Malformed`] for text that is not TOML, and otherwise
+/// [`ConfigError::Invalid`] listing every violation (D3).
+#[expect(unused_variables, reason = "scaffold")]
+pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration, ConfigError> {
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::detection::profile::DetectionSettings;
+    use crate::detection::rules::CURRENT;
+    use crate::detection::snapshot::SuffixSource;
+    use std::path::Path;
+
+    use proptest::prelude::*;
+    use proptest::prop_oneof;
+
+    const MAX_THRESHOLD: i64 = u32::MAX as i64;
+
+    // Random sampling does not guarantee the edges, so they are listed here.
+    #[test]
+    fn quarterly_quota_new_checks_the_boundaries() {
+        assert!(QuarterlyQuota::new(0).is_ok());
+        assert!(QuarterlyQuota::new(92).is_ok());
+        for input in [-1, 93] {
+            assert_eq!(
+                QuarterlyQuota::new(input),
+                Err(ValueError::QuotaOutOfRange(input))
+            );
+        }
+    }
+
+    #[test]
+    fn daily_threshold_new_checks_the_boundaries() {
+        assert!(DailyThreshold::new(1).is_ok());
+        assert!(DailyThreshold::new(MAX_THRESHOLD).is_ok());
+        for input in [0, MAX_THRESHOLD + 1] {
+            assert_eq!(
+                DailyThreshold::new(input),
+                Err(ValueError::ThresholdOutOfRange(input))
+            );
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn quarterly_quota_new_keeps_values_in_range(input in 0..=92_i64) {
+            let quota = QuarterlyQuota::new(input);
+            prop_assert_eq!(quota.map(|q| i64::from(q.0)), Ok(input));
+        }
+
+        #[test]
+        fn quarterly_quota_new_rejects_values_out_of_range(
+            input in prop_oneof![i64::MIN..0, 93..=i64::MAX]
+        ) {
+            prop_assert_eq!(
+                QuarterlyQuota::new(input),
+                Err(ValueError::QuotaOutOfRange(input))
+            );
+        }
+
+        #[test]
+        fn daily_threshold_new_keeps_values_in_range(input in 1..=MAX_THRESHOLD) {
+            let threshold = DailyThreshold::new(input);
+            prop_assert_eq!(threshold.map(|t| i64::from(t.0.get())), Ok(input));
+        }
+
+        #[test]
+        fn daily_threshold_new_rejects_values_out_of_range(
+            input in prop_oneof![i64::MIN..1, MAX_THRESHOLD + 1..=i64::MAX]
+        ) {
+            prop_assert_eq!(
+                DailyThreshold::new(input),
+                Err(ValueError::ThresholdOutOfRange(input))
+            );
+        }
+    }
+
+    const VALID: &str = r#"
+[reporting]
+quarterly_quota = 13
+daily_threshold = 2
+
+[detection]
+patterns = ["corp.example"]
+admitted_sources = ["primary", "search"]
+adapter_exclusions = [{ name = "VPN" }]
+
+[locations]
+store_directory = 'data'
+backup_directory = 'backup'
+"#;
+
+    fn host() -> HostPaths {
+        HostPaths {
+            config_dir: r"C:\config".into(),
+            working_dir: r"C:\work".into(),
+            profile_dir: Some(r"C:\Users\me".into()),
+        }
+    }
+
+    /// `VALID` with the line that sets `key` replaced by `line`.
+    fn with_line(key: &str, line: &str) -> String {
+        VALID
+            .lines()
+            .map(|original| {
+                if original.starts_with(key) {
+                    line
+                } else {
+                    original
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The names of the violated settings, sorted: D3 fixes no order.
+    fn violated_settings_for(text: &str, host: &HostPaths) -> Vec<String> {
+        let Err(ConfigError::Invalid(violations)) = parse_and_validate(text, host) else {
+            panic!("expected invalid settings for {text}");
+        };
+        let mut settings: Vec<String> = violations.into_iter().map(|v| v.setting).collect();
+        settings.sort();
+        settings
+    }
+
+    fn violated_settings(text: &str) -> Vec<String> {
+        violated_settings_for(text, &host())
+    }
+
+    fn assert_violates(key: &str, line: &str, setting: &str) {
+        assert_eq!(
+            violated_settings(&with_line(key, line)),
+            [setting],
+            "{line}"
+        );
+    }
+
+    /// Every violation is at or inside `setting`; the exact count and suffix are not fixed.
+    fn assert_violates_within(key: &str, line: &str, setting: &str) {
+        let settings = violated_settings(&with_line(key, line));
+        assert!(!settings.is_empty(), "{line}");
+        assert!(
+            settings.iter().all(|s| s.starts_with(setting)),
+            "{line}: {settings:?}"
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_accepts_the_quota_bounds() {
+        for line in ["quarterly_quota = 0", "quarterly_quota = 92"] {
+            let text = with_line("quarterly_quota", line);
+            assert!(parse_and_validate(&text, &host()).is_ok(), "{line}");
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_rejects_out_of_range_policy_values() {
+        assert_violates(
+            "quarterly_quota",
+            "quarterly_quota = 93",
+            "reporting.quarterly_quota",
+        );
+        assert_violates(
+            "daily_threshold",
+            "daily_threshold = 0",
+            "reporting.daily_threshold",
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_requires_each_required_setting() {
+        for (key, setting) in [
+            ("quarterly_quota", "reporting.quarterly_quota"),
+            ("daily_threshold", "reporting.daily_threshold"),
+            ("patterns", "detection.patterns"),
+            ("store_directory", "locations.store_directory"),
+            ("backup_directory", "locations.backup_directory"),
+        ] {
+            assert_violates(key, "", setting);
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_the_settings_of_a_missing_table() {
+        let text = &VALID[..VALID.find("[locations]").unwrap()];
+        assert_eq!(
+            violated_settings(text),
+            ["locations.backup_directory", "locations.store_directory"]
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_defaults_to_both_sources_and_no_exclusions() {
+        let text: String = VALID
+            .lines()
+            .filter(|line| {
+                !line.starts_with("admitted_sources") && !line.starts_with("adapter_exclusions")
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let configuration = parse_and_validate(&text, &host()).unwrap();
+        let settings = DetectionSettings {
+            patterns: vec!["corp.example".to_owned()],
+            sources: vec![SuffixSource::Primary, SuffixSource::Search],
+            exclusions: Vec::new(),
+        };
+        let expected = DetectionProfile::parse(CURRENT, settings).unwrap();
+        assert_eq!(configuration.detection, expected);
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_rejects_empty_detection_settings() {
+        assert_violates("patterns", "patterns = []", "detection.patterns");
+        assert_violates(
+            "admitted_sources",
+            "admitted_sources = []",
+            "detection.admitted_sources",
+        );
+        assert_violates_within(
+            "adapter_exclusions",
+            r#"adapter_exclusions = [{ name = "" }]"#,
+            "detection.adapter_exclusions",
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_rejects_invalid_list_entries() {
+        for (key, line) in [
+            ("patterns", r#"patterns = ["a..example"]"#),
+            ("patterns", "patterns = [1]"),
+            ("admitted_sources", r#"admitted_sources = ["primry"]"#),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ kind = "" }]"#,
+            ),
+            ("adapter_exclusions", "adapter_exclusions = [{}]"),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ name = "a", kind = "b" }]"#,
+            ),
+            (
+                "adapter_exclusions",
+                r#"adapter_exclusions = [{ name = "a", zzz = "b" }]"#,
+            ),
+        ] {
+            assert_violates_within(key, line, &format!("detection.{key}"));
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_resolves_directories_against_the_document_directory() {
+        let configuration = parse_and_validate(VALID, &host()).unwrap();
+        assert_eq!(
+            configuration.locations.store.as_path(),
+            Path::new(r"C:\config\data")
+        );
+        assert_eq!(
+            configuration.locations.backup.as_path(),
+            Path::new(r"C:\config\backup")
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_rejects_a_unc_store_but_accepts_a_unc_backup() {
+        assert_violates(
+            "store_directory",
+            r"store_directory = '\\server\share\data'",
+            "locations.store_directory",
+        );
+        let text = with_line(
+            "backup_directory",
+            r"backup_directory = '\\server\share\data'",
+        );
+        assert!(parse_and_validate(&text, &host()).is_ok());
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn unknown_setting_rejected() {
+        for (text, setting) in [
+            (format!("extra = 1\n{VALID}"), "extra"),
+            (format!("{VALID}[other]\n"), "other"),
+            (
+                VALID.replace("[reporting]", "[reporting]\nextra = 1"),
+                "reporting.extra",
+            ),
+            (
+                VALID.replace("[detection]", "[detection]\nextra = 1"),
+                "detection.extra",
+            ),
+            (format!("{VALID}backup_dir = 'x'\n"), "locations.backup_dir"),
+        ] {
+            assert_eq!(violated_settings(&text), [setting]);
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_a_non_table_section_once() {
+        let text = VALID.replace(
+            "[reporting]\nquarterly_quota = 13\ndaily_threshold = 2",
+            "reporting = 5",
+        );
+        assert_eq!(violated_settings(&text), ["reporting"]);
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_a_malformed_document() {
+        assert!(matches!(
+            parse_and_validate("[reporting", &host()),
+            Err(ConfigError::Malformed { .. })
+        ));
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_reports_every_violation() {
+        let text = VALID
+            .replace("quarterly_quota = 13", "quarterly_quota = 'many'")
+            .replace("daily_threshold = 2", "daily_threshold = 0")
+            .replace("[detection]", "[detection]\nextra = 1");
+        assert_eq!(
+            violated_settings(&text),
+            [
+                "detection.extra",
+                "reporting.daily_threshold",
+                "reporting.quarterly_quota"
+            ]
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn config_validates_settings_the_operation_does_not_use() {
+        assert_violates(
+            "backup_directory",
+            r"backup_directory = 'C:data'",
+            "locations.backup_directory",
+        );
+    }
+}

@@ -1,0 +1,68 @@
+use std::io;
+use std::path::PathBuf;
+
+use rollcall_core::calendar::InputError;
+use rollcall_core::config::ConfigError;
+use rollcall_core::detection::snapshot::InspectionFailure;
+use rollcall_core::observation::ObservationNumber;
+use rollcall_core::paths::DirectoryError;
+use rollcall_core::time::InstantOutOfRange;
+use rollcall_persistence::{BackupError, StoreError};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ClockError {
+    #[error("the host's timezone rules cannot be resolved")]
+    UnresolvableTimezone,
+    #[error(transparent)]
+    InstantOutOfRange(#[from] InstantOutOfRange),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InvocationError {
+    #[error("cannot read the working directory")]
+    WorkingDirectory(#[source] io::Error),
+    #[error("cannot find the directory of the executable")]
+    ExecutableDirectory(#[source] io::Error),
+    #[error(transparent)]
+    Usage(#[from] clap::Error),
+    #[error("cannot read the configuration document {}", path.display())]
+    ConfigDocument {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("invalid configuration document {}", path.display())]
+    Config {
+        path: PathBuf,
+        #[source]
+        source: ConfigError,
+    },
+    #[error(transparent)]
+    Directory(#[from] DirectoryError),
+    #[error(transparent)]
+    Input(#[from] InputError),
+    #[error(transparent)]
+    Clock(#[from] ClockError),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error(transparent)]
+    Backup(#[from] BackupError),
+    #[error("the TZ environment variable is set; remove it (D16)")]
+    TzSet,
+    #[error(
+        "the diagnosis failed at inspection step {}{}",
+        failure.step(),
+        failure.os_error().map_or_else(String::new, |code| format!(" with operating-system error {}", code.get()))
+    )]
+    DiagnoseInspectionFailed { failure: InspectionFailure },
+    #[error(
+        "the sample was stored as observation {} but its inspection failed at step {}{}",
+        observation.get(),
+        failure.step(),
+        failure.os_error().map_or_else(String::new, |code| format!(" with operating-system error {}", code.get()))
+    )]
+    SampleInspectionFailed {
+        observation: ObservationNumber,
+        failure: InspectionFailure,
+    },
+}
