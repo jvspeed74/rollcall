@@ -25,12 +25,12 @@ pub enum Command {
     Quarter {
         date: String,
     },
-    History {
+    List {
         from: String,
         to: String,
     },
     #[command(subcommand)]
-    Correction(CorrectionCommand),
+    Override(CorrectionCommand),
     #[command(subcommand)]
     Holiday(HolidayCommand),
     Backup {
@@ -104,8 +104,33 @@ mod tests {
 
     #[test]
     fn cli_accepts_a_reason_that_starts_with_a_hyphen() {
-        let args = ["rollcall", "correction", "set", "2026-12-11", "remote"];
+        let args = ["rollcall", "override", "set", "2026-12-11", "remote"];
         let cli = Cli::try_parse_from(args.into_iter().chain(["--reason", "- flu"]));
         assert!(cli.is_ok(), "{cli:?}");
+    }
+
+    #[test]
+    fn cli_accepts_office_and_remote_as_override_statuses() {
+        for status in ["office", "remote"] {
+            let args = ["rollcall", "override", "set", "2026-12-11", status];
+            assert!(Cli::try_parse_from(args).is_ok(), "{status}");
+        }
+    }
+
+    #[test]
+    fn cli_rejects_the_former_command_and_status_names() {
+        for args in [
+            &["rollcall", "correction", "list"][..],
+            &["rollcall", "history", "2026-12-09", "2026-12-11"],
+            &["rollcall", "override", "set", "2026-12-11", "in-person"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_err(), "{args:?}");
+        }
+    }
+
+    #[test]
+    fn cli_accepts_list_with_a_date_range() {
+        let args = ["rollcall", "list", "2026-12-09", "2026-12-11"];
+        assert!(Cli::try_parse_from(args).is_ok());
     }
 }
