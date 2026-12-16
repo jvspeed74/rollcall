@@ -64,6 +64,10 @@ failed timezone read as a failure (§14), and it leaves the core's types and the
 The choice fixes the following:
 
 * jiff is the only time library. No workspace crate depends directly on `chrono`.
+* jiff is built without its default features `tzdb-zoneinfo` and `tzdb-concatenated`, so the rules always come from its
+  embedded database. With them, jiff first loads the directory that the `TZDIR` environment variable names. With `TZ`
+  unset and Windows set to `America/Indianapolis`, such a directory moved the offset from −05 to +09 (executed with jiff
+  1.1.1 on Windows 11 Home 10.0.26300, 2026-12-15).
 * `SystemClock` reads the timezone through `TimeZone::try_system()`. `clippy.toml` bans `TimeZone::system()` and
   `ZonedDateTime::now()`, which fall back to `Etc/Unknown`.
 * `HostEnvironment` records whether `TZ` is present, including with an empty value. When it is, stage 1 fails before
@@ -84,6 +88,7 @@ The choice fixes the following:
 
 * Review rejects `chrono` as a direct dependency of any workspace crate.
 * The bans in `clippy.toml` reject the fallback functions.
+* `cargo tree -e features -i jiff --locked` shows neither `tzdb-zoneinfo` nor `tzdb-concatenated`.
 * The shell tests `tz_set_fails_in_stage_1` and `host_environment_read_detects_tz` check the refusal.
 
 Revisit this decision if refusing `TZ` blocks a real use, if jiff gains a public function that reads the Windows
