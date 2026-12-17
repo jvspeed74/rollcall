@@ -1,3 +1,13 @@
+//! The settings that drive an invocation, and the validation that produces them.
+//!
+//! [`parse_and_validate`] turns the text of a configuration document into a [`Configuration`],
+//! or into a [`ConfigError`] that reports every rejected setting. A [`Configuration`] holds
+//! the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
+//! and the resolved store and backup directories.
+//!
+//! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
+//! failure as a [`ValueError`].
+
 mod document;
 
 use std::num::NonZeroU32;
@@ -5,28 +15,35 @@ use std::num::NonZeroU32;
 use crate::detection::profile::DetectionProfile;
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 
-/// The number of office days required in every quarter, from 0 to 92.
+/// The number of office days required in every quarter, from 0 to 92 inclusive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct QuarterlyQuota(u8);
 
-/// The number of office observations a date needs to qualify, at least 1.
+/// The number of office observations a date needs to qualify, from 1 to `u32::MAX` inclusive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DailyThreshold(NonZeroU32);
+
+/// The quarterly quota and the daily threshold, which the configuration document sets as
+/// `reporting.quarterly_quota` and `reporting.daily_threshold`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ReportingPolicy {
     quarterly_quota: QuarterlyQuota,
     daily_threshold: DailyThreshold,
 }
 
+/// An integer that is outside the range of the setting it was meant for.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ValueError {
+    /// The rejected quota, which is not from 0 to 92.
     #[error("quarterly quota must be from 0 to 92, got {0}")]
     QuotaOutOfRange(i64),
+    /// The rejected threshold, which is not from 1 to `u32::MAX`.
     #[error("daily threshold must be from 1 to 4294967295, got {0}")]
     ThresholdOutOfRange(i64),
 }
 
 impl QuarterlyQuota {
+    /// Returns the quota as a number of office days.
     #[must_use]
     pub fn get(self) -> u8 {
         self.0
@@ -49,6 +66,7 @@ impl QuarterlyQuota {
 }
 
 impl DailyThreshold {
+    /// Returns the threshold as a number of office observations.
     #[must_use]
     pub fn get(self) -> u32 {
         self.0.get()
@@ -70,6 +88,7 @@ impl DailyThreshold {
     }
 }
 
+/// The store and backup directories after resolution against the host directories.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
 #[derive(Debug)]
 pub struct ResolvedLocations {
@@ -86,25 +105,33 @@ pub struct Configuration {
     locations: ResolvedLocations,
 }
 
-/// One rejected setting.
+/// One rejected setting of a configuration document.
 ///
-/// `setting` is `table.key`, or the bare name of a rejected table or top-level key. For an entry
-/// of an array, it begins with `table.key`.
+/// `setting` is `table.key` for a rejected key, and the bare name for a rejected table or
+/// top-level key. For a rejected entry of an array, it starts with the `table.key` of the array
+/// and ends with a suffix whose form is unspecified.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingViolation {
+    /// The name of the rejected setting, in the form described on the type.
     pub setting: String,
+    /// Why the setting was rejected.
     pub reason: String,
 }
 
+/// The reason [`parse_and_validate`] rejected a configuration document.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ConfigError {
+    /// The text is not valid TOML.
     #[error("the configuration document is not valid TOML: {reason}")]
     Malformed { reason: String },
+    /// The text is valid TOML, and the settings in it are rejected. Holds every violation, in an
+    /// unspecified order.
     #[error("the configuration has {} invalid settings", .0.len())]
     Invalid(Vec<SettingViolation>),
 }
 
 impl ReportingPolicy {
+    /// Creates a policy from a quota and a threshold.
     #[must_use]
     pub fn new(quarterly_quota: QuarterlyQuota, daily_threshold: DailyThreshold) -> Self {
         Self {
@@ -113,11 +140,13 @@ impl ReportingPolicy {
         }
     }
 
+    /// Returns the quarterly quota.
     #[must_use]
     pub fn quarterly_quota(self) -> QuarterlyQuota {
         self.quarterly_quota
     }
 
+    /// Returns the daily threshold.
     #[must_use]
     pub fn daily_threshold(self) -> DailyThreshold {
         self.daily_threshold
@@ -125,23 +154,31 @@ impl ReportingPolicy {
 }
 
 impl Configuration {
+    /// Returns the reporting policy set by the `reporting` table.
     #[must_use]
     pub fn policy(&self) -> ReportingPolicy {
         self.policy
     }
 
+    /// Returns the detection profile built from the `detection` table.
     #[must_use]
     pub fn detection(&self) -> &DetectionProfile {
         &self.detection
     }
 }
 
-/// Parses the TOML document and validates every setting.
+/// Parses `text` as a configuration document and validates every setting in it, including the
+/// settings that the caller's operation does not use.
+///
+/// Every setting is required except `detection.admitted_sources` and
+/// `detection.adapter_exclusions`. A table or key that the configuration does not define is a
+/// violation. `host` supplies the directories that the directory settings resolve against.
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError::Malformed`] for text that is not TOML, and otherwise
-/// [`ConfigError::Invalid`] listing every violation.
+/// Returns [`ConfigError::Malformed`] if `text` is not valid TOML. Otherwise, returns
+/// [`ConfigError::Invalid`] if any setting is missing, unrecognized, or rejected; the error lists
+/// every violation, not only the first.
 #[expect(unused_variables, reason = "scaffold")]
 pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration, ConfigError> {
     todo!()
@@ -242,7 +279,7 @@ backup_directory = 'backup'
         }
     }
 
-    /// `VALID` with the line that sets `key` replaced by `line`.
+    /// `VALID` with each line that starts with `key` replaced by `line`.
     fn with_line(key: &str, line: &str) -> String {
         VALID
             .lines()
