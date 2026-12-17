@@ -880,6 +880,8 @@ A backup invocation may supply its own destination directory, which applies to t
      recognized references.
    - An empty text, a root-relative path (`\dir`), a drive-relative path (`C:dir`), and a device path (beginning with
      `\\.\`) are rejected.
+   - A text with a segment that is exactly `.` or `..` is rejected wherever it appears, including after a profile
+     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results

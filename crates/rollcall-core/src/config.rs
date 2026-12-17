@@ -429,6 +429,21 @@ backup_directory = 'backup'
 
     #[test]
     #[ignore = "scaffold"]
+    fn config_rejects_a_dot_segment_in_either_directory() {
+        assert_violates(
+            "store_directory",
+            r"store_directory = 'data\..\x'",
+            "locations.store_directory",
+        );
+        assert_violates(
+            "backup_directory",
+            "backup_directory = './backup'",
+            "locations.backup_directory",
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
     fn unknown_setting_rejected() {
         for (text, setting) in [
             (format!("extra = 1\n{VALID}"), "extra"),

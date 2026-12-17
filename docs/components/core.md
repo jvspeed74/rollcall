@@ -65,6 +65,7 @@ Panics are reserved strictly for internal invariant violations that indicate a b
 
 * **Exhaustive error reporting:** `parse_and_validate` walks the parsed TOML table setting by setting rather than deserializing directly into a struct. This ensures Rollcall [reports every invalid setting at once](../technical-proposal.md#112-rules) instead of halting on the first error.
 * **Platform-independent Windows paths:** `paths` implements custom Windows path classification instead of relying on `std::path`, whose behavior varies by host OS during cross-platform development. Validation runs a second time after joining relative paths to their base directory—ensuring a store directory resolving to a network share is rejected even if the raw setting appeared local.
+* **Dot segments are rejected, not folded:** a `.` or `..` segment is an error because folding `..` away is only correct when no earlier segment is a symlink or junction, and `paths` cannot ask the filesystem. A lexical fold could silently name a different directory than the operating system would.
 
 ---
 
