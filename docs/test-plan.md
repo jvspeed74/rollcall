@@ -216,6 +216,8 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
   some would otherwise pass.
 - `record_view_rejects_disagreeing_local_date`.
 - End to end: `quarter_summary_counts_days_left_from_invocation_date`,
+  `quarter_summary_without_a_quarter_selects_the_quarter_of_the_invocation_date`,
+  `quarter_summary_with_a_quarter_selects_that_quarter`,
   `daily_history_includes_dates_without_observations`, `daily_history_lists_regression_numbers`,
   `changed_threshold_reassesses_past_dates`. The quarter summary lists only weekday holidays.
 - `quarter_summary_counts_future_weekday_holiday_and_override`: a holiday that also has an override counts once.

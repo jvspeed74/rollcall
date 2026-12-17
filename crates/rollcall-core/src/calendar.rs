@@ -6,7 +6,8 @@
 )]
 
 use crate::attendance::effective::AttendanceStatus;
-use crate::time::CalendarDate;
+use crate::attendance::quarter::InvalidQuarter;
+use crate::time::{CalendarDate, InvalidDate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideReason(String);
@@ -34,22 +35,16 @@ pub struct OverrideBounds {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("`{0}` is not a date of the form YYYY-MM-DD")]
-pub struct InvalidDate(pub String);
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
     InvalidDate(#[from] InvalidDate),
+    #[error(transparent)]
+    InvalidQuarter(#[from] InvalidQuarter),
     #[error("the range from {from} to {to} is inverted")]
     InvertedRange {
         from: CalendarDate,
         to: CalendarDate,
     },
-}
-
-pub fn parse_date(text: &str) -> Result<CalendarDate, InvalidDate> {
-    todo!()
 }
 
 impl OverrideReason {
@@ -135,41 +130,6 @@ mod tests {
 
     fn day(year: i16, month: i8, day: i8) -> CalendarDate {
         CalendarDate::try_from(date(year, month, day)).unwrap()
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn date_rejects_outside_0000_9999() {
-        for text in ["0000-01-01", "9999-12-31"] {
-            assert!(parse_date(text).is_ok(), "input {text:?}");
-        }
-        for text in ["-000001-12-31", "+010000-01-01", "2026-02-30"] {
-            assert!(parse_date(text).is_err(), "input {text:?}");
-        }
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn parse_date_accepts_only_yyyy_mm_dd() {
-        assert_eq!(parse_date("2026-12-11"), Ok(day(2026, 12, 11)));
-        for text in [
-            "",
-            " 2026-12-11",
-            "2026-1-1",
-            "26-12-11",
-            "20261211",
-            "+002026-12-11",
-            "2026-12-11T00:00",
-            "2026-12-11T23:30:00-05:00",
-            "2026-12-11 12:00",
-            "2026-12-11[Europe/Paris]",
-        ] {
-            assert_eq!(
-                parse_date(text),
-                Err(InvalidDate(text.to_owned())),
-                "input {text:?}"
-            );
-        }
     }
 
     #[test]

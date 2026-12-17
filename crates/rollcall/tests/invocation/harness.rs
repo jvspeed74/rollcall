@@ -12,7 +12,7 @@ use tempfile::TempDir;
 pub const OPERATIONS: [&[&str]; 11] = [
     &["sample"],
     &["diagnose"],
-    &["quarter", "2026-12-11"],
+    &["summary"],
     &["list", "2026-12-09", "2026-12-11"],
     &["override", "set", "2026-12-11", "remote"],
     &["override", "remove", "2026-12-11"],
@@ -26,7 +26,7 @@ pub const OPERATIONS: [&[&str]; 11] = [
 pub const INVALID_INPUTS: [&[&str]; 11] = [
     &["sample", "--unknown"],
     &["diagnose", "--unknown"],
-    &["quarter", "2026-02-30"],
+    &["summary", "--quarter", "Q5::2026"],
     &["list", "2026-12-11", "2026-12-09"],
     &["override", "set", "2026-12-11", "absent"],
     &["override", "remove", "tomorrow"],
