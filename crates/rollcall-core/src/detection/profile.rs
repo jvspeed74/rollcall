@@ -8,6 +8,24 @@
 use super::rules::{MatchingRulesVersion, PatternDefect};
 use super::snapshot::{OsText, SuffixSource};
 
+/// A domain-name pattern, supplied by the user, that identifies the office network.
+///
+/// A pattern takes one of two forms:
+///
+/// - An *exact* pattern, such as `corp.example`, contains no `*`. It matches only a DNS suffix
+///   equal to it.
+/// - A *subdomain* pattern is `*.` followed by a domain name without `*`, its *base name*, such
+///   as `*.corp.example`. It matches a DNS suffix formed by adding one or more labels in front of
+///   the base name, such as `host.corp.example` or `a.b.corp.example`. It does not match the base
+///   name itself, nor a name that only ends in the same characters, such as `evil-corp.example`.
+///
+/// Matching treats the ASCII letters `A` to `Z` as equal to `a` to `z` and every other character
+/// as equal only to itself. An empty or malformed DNS suffix matches no pattern.
+///
+/// Any other text is invalid, and [`DetectionProfile::parse`] rejects it with a
+/// [`PatternDefect`]. In particular, `*` is valid only as a whole leftmost label, and a pattern
+/// that is empty, ends in a dot, has an empty label, or contains whitespace is invalid. This
+/// describes version 1 of the matching rules, [`MatchingRulesVersion::V1`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
@@ -81,6 +99,7 @@ fn join<T: ToString>(items: &[T]) -> String {
 }
 
 impl OfficePattern {
+    /// Returns the pattern text exactly as the user supplied it.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -93,6 +112,7 @@ impl PatternList {
         todo!()
     }
 
+    /// Returns the patterns in list order.
     #[must_use]
     pub fn patterns(&self) -> &[OfficePattern] {
         &self.patterns
