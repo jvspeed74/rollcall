@@ -63,6 +63,12 @@ mod tests {
             "corp.example\n",
             "corp\u{c}.example",
             "corp\r.example",
+            "corp\u{b}.example",
+            "corp\u{85}.example",
+            "corp\u{a0}.example",
+            "corp\u{2003}.example",
+            "corp\u{2028}.example",
+            "corp\u{3000}.example",
             ".corp.example",
             "*",
             "*.",
@@ -76,6 +82,7 @@ mod tests {
             ("corp..example", PatternDefect::EmptyLabel),
             ("corp.example.", PatternDefect::TrailingDot),
             (" corp.example", PatternDefect::Whitespace),
+            ("corp\u{3000}.example", PatternDefect::Whitespace),
             ("*corp.example", PatternDefect::MisplacedStar),
         ] {
             assert_eq!(check_pattern(text), Err(defect), "input {text:?}");
