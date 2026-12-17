@@ -32,6 +32,8 @@ pub enum PatternDefect {
     EmptyLabel,
     #[error("the pattern ends in a dot")]
     TrailingDot,
+    /// The text contains a character with the Unicode `White_Space` property, such as U+0020,
+    /// U+00A0, or U+3000.
     #[error("the pattern contains whitespace")]
     Whitespace,
     #[error("`*` is not a whole leftmost label")]
