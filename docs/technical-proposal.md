@@ -243,8 +243,8 @@ classification, all as stated above. Each revision of the matching rules has a d
 classify a snapshot with a detection profile is to apply its pattern list and admission policy under that version of the
 matching rules.
 
-**Verdict.** The outcome reached for one inspection: **office** when classification of its snapshot finds a match, and
-**non-office** when classification finds no match or when the inspection failed.
+**Verdict.** The outcome reached for one inspection: **office detected** when classification of its snapshot finds a
+match, and **office not detected** when classification finds no match or when the inspection failed.
 
 **Provenance.** The identification of a match: the matched adapter, by its position in the snapshot; the matched suffix
 candidate, by its position within that adapter, with its value and source; and the matched office pattern exactly as the
@@ -252,8 +252,8 @@ user supplied it.
 
 **Observation.** The stored record of one inspection made in order to record attendance. It contains the captured
 instant with its offset, either the snapshot or the inspection failure, the detection profile in force, the verdict,
-and, for an office verdict, its provenance. The local date of an observation is the local date of its recorded instant
-and offset.
+and, for an office-detected verdict, its provenance. The local date of an observation is the local date of its recorded
+instant and offset.
 
 **Sample.** The act of capturing an instant, performing one inspection, classifying the snapshot when there is one, and
 storing the resulting observation. The operation that performs it is the **sample operation**.
@@ -263,8 +263,8 @@ positive integer that increases in ingestion order and is independent of the clo
 
 ### 2.5 Attendance
 
-**Office count** and **total count.** For one local date, the number of observations with an office verdict and the
-number of all observations, respectively.
+**Office count** and **total count.** For one local date, the number of observations with an office-detected verdict and
+the number of all observations, respectively.
 
 **Daily threshold.** A positive integer set in the configuration.
 
@@ -277,7 +277,7 @@ least 1, a date with no observations cannot qualify.
 a **weekend holiday** is a holiday that is a weekend date.
 
 **Attendance status.** Either **office** or **remote**, as applied to a date. It is distinct from the verdict of an
-observation, and a non-office verdict does not by itself make a date remote.
+observation, and an office-not-detected verdict does not by itself make a date remote.
 
 **Manual override.** A user-recorded attendance status for one date, with an optional free-text reason. An empty
 reason is the same as no reason. A date has at most one manual override.
@@ -442,7 +442,7 @@ Rollcall offers eleven operations in four groups.
 
 | Operation    | Behavior                                                                                                                                                                                                                                                                               | Result                                                                                                                                                                                                                                       |
 |--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Sample**   | Captures the instant, performs one inspection, classifies the snapshot with the current detection profile, and stores exactly one observation. When the inspection fails, it stores an observation with the inspection failure and a non-office verdict, and then reports the failure. | The verdict, the local date, that date's office and total counts including the new observation, and the date's daily qualification.                                                                                                          |
+| **Sample**   | Captures the instant, performs one inspection, classifies the snapshot with the current detection profile, and stores exactly one observation. When the inspection fails, it stores an observation with the inspection failure and an office-not-detected verdict, and then reports the failure. | The verdict, the local date, that date's office and total counts including the new observation, and the date's daily qualification.                                                                                                          |
 | **Diagnose** | Captures the instant, performs one inspection, and classifies the snapshot with the current detection profile. It never reads or writes the store.                                                                                                                                     | The timezone name and captured instant; every active adapter with its suffix candidates, IPv4 addresses, and whether it is excluded; for each candidate, whether it is admitted and whether it matches; and the verdict with its provenance. |
 
 ### 5.2 Reports
@@ -521,7 +521,7 @@ The following diagram traces one classification, from the outcome of an inspecti
 ```mermaid
 flowchart TD
     insp(["Inspection"]) --> snap{"Snapshot obtained?"}
-    snap -->|" no: inspection failure "| nonoffice["Verdict: non-office"]
+    snap -->|" no: inspection failure "| nonoffice["Verdict: office not detected"]
     snap -->|" yes "| adapter{"Another adapter, in snapshot order?"}
     adapter -->|" none left "| nonoffice
     adapter -->|" next adapter "| excluded{"Adapter excluded?"}
@@ -532,13 +532,13 @@ flowchart TD
     pattern -->|" none left "| candidate
     pattern -->|" next pattern "| matches{"Candidate matches pattern?"}
     matches -->|" no "| pattern
-    matches -->|" yes "| office["Verdict: office, with provenance"]
+    matches -->|" yes "| office["Verdict: office detected, with provenance"]
 ```
 
 The admission policy exists because a domain name can appear on a host for reasons unrelated to location. Virtual
 private network software can install the office domain on its tunnel adapter, as a primary or search candidate, when the
 user connects from elsewhere (assumption A-3). An adapter exclusion naming the tunnel adapter's name or kind is the
-means of preventing an office verdict from such a candidate.
+means of preventing an office-detected verdict from such a candidate.
 
 The proposed default admission policy admits both the primary and the search source and contains no adapter exclusions.
 [Section 18](#18-open-questions) records this default as open for confirmation.
@@ -552,8 +552,8 @@ the current configuration, and the office counts of past dates change only when 
 the store returns to an earlier committed state (Sections [9.3](#93-durability) and [9.5](#95-restoring-a-backup)).
 
 For every observation that contains a snapshot, applying its recorded detection profile to its recorded snapshot
-reproduces its recorded verdict and provenance. An office verdict always has provenance, and a non-office verdict never
-does.
+reproduces its recorded verdict and provenance. An office-detected verdict always has provenance, and an
+office-not-detected verdict never does.
 
 ### 6.4 Evidence retained for audit
 
@@ -570,11 +570,11 @@ override for it.
 
 ### 6.5 Inspection failure
 
-When an inspection fails, the sample operation stores an observation that contains the inspection failure and a
-non-office verdict, and only then reports the failure to the caller. An inspection failure is therefore distinguishable
-in the record from a completed inspection that found no match. If the observation cannot be stored, the storage failure
-is reported instead, and no observation exists. The diagnose operation reports an inspection failure without storing
-anything.
+When an inspection fails, the sample operation stores an observation that contains the inspection failure and an
+office-not-detected verdict, and only then reports the failure to the caller. An inspection failure is therefore
+distinguishable in the record from a completed inspection that found no match. If the observation cannot be stored, the
+storage failure is reported instead, and no observation exists. The diagnose operation reports an inspection failure
+without storing anything.
 
 ### 6.6 Detection without side effects
 
@@ -1061,8 +1061,8 @@ figures are estimates; neither has been measured.
 
 | ID   | Risk                                                                                                                                                                                                                  | Basis                                                                                                                      | Consequence                                                                                                                                                         | Mitigation                                                                                                                                                                                                                                    |
 |------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R-1  | An admission policy that is too broad produces office verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)). | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office verdict permanently.                                                                           | Adapter exclusions, which match an adapter name or kind exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual overrides for affected dates; retained evidence to identify them. |
-| R-2  | An admission policy that is too narrow produces non-office verdicts for office connections.                                                                                                                           | The primary and search sources are distinct ([Section 2.4](#24-network-evidence)), and an office network need not assign its domain in both roles. | Office verdicts are under-counted permanently, so affected dates may fail to qualify.                                                                               | The proposed default admits both sources; manual overrides.                                                                                                                                                                                   |
+| R-1  | An admission policy that is too broad produces office-detected verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)). | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office-detected verdict permanently.                                                                  | Adapter exclusions, which match an adapter name or kind exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual overrides for affected dates; retained evidence to identify them. |
+| R-2  | An admission policy that is too narrow produces office-not-detected verdicts for office connections.                                                                                                                  | The primary and search sources are distinct ([Section 2.4](#24-network-evidence)), and an office network need not assign its domain in both roles. | Office-detected verdicts are under-counted permanently, so affected dates may fail to qualify.                                                                      | The proposed default admits both sources; manual overrides.                                                                                                                                                                                   |
 | R-3  | Retained evidence forms a location history that no operation removes.                                                                                                                                                 | [Section 15.2](#152-retained-data).                                                                                                              | Disclosure of the store or of a backup artifact exposes the user's movements.                                                                                       | Local storage only; the user chooses backup destinations; retention controls are open (Q-3).                                                                                                                                                  |
 | R-4  | A change to the matching rules made without a new version makes the audit record misleading.                                                                                                                          | [Section 6.4](#64-evidence-retained-for-audit) relies on the recorded version identifying the rules that produced each verdict.                               | An audit attributes a verdict to the wrong rules.                                                                                                                   | Every revision of the matching rules receives a distinct version, and every version in the record remains implemented.                                                                                                                        |
 | R-5  | The first invocation to open a restored store fails at once if another invocation is writing to the store, and fails after the bounded waiting time if another invocation reads it for longer than that time, because the switch into live mode requires exclusive access. This applies to reports as well. | Database engine source and experiment ([Section 13.3](#133-storage-facts)). | A report or sample fails after a restore.                                                                                                                           | [Section 9.5](#95-restoring-a-backup) requires that restores take place while no invocation runs; a later invocation succeeds.                                                                                                                                          |
@@ -1085,7 +1085,7 @@ figures are estimates; neither has been measured.
 | **A separate database server.**                                                                                                           | One user on one host needs no server; an embedded engine provides the required transactions and consistency.                                                                                                                                                                                                                                                                      |
 | **Store daily assessments** alongside the evidence.                                                                                       | A change to the daily threshold, a manual override, or a holiday would require recomputing stored assessments, which could then disagree with their inputs.                                                                                                                                                                                                                       |
 | **Back up by copying the database file directly.**                                                                                        | A direct copy can miss committed changes held in the companion files and can capture an inconsistent state.                                                                                                                                                                                                                                                                       |
-| **Treat the host's global search list as search candidates of every adapter.**                                                            | The global list is configured for the host rather than learned from the connected network, so it is present at every location; counting it would produce office verdicts wherever the host connects.                                                                                                                                                                              |
+| **Treat the host's global search list as search candidates of every adapter.**                                                            | The global list is configured for the host rather than learned from the connected network, so it is present at every location; counting it would produce office-detected verdicts wherever the host connects.                                                                                                                                                                     |
 
 ---
 

@@ -35,16 +35,16 @@ pub struct Provenance {
 
 /// The outcome of one inspection: whether it matched an office pattern.
 ///
-/// A verdict describes one observation, not a date. A [`NonOffice`](Self::NonOffice) verdict does
-/// not by itself make its date
+/// A verdict describes one observation, not a date. An
+/// [`NotDetected`](Self::NotDetected) verdict does not by itself make its date
 /// [`Remote`](crate::attendance::effective::AttendanceStatus::Remote).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Verdict {
+pub enum OfficeDetectionVerdict {
     /// An [`OfficePattern`](super::profile::OfficePattern) matched an admitted DNS suffix of an
     /// adapter that is not excluded.
-    Office,
+    Detected,
     /// No pattern matched, or the inspection failed.
-    NonOffice,
+    NotDetected,
 }
 
 /// Matches the DNS suffixes in `snapshot` against the office patterns of `profile`.
@@ -71,9 +71,10 @@ impl Classification {
         todo!()
     }
 
-    /// Returns [`Verdict::Office`] exactly when [`matched`](Self::matched) returns `Some`.
+    /// Returns [`OfficeDetectionVerdict::Detected`] exactly when [`matched`](Self::matched) returns
+    /// `Some`.
     #[must_use]
-    pub fn verdict(&self) -> Verdict {
+    pub fn verdict(&self) -> OfficeDetectionVerdict {
         todo!()
     }
 }

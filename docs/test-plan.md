@@ -111,12 +111,12 @@ Matching, as one table:
   `White_Space` or ASCII).
 - `classify_first_adapter_wins`, `classify_first_candidate_within_adapter_wins`,
   `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_exact_name`,
-  `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_non_office`,
+  `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_office_not_detected`,
   `classification_trace_lists_every_adapter_and_candidate`.
 - `classify_exclusion_is_exact_not_prefix`: `Microsoft Hyper-V Network Adapter` does not exclude
   `Microsoft Hyper-V Network Adapter #3`.
 - `classify_accepts_4096_unit_candidate`: 4,096 units of `a`, then of 0xD800, against `corp.example`. No panic, and the
-  verdict is non-office. Any network the host joins can supply this text, and a panic would lose the sample.
+  verdict is office not detected. Any network the host joins can supply this text, and a panic would lose the sample.
 
 ### Core properties
 
@@ -195,8 +195,8 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 - End to end: `sample_reports_verdict_date_counts_and_qualification`, `sample_counts_include_new_observation`,
   `sample_inspects_exactly_once`, `sample_and_diagnose_agree_on_verdict_and_provenance`,
   `changed_detection_settings_do_not_reclassify_past_samples`.
-- `sample_stores_failed_inspection_before_reporting`: a failed sample, then a non-office one on the same date. The
-  second has the next number, a total of 2, and an office count of 0.
+- `sample_stores_failed_inspection_before_reporting`: a failed sample, then an office-not-detected one on the same date.
+  The second has the next number, a total of 2, and an office count of 0.
 - `sample_reports_storage_failure_when_failed_inspection_cannot_be_stored`: the store directory's path is a file.
 
 ---

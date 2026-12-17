@@ -4,7 +4,7 @@ use crate::config::DailyThreshold;
 use crate::observation::ObservationHeader;
 use crate::time::CalendarDate;
 
-/// The number of observations on one date, and how many of them have an office verdict.
+/// The number of observations on one date, and how many of them have an office-detected verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DayCounts {
     date: CalendarDate,
@@ -38,7 +38,7 @@ impl DayCounts {
         self.date
     }
 
-    /// Returns the number of observations with an office verdict.
+    /// Returns the number of observations with an office-detected verdict.
     #[must_use]
     pub fn office(self) -> u64 {
         self.office

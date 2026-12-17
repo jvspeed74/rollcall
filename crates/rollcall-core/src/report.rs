@@ -15,7 +15,9 @@ use crate::attendance::view::RecordView;
 use crate::backup::BackupSequenceNumber;
 use crate::calendar::ManualOverride;
 use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
-use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
+use crate::detection::classify::{
+    AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
+};
 use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
 use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
 use crate::observation::{NewObservation, ObservationNumber};
@@ -113,7 +115,7 @@ impl DiagnoseReport {
     }
 
     #[must_use]
-    pub fn verdict(&self) -> Verdict {
+    pub fn verdict(&self) -> OfficeDetectionVerdict {
         todo!()
     }
 
@@ -167,7 +169,7 @@ impl<'report> CandidateDiagnosis<'report> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleReport {
-    verdict: Verdict,
+    verdict: OfficeDetectionVerdict,
     counts: DayCounts,
     qualification: DailyQualification,
 }
@@ -183,7 +185,7 @@ pub fn assemble_sample(
 
 impl SampleReport {
     #[must_use]
-    pub fn verdict(self) -> Verdict {
+    pub fn verdict(self) -> OfficeDetectionVerdict {
         self.verdict
     }
 

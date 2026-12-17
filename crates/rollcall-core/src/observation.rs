@@ -7,7 +7,7 @@
 
 use std::num::NonZeroU64;
 
-use crate::detection::classify::{Provenance, Verdict};
+use crate::detection::classify::{OfficeDetectionVerdict, Provenance};
 use crate::detection::profile::DetectionProfile;
 use crate::detection::snapshot::{Inspection, InspectionFailure, Snapshot};
 use crate::time::{CalendarDate, RecordedInstant};
@@ -44,7 +44,7 @@ pub struct ObservationHeader {
     number: ObservationNumber,
     at: RecordedInstant,
     local_date: CalendarDate,
-    verdict: Verdict,
+    verdict: OfficeDetectionVerdict,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -117,7 +117,7 @@ impl NewObservation {
     }
 
     #[must_use]
-    pub fn verdict(&self) -> Verdict {
+    pub fn verdict(&self) -> OfficeDetectionVerdict {
         todo!()
     }
 }
@@ -127,7 +127,7 @@ impl ObservationHeader {
         number: ObservationNumber,
         at: RecordedInstant,
         local_date: CalendarDate,
-        verdict: Verdict,
+        verdict: OfficeDetectionVerdict,
     ) -> Result<Self, LocalDateMismatch> {
         todo!()
     }
@@ -148,7 +148,7 @@ impl ObservationHeader {
     }
 
     #[must_use]
-    pub fn verdict(self) -> Verdict {
+    pub fn verdict(self) -> OfficeDetectionVerdict {
         self.verdict
     }
 }
@@ -198,7 +198,13 @@ mod tests {
     fn new_rejects_a_verdict_that_disagrees_with_the_evidence() {
         let at = RecordedInstant::new(Timestamp::UNIX_EPOCH, Offset::UTC).unwrap();
         let number = ObservationNumber::new(1).unwrap();
-        let header = ObservationHeader::new(number, at, at.local_date(), Verdict::Office).unwrap();
+        let header = ObservationHeader::new(
+            number,
+            at,
+            at.local_date(),
+            OfficeDetectionVerdict::Detected,
+        )
+        .unwrap();
         let settings = DetectionSettings {
             patterns: vec!["corp.example".to_owned()],
             sources: vec![SuffixSource::Primary],

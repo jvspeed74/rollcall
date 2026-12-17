@@ -6,8 +6,9 @@ use crate::time::CalendarDate;
 
 /// The attendance status of a date, distinct from the verdict of one observation.
 ///
-/// A non-office [`Verdict`](crate::detection::classify::Verdict) does not by itself make a date
-/// remote.
+/// An office-not-detected
+/// [`OfficeDetectionVerdict`](crate::detection::classify::OfficeDetectionVerdict) does not by
+/// itself make a date remote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttendanceStatus {
     Office,
