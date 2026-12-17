@@ -6,7 +6,8 @@ use super::snapshot::{OsText, SuffixSource};
 /// A domain-name pattern, supplied by the user, that identifies the office network.
 ///
 /// A *domain name* is one or more nonempty labels separated by single dots, such as
-/// `corp.example`. A pattern takes one of two forms:
+/// `corp.example`. A label contains no character with the Unicode `White_Space` property, such as
+/// U+0020, U+00A0, or U+3000. A pattern takes one of two forms:
 ///
 /// - An *exact* pattern is a domain name without `*`. It matches that name only.
 /// - A *subdomain* pattern is `*.` followed by a domain name without `*`, its *base name*, such
@@ -20,7 +21,7 @@ use super::snapshot::{OsText, SuffixSource};
 /// empty, is not valid UTF-16, or is not a domain name once that dot is removed.
 ///
 /// [`DetectionProfile::parse`] rejects every other pattern text and reports a [`PatternDefect`].
-/// Rejected texts include an empty one and one with an empty label, a trailing dot, a whitespace
+/// Rejected texts include an empty one and one with an empty label, a trailing dot, a `White_Space`
 /// character, or `*` anywhere but as a whole leftmost label. These are the rules of
 /// [`MatchingRulesVersion::V1`].
 #[derive(Debug, Clone, PartialEq, Eq)]

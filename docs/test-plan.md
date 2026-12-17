@@ -106,9 +106,9 @@ Matching, as one table:
 | `corp.example`   | (empty)                  | no    | Empty matches nothing       |
 | `corp.example`   | A lone surrogate, 0xD800 | no    | Ill-formed text is malformed |
 | `ß.example`      | `SS.example`             | no    | Only A–Z fold               |
+| `*.corp.example` | `a b.corp.example`       | no    | White space is malformed    |
+| `corp.example`   | `corp.example` U+3000    | no    | White space is malformed    |
 
-- Patterns that contain other whitespace characters: blocked until the definition of whitespace is decided (Unicode
-  `White_Space` or ASCII).
 - `classify_first_adapter_wins`, `classify_first_candidate_within_adapter_wins`,
   `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_exact_name`,
   `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_office_not_detected`,

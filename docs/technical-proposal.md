@@ -182,7 +182,8 @@ be unique among the adapters of one host.
 unique among the adapters of one host.
 
 **Domain name** and **label.** A domain name is a sequence of nonempty labels separated by single dots, such as
-`corp.example`, whose labels are `corp` and `example`.
+`corp.example`, whose labels are `corp` and `example`. A label contains no character with the Unicode `White_Space`
+property.
 
 **DNS suffix.** A text that the operating system associates with an adapter for the purpose of name resolution. A DNS
 suffix is compared after one trailing dot, if present, is removed. A DNS suffix is **malformed** if it is not valid
@@ -218,9 +219,10 @@ forms:
   characters, such as `evil-corp.example`.
 
 Every other text is an invalid pattern: in particular, a text containing `*` anywhere other than as a whole leftmost
-label, a text containing a whitespace character, a text ending in a dot, and a text with an empty label. Comparison
-treats the ASCII letters A through Z as equal to a through z and treats every other character as equal only to itself.
-An empty or malformed DNS suffix matches no office pattern.
+label, a text containing a character with the Unicode `White_Space` property (such as U+0020, U+00A0, or U+3000), a
+text ending in a dot, and a text with an empty label. Comparison treats the ASCII letters A through Z as equal to a
+through z and treats every other character as equal only to itself. An empty or malformed DNS suffix matches no office
+pattern.
 
 **Pattern list.** The ordered list of office patterns in force for an invocation.
 
