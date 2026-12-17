@@ -449,7 +449,7 @@ Rollcall offers eleven operations in four groups.
 
 | Operation           | Behavior                                                                                                                                     | Result                                                                                                                                                                                            |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Quarter summary** | Selects the quarter containing a requested date and assesses every date in that quarter.                                                     | The quarter and its first and last dates; the number of office days; the quarterly quota; the number of days still required; the number of days left; and the weekday holidays in the quarter.    |
+| **Quarter summary** | Selects the requested quarter, by default the one containing the invocation's local date, and assesses every date in it.                     | The quarter and its first and last dates; the number of office days; the quarterly quota; the number of days still required; the number of days left; and the weekday holidays in the quarter.    |
 | **Daily history**   | Assesses every date in a requested inclusive range, in ascending order, including dates with no observations. An inverted range is rejected. | For each date: its effective attendance, whether it is a holiday, whether it has a manual override, and the observation numbers of its timestamp regressions.                                     |
 
 The number of days still required is the quarterly quota minus the number of office days, or zero if that difference
@@ -880,6 +880,8 @@ A backup invocation may supply its own destination directory, which applies to t
      recognized references.
    - An empty text, a root-relative path (`\dir`), a drive-relative path (`C:dir`), and a device path (beginning with
      `\\.\`) are rejected.
+   - A text with a segment that is exactly `.` or `..` is rejected wherever it appears, including after a profile
+     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results

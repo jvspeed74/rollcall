@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use rollcall_core::attendance::quarter::Quarter;
 use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
 use rollcall_core::paths::{BackupDirectory, HostPaths};
 use rollcall_core::time::CalendarDate;
@@ -22,8 +23,9 @@ pub struct Cli {
 pub enum Command {
     Sample,
     Diagnose,
-    Quarter {
-        date: String,
+    Summary {
+        #[arg(long, value_name = "Qn::YYYY")]
+        quarter: Option<String>,
     },
     List {
         from: String,
@@ -75,7 +77,7 @@ pub enum StatusArgument {
 pub enum OperationRequest {
     Sample,
     Diagnose,
-    QuarterSummary(CalendarDate),
+    QuarterSummary(Option<Quarter>),
     DailyHistory(DateRange),
     SetOverride(CalendarDate, ManualOverride),
     RemoveOverride(CalendarDate),
@@ -121,5 +123,21 @@ mod tests {
     fn cli_accepts_list_with_a_date_range() {
         let args = ["rollcall", "list", "2026-12-09", "2026-12-11"];
         assert!(Cli::try_parse_from(args).is_ok());
+    }
+
+    #[test]
+    fn cli_accepts_summary_with_and_without_a_quarter() {
+        for args in [
+            &["rollcall", "summary"][..],
+            &["rollcall", "summary", "--quarter", "Q3::2026"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_ok(), "{args:?}");
+        }
+    }
+
+    #[test]
+    fn cli_rejects_a_positional_date_after_summary() {
+        let args = ["rollcall", "summary", "2026-12-11"];
+        assert!(Cli::try_parse_from(args).is_err());
     }
 }

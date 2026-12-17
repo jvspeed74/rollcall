@@ -6,6 +6,7 @@
 )]
 
 use std::fmt;
+use std::str::FromStr;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -17,6 +18,10 @@ pub struct CalendarDate(Date);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the date {0} is outside 0000-01-01 to 9999-12-31")]
 pub struct DateOutOfRange(pub Date);
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is not a date of the form YYYY-MM-DD, written with ASCII digits")]
+pub struct InvalidDate(pub String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordedInstant {
@@ -56,6 +61,22 @@ impl CalendarDate {
     }
 }
 
+/// Parses a date written `YYYY-MM-DD`, such as `2026-12-11`.
+///
+/// The year is exactly four ASCII digits, from `0000` to `9999`, and the month and the day are
+/// exactly two ASCII digits each. The date must exist, and no sign, space, time, or time zone is
+/// accepted.
+///
+/// On failure, the [`InvalidDate`] holds `text` unmodified.
+impl FromStr for CalendarDate {
+    type Err = InvalidDate;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        todo!()
+    }
+}
+
+/// Writes the date as `YYYY-MM-DD`, the form that [`FromStr`] reads, such as `0001-02-03`.
 impl fmt::Display for CalendarDate {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
@@ -125,6 +146,10 @@ mod tests {
     use super::*;
     use jiff::civil::date;
 
+    fn day(year: i16, month: i8, day: i8) -> CalendarDate {
+        CalendarDate::try_from(date(year, month, day)).unwrap()
+    }
+
     #[test]
     #[ignore = "scaffold"]
     fn calendar_date_try_from_rejects_outside_0000_9999() {
@@ -139,6 +164,66 @@ mod tests {
                 CalendarDate::try_from(outside),
                 Err(DateOutOfRange(outside))
             );
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn from_str_accepts_only_yyyy_mm_dd() {
+        for (text, expected) in [
+            ("2026-12-11", day(2026, 12, 11)),
+            ("0000-01-01", day(0, 1, 1)),
+            ("9999-12-31", day(9999, 12, 31)),
+        ] {
+            assert_eq!(text.parse(), Ok(expected), "input {text:?}");
+        }
+        for text in [
+            "",
+            " 2026-12-11",
+            "2026-1-1",
+            "26-12-11",
+            "20261211",
+            "+002026-12-11",
+            "2026-12-11T00:00",
+            "2026-12-11T23:30:00-05:00",
+            "2026-12-11 12:00",
+            "2026-12-11[Europe/Paris]",
+            "-000001-12-31",
+            "+010000-01-01",
+            "2026-02-30",
+            "\u{FF12}\u{FF10}\u{FF12}\u{FF16}-\u{FF11}\u{FF12}-\u{FF11}\u{FF11}",
+        ] {
+            assert_eq!(
+                text.parse::<CalendarDate>(),
+                Err(InvalidDate(text.to_owned())),
+                "input {text:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn display_writes_yyyy_mm_dd() {
+        for (calendar_date, expected) in [
+            (day(2026, 12, 11), "2026-12-11"),
+            (day(1, 2, 3), "0001-02-03"),
+            (day(0, 1, 1), "0000-01-01"),
+            (day(9999, 12, 31), "9999-12-31"),
+        ] {
+            assert_eq!(calendar_date.to_string(), expected);
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn display_round_trips_through_from_str() {
+        for calendar_date in [
+            day(0, 1, 1),
+            day(1, 2, 3),
+            day(2024, 2, 29),
+            day(9999, 12, 31),
+        ] {
+            assert_eq!(calendar_date.to_string().parse(), Ok(calendar_date));
         }
     }
 }

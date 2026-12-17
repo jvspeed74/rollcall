@@ -7,14 +7,14 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rollcall_core::backup::BackupSequenceNumber;
-use rollcall_core::calendar::{EmptyReason, InvalidDate};
+use rollcall_core::calendar::EmptyReason;
 use rollcall_core::detection::profile::ProfileErrors;
 use rollcall_core::detection::rules::UnknownRulesVersion;
 use rollcall_core::detection::snapshot::InvalidInspectionStep;
 use rollcall_core::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
 };
-use rollcall_core::time::InstantOutOfRange;
+use rollcall_core::time::{InstantOutOfRange, InvalidDate};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

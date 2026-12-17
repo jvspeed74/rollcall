@@ -30,6 +30,8 @@ pub enum DirectoryError {
     Empty,
     #[error("`{0}` is root-relative, drive-relative, or a device path")]
     AmbiguousForm(String),
+    #[error("`{0}` has a `.` or `..` segment")]
+    DotSegment(String),
     #[error("`{0}` has a profile reference without a separator and a path after it")]
     IncompleteProfileReference(String),
     #[error("`{0}` has a `%...%` token; only `~` and `%USERPROFILE%` are recognized")]
@@ -186,6 +188,49 @@ mod tests {
         ] {
             assert!(store(&host(), text).is_err(), "input {text:?}");
         }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn paths_rejects_dot_segments() {
+        for text in [
+            ".",
+            "..",
+            "./data",
+            r"..\data",
+            "data/..",
+            r"data\.\x",
+            r"data\..\x",
+            r"C:\data\..\x",
+            r"~\..\x",
+            "%USERPROFILE%/../x",
+            r"\\?\C:\data\..\x",
+            r"\\server\share\..",
+        ] {
+            assert_eq!(
+                DirectorySetting::parse(text),
+                Err(DirectoryError::DotSegment(text.to_owned())),
+                "input {text:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn paths_accepts_names_that_merely_contain_dots() {
+        for text in [".data", "data.v2", "a..b", r"C:\data\.cache", "~/.config"] {
+            assert!(DirectorySetting::parse(text).is_ok(), "input {text:?}");
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn paths_classifies_a_device_prefix_as_ambiguous_not_a_dot_segment() {
+        let text = r"\\.\C:\data";
+        assert_eq!(
+            DirectorySetting::parse(text),
+            Err(DirectoryError::AmbiguousForm(text.to_owned()))
+        );
     }
 
     #[test]
