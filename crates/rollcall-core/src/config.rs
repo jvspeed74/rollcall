@@ -105,16 +105,26 @@ pub struct Configuration {
     locations: ResolvedLocations,
 }
 
-/// One rejected setting of a configuration document.
+/// A setting that [`parse_and_validate`] found missing, unrecognized, or invalid.
 ///
-/// `setting` is `table.key` for a rejected key, and the bare name for a rejected table or
-/// top-level key. For a rejected entry of an array, it starts with the `table.key` of the array
-/// and ends with a suffix whose form is unspecified.
+/// The `setting` field takes one of three forms:
+///
+/// - `table.key`, such as `reporting.quarterly_quota`, for a key inside a table. This covers a
+///   missing key, an unrecognized key (`locations.backup_dir`), and a key with an invalid value.
+/// - The bare name, such as `other` or `extra`, for an unrecognized table or top-level key, and
+///   `reporting` for a known table that holds a value other than a table.
+/// - The `table.key` of an array, optionally followed by a suffix, for a violation inside that
+///   array. A suffix begins with a character other than an ASCII letter, an ASCII digit, `_`, or
+///   `-`, so `detection.patterns_x` is a different key from `detection.patterns`. The rest of the
+///   suffix, and the number of violations one array produces, are unspecified.
+///
+/// A table that is absent is not reported under its own name; its required keys are reported
+/// instead, each as `table.key`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingViolation {
-    /// The name of the rejected setting, in the form described on the type.
+    /// The name of the setting, in one of the forms listed on the type.
     pub setting: String,
-    /// Why the setting was rejected.
+    /// What is wrong with the setting.
     pub reason: String,
 }
 
