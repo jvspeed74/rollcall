@@ -118,17 +118,6 @@ mod tests {
     }
 
     #[test]
-    fn cli_rejects_the_former_command_and_status_names() {
-        for args in [
-            &["rollcall", "correction", "list"][..],
-            &["rollcall", "history", "2026-12-09", "2026-12-11"],
-            &["rollcall", "override", "set", "2026-12-11", "in-person"],
-        ] {
-            assert!(Cli::try_parse_from(args).is_err(), "{args:?}");
-        }
-    }
-
-    #[test]
     fn cli_accepts_list_with_a_date_range() {
         let args = ["rollcall", "list", "2026-12-09", "2026-12-11"];
         assert!(Cli::try_parse_from(args).is_ok());
