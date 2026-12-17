@@ -126,7 +126,7 @@ pub enum ConfigError {
     Malformed { reason: String },
     /// The text is valid TOML, and the settings in it are rejected. Holds every violation, in an
     /// unspecified order.
-    #[error("the configuration has {} invalid settings", .0.len())]
+    #[error("the configuration has {} invalid setting{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
     Invalid(Vec<SettingViolation>),
 }
 
@@ -316,14 +316,74 @@ backup_directory = 'backup'
         );
     }
 
+    /// Returns `true` if `violated` is `setting`, or continues it with a character other than an
+    /// ASCII letter, an ASCII digit, `_`, or `-`.
+    ///
+    /// So `detection.patterns[0]` is within `detection.patterns`, and `detection.patterns_x` is
+    /// not. Everything after that character is ignored.
+    fn is_within(violated: &str, setting: &str) -> bool {
+        violated.strip_prefix(setting).is_some_and(|rest| {
+            rest.chars()
+                .next()
+                .is_none_or(|next| !(next.is_ascii_alphanumeric() || next == '_' || next == '-'))
+        })
+    }
+
     /// Every violation is at or inside `setting`; the exact count and suffix are not fixed.
     fn assert_violates_within(key: &str, line: &str, setting: &str) {
         let settings = violated_settings(&with_line(key, line));
         assert!(!settings.is_empty(), "{line}");
         assert!(
-            settings.iter().all(|s| s.starts_with(setting)),
+            settings.iter().all(|s| is_within(s, setting)),
             "{line}: {settings:?}"
         );
+    }
+
+    #[test]
+    fn is_within_accepts_the_setting_and_its_entries_only() {
+        for violated in [
+            "detection.patterns",
+            "detection.patterns[0]",
+            "detection.patterns.0",
+            "detection.patterns[1].name",
+        ] {
+            assert!(is_within(violated, "detection.patterns"), "{violated}");
+        }
+        for violated in [
+            "detection.patterns_x",
+            "detection.patternsfoo",
+            "detection.patterns-x",
+            "detection.pattern",
+            "detection",
+            "reporting.patterns",
+            "",
+        ] {
+            assert!(!is_within(violated, "detection.patterns"), "{violated}");
+        }
+    }
+
+    #[test]
+    fn config_error_display_counts_invalid_settings_in_the_singular_and_the_plural() {
+        let violation = |setting: &str| SettingViolation {
+            setting: setting.to_owned(),
+            reason: "rejected".to_owned(),
+        };
+        for (violations, expected) in [
+            (vec![], "the configuration has 0 invalid settings"),
+            (
+                vec![violation("reporting.quarterly_quota")],
+                "the configuration has 1 invalid setting",
+            ),
+            (
+                vec![
+                    violation("reporting.quarterly_quota"),
+                    violation("detection.extra"),
+                ],
+                "the configuration has 2 invalid settings",
+            ),
+        ] {
+            assert_eq!(ConfigError::Invalid(violations).to_string(), expected);
+        }
     }
 
     #[test]
