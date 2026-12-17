@@ -23,6 +23,7 @@ pub(crate) struct NormalizedSuffix {
 #[error("unknown matching-rules version {0}")]
 pub struct UnknownRulesVersion(pub u32);
 
+/// Why a text is not a valid [`OfficePattern`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PatternDefect {
     #[error("the pattern is empty")]

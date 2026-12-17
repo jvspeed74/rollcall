@@ -20,6 +20,12 @@ pub struct CandidateTrace {
     pattern_match: Option<u32>,
 }
 
+/// The positions of the adapter, suffix candidate, and office pattern that form a match.
+///
+/// The adapter position refers to [`Snapshot::adapters`], the candidate position to that
+/// adapter's [`candidates`](super::snapshot::Adapter::candidates), and the pattern position to
+/// the profile's [`patterns`](super::profile::PatternList::patterns). Excluded adapters and
+/// unadmitted candidates keep their places in these lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Provenance {
     adapter: u32,
@@ -27,12 +33,27 @@ pub struct Provenance {
     pattern: u32,
 }
 
+/// The outcome of one inspection: whether it matched an office pattern.
+///
+/// A verdict describes one observation, not a date. A [`NonOffice`](Self::NonOffice) verdict does
+/// not by itself make its date
+/// [`Remote`](crate::attendance::effective::AttendanceStatus::Remote).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
+    /// An [`OfficePattern`](super::profile::OfficePattern) matched an admitted DNS suffix of an
+    /// adapter that is not excluded.
     Office,
+    /// No pattern matched, or the inspection failed.
     NonOffice,
 }
 
+/// Matches the DNS suffixes in `snapshot` against the office patterns of `profile`.
+///
+/// Adapters are examined in snapshot order, skipping excluded ones. Within an adapter, admitted
+/// suffix candidates are examined in order, each against the patterns in list order. The first
+/// adapter, candidate, and pattern that match form the *match*.
+///
+/// The result lists every adapter and candidate, including excluded and unadmitted ones.
 #[must_use]
 pub fn classify(snapshot: &Snapshot, profile: &DetectionProfile) -> Classification {
     todo!()
@@ -44,11 +65,13 @@ impl Classification {
         &self.adapters
     }
 
+    /// Returns the first match, or `None` if nothing matched.
     #[must_use]
     pub fn matched(&self) -> Option<Provenance> {
         todo!()
     }
 
+    /// Returns [`Verdict::Office`] exactly when [`matched`](Self::matched) returns `Some`.
     #[must_use]
     pub fn verdict(&self) -> Verdict {
         todo!()

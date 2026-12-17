@@ -5,11 +5,11 @@ use std::num::NonZeroU32;
 use crate::detection::profile::DetectionProfile;
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 
-/// The number of office days required to have in every quarter.
+/// The number of office days required in every quarter, from 0 to 92.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct QuarterlyQuota(u8);
 
-/// The number of office observations a date needs to qualify.
+/// The number of office observations a date needs to qualify, at least 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DailyThreshold(NonZeroU32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,11 +32,13 @@ impl QuarterlyQuota {
         self.0
     }
 
+    /// Creates a quota of `quota` office days.
+    ///
     /// # Errors
     ///
-    /// Returns `ValueError::QuotaOutOfRange` if `quota` is not from 0 to 92.
+    /// Returns [`ValueError::QuotaOutOfRange`] if `quota` is not from 0 to 92.
     pub fn new(quota: i64) -> Result<Self, ValueError> {
-        // using `as u8` would return bad values
+        // `quota as u8` would keep only the low 8 bits, so 256 would pass as 0.
         let quota_u8 = u8::try_from(quota).map_err(|_| ValueError::QuotaOutOfRange(quota))?;
         if !(0..=92).contains(&quota_u8) {
             return Err(ValueError::QuotaOutOfRange(quota));
@@ -52,11 +54,13 @@ impl DailyThreshold {
         self.0.get()
     }
 
+    /// Creates a threshold of `threshold` office observations.
+    ///
     /// # Errors
     ///
-    /// Returns `ValueError::ThresholdOutOfRange` if `threshold` is not from 1 to `u32::MAX`.
+    /// Returns [`ValueError::ThresholdOutOfRange`] if `threshold` is not from 1 to `u32::MAX`.
     pub fn new(threshold: i64) -> Result<Self, ValueError> {
-        // using `as u32` would return bad values
+        // `threshold as u32` would keep only the low 32 bits, so 4294967297 would pass as 1.
         let threshold_u32 =
             u32::try_from(threshold).map_err(|_| ValueError::ThresholdOutOfRange(threshold))?;
         let threshold_nzu32 = NonZeroU32::try_from(threshold_u32)

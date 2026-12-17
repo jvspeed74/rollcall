@@ -203,6 +203,7 @@ impl SampleReport {
     }
 }
 
+/// Progress toward the office-day quota for one calendar quarter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuarterSummary {
     quarter: Quarter,
@@ -213,6 +214,11 @@ pub struct QuarterSummary {
     weekday_holidays: Vec<CalendarDate>,
 }
 
+/// Summarizes the quarter that `view` spans, counting the days left from `today`.
+///
+/// # Panics
+///
+/// Panics if `view` does not span exactly one calendar quarter.
 #[must_use]
 pub fn assemble_quarter_summary(
     view: &RecordView,
@@ -238,6 +244,11 @@ impl QuarterSummary {
         self.quarter.last()
     }
 
+    /// Returns the number of office days in the quarter.
+    ///
+    /// A date counts once if its
+    /// [effective attendance](crate::attendance::effective::effective_attendance) is office. Future
+    /// dates count too, through a weekday holiday or a manual override to office.
     #[must_use]
     pub fn office_days(&self) -> u8 {
         self.office_days
@@ -248,11 +259,16 @@ impl QuarterSummary {
         self.quota
     }
 
+    /// Returns the quota minus [`office_days`](Self::office_days), or 0 if that is negative.
     #[must_use]
     pub fn days_still_required(&self) -> u8 {
         self.days_still_required
     }
 
+    /// Returns the number of dates in the quarter on or after the `today` given to
+    /// [`assemble_quarter_summary`], weekends and holidays included.
+    ///
+    /// This is the whole quarter if it lies in the future, and 0 if it lies in the past.
     #[must_use]
     pub fn days_left(&self) -> u8 {
         self.days_left

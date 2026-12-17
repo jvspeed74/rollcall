@@ -4,6 +4,10 @@ use crate::attendance::qualification::DailyQualification;
 use crate::calendar::ManualOverride;
 use crate::time::CalendarDate;
 
+/// The attendance status of a date, distinct from the verdict of one observation.
+///
+/// A non-office [`Verdict`](crate::detection::classify::Verdict) does not by itself make a date
+/// remote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttendanceStatus {
     Office,
@@ -24,6 +28,17 @@ impl HolidayStatus {
     }
 }
 
+/// Returns a date's attendance status from its override, holiday status, and observations.
+///
+/// The first rule that applies decides:
+///
+/// 1. `manual_override`, if present, gives its status.
+/// 2. A [`HolidayStatus::Weekday`] holiday is [`AttendanceStatus::Office`].
+/// 3. A date whose `qualification` is [`DailyQualification::Qualifies`] is
+///    [`AttendanceStatus::Office`].
+///
+/// Every other date is [`AttendanceStatus::Remote`], so a weekend holiday earns no credit of
+/// its own.
 #[must_use]
 pub fn effective_attendance(
     manual_override: Option<&ManualOverride>,
