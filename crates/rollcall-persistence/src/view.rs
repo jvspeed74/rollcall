@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rollcall_core::attendance::view::RecordView;
-use rollcall_core::calendar::{CorrectionBounds, DateRange, ManualCorrection};
+use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
 use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;
 use rusqlite::{Row, Transaction};
@@ -34,10 +34,10 @@ fn read_range_headers(
 fn read_range_calendar(
     transaction: &Transaction<'_>,
     file: &Path,
-    bounds: CorrectionBounds,
+    bounds: OverrideBounds,
 ) -> Result<
     (
-        BTreeMap<CalendarDate, ManualCorrection>,
+        BTreeMap<CalendarDate, ManualOverride>,
         BTreeSet<CalendarDate>,
     ),
     StoreError,

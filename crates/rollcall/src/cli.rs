@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use rollcall_core::calendar::{CorrectionBounds, DateRange, ManualCorrection};
+use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
 use rollcall_core::paths::{BackupDirectory, HostPaths};
 use rollcall_core::time::CalendarDate;
 
@@ -25,12 +25,12 @@ pub enum Command {
     Quarter {
         date: String,
     },
-    History {
+    List {
         from: String,
         to: String,
     },
     #[command(subcommand)]
-    Correction(CorrectionCommand),
+    Override(OverrideCommand),
     #[command(subcommand)]
     Holiday(HolidayCommand),
     Backup {
@@ -40,7 +40,7 @@ pub enum Command {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CorrectionCommand {
+pub enum OverrideCommand {
     Set {
         date: String,
         status: StatusArgument,
@@ -67,7 +67,7 @@ pub enum HolidayCommand {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum StatusArgument {
-    InPerson,
+    Office,
     Remote,
 }
 
@@ -77,9 +77,9 @@ pub enum OperationRequest {
     Diagnose,
     QuarterSummary(CalendarDate),
     DailyHistory(DateRange),
-    SetCorrection(CalendarDate, ManualCorrection),
-    RemoveCorrection(CalendarDate),
-    ListCorrections(CorrectionBounds),
+    SetOverride(CalendarDate, ManualOverride),
+    RemoveOverride(CalendarDate),
+    ListOverrides(OverrideBounds),
     AddHoliday(CalendarDate),
     RemoveHoliday(CalendarDate),
     ListHolidays,
@@ -104,8 +104,22 @@ mod tests {
 
     #[test]
     fn cli_accepts_a_reason_that_starts_with_a_hyphen() {
-        let args = ["rollcall", "correction", "set", "2026-12-11", "remote"];
+        let args = ["rollcall", "override", "set", "2026-12-11", "remote"];
         let cli = Cli::try_parse_from(args.into_iter().chain(["--reason", "- flu"]));
         assert!(cli.is_ok(), "{cli:?}");
+    }
+
+    #[test]
+    fn cli_accepts_office_and_remote_as_override_statuses() {
+        for status in ["office", "remote"] {
+            let args = ["rollcall", "override", "set", "2026-12-11", status];
+            assert!(Cli::try_parse_from(args).is_ok(), "{status}");
+        }
+    }
+
+    #[test]
+    fn cli_accepts_list_with_a_date_range() {
+        let args = ["rollcall", "list", "2026-12-09", "2026-12-11"];
+        assert!(Cli::try_parse_from(args).is_ok());
     }
 }

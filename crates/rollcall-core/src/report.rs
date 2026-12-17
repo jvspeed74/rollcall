@@ -13,17 +13,19 @@ use crate::attendance::qualification::{DailyQualification, DayCounts};
 use crate::attendance::quarter::Quarter;
 use crate::attendance::view::RecordView;
 use crate::backup::BackupSequenceNumber;
-use crate::calendar::ManualCorrection;
+use crate::calendar::ManualOverride;
 use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
-use crate::detection::classify::{AdapterTrace, Classification, Provenance, Verdict};
+use crate::detection::classify::{
+    AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
+};
 use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
 use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
 use crate::observation::{NewObservation, ObservationNumber};
 use crate::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CorrectionList {
-    corrections: BTreeMap<CalendarDate, ManualCorrection>,
+pub struct OverrideList {
+    overrides: BTreeMap<CalendarDate, ManualOverride>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,8 +33,8 @@ pub struct HolidayList {
     dates: BTreeSet<CalendarDate>,
 }
 
-impl From<BTreeMap<CalendarDate, ManualCorrection>> for CorrectionList {
-    fn from(corrections: BTreeMap<CalendarDate, ManualCorrection>) -> Self {
+impl From<BTreeMap<CalendarDate, ManualOverride>> for OverrideList {
+    fn from(overrides: BTreeMap<CalendarDate, ManualOverride>) -> Self {
         todo!()
     }
 }
@@ -43,19 +45,19 @@ impl From<BTreeSet<CalendarDate>> for HolidayList {
     }
 }
 
-impl CorrectionList {
+impl OverrideList {
     pub fn iter(
         &self,
-    ) -> impl DoubleEndedIterator<Item = (CalendarDate, &ManualCorrection)> + ExactSizeIterator + '_
+    ) -> impl DoubleEndedIterator<Item = (CalendarDate, &ManualOverride)> + ExactSizeIterator + '_
     {
-        self.corrections
+        self.overrides
             .iter()
-            .map(|(date, correction)| (*date, correction))
+            .map(|(date, manual_override)| (*date, manual_override))
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.corrections.is_empty()
+        self.overrides.is_empty()
     }
 }
 
@@ -113,7 +115,7 @@ impl DiagnoseReport {
     }
 
     #[must_use]
-    pub fn verdict(&self) -> Verdict {
+    pub fn verdict(&self) -> OfficeDetectionVerdict {
         todo!()
     }
 
@@ -167,7 +169,7 @@ impl<'report> CandidateDiagnosis<'report> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleReport {
-    verdict: Verdict,
+    verdict: OfficeDetectionVerdict,
     counts: DayCounts,
     qualification: DailyQualification,
 }
@@ -183,7 +185,7 @@ pub fn assemble_sample(
 
 impl SampleReport {
     #[must_use]
-    pub fn verdict(self) -> Verdict {
+    pub fn verdict(self) -> OfficeDetectionVerdict {
         self.verdict
     }
 
@@ -203,16 +205,22 @@ impl SampleReport {
     }
 }
 
+/// Progress toward the office-day quota for one calendar quarter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuarterSummary {
     quarter: Quarter,
-    in_person_days: u8,
+    office_days: u8,
     quota: QuarterlyQuota,
     days_still_required: u8,
     days_left: u8,
     weekday_holidays: Vec<CalendarDate>,
 }
 
+/// Summarizes the quarter that `view` spans, counting the days left from `today`.
+///
+/// # Panics
+///
+/// Panics if `view` does not span exactly one calendar quarter.
 #[must_use]
 pub fn assemble_quarter_summary(
     view: &RecordView,
@@ -238,9 +246,14 @@ impl QuarterSummary {
         self.quarter.last()
     }
 
+    /// Returns the number of office days in the quarter.
+    ///
+    /// A date counts once if its
+    /// [effective attendance](crate::attendance::effective::effective_attendance) is office. Future
+    /// dates count too, through a weekday holiday or a manual override to office.
     #[must_use]
-    pub fn in_person_days(&self) -> u8 {
-        self.in_person_days
+    pub fn office_days(&self) -> u8 {
+        self.office_days
     }
 
     #[must_use]
@@ -248,11 +261,16 @@ impl QuarterSummary {
         self.quota
     }
 
+    /// Returns the quota minus [`office_days`](Self::office_days), or 0 if that is negative.
     #[must_use]
     pub fn days_still_required(&self) -> u8 {
         self.days_still_required
     }
 
+    /// Returns the number of dates in the quarter on or after the `today` given to
+    /// [`assemble_quarter_summary`], weekends and holidays included.
+    ///
+    /// This is the whole quarter if it lies in the future, and 0 if it lies in the past.
     #[must_use]
     pub fn days_left(&self) -> u8 {
         self.days_left
@@ -270,7 +288,7 @@ pub struct DayEntry {
     date: CalendarDate,
     attendance: AttendanceStatus,
     holiday: HolidayStatus,
-    correction: Option<ManualCorrection>,
+    manual_override: Option<ManualOverride>,
     regressions: Vec<ObservationNumber>,
 }
 
@@ -301,8 +319,8 @@ impl DayEntry {
     }
 
     #[must_use]
-    pub fn correction(&self) -> Option<&ManualCorrection> {
-        self.correction.as_ref()
+    pub fn manual_override(&self) -> Option<&ManualOverride> {
+        self.manual_override.as_ref()
     }
 
     #[must_use]

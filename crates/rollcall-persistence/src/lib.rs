@@ -11,8 +11,8 @@ mod view;
 pub use backup::BackupArtifact;
 pub use calendar::Removal;
 pub use error::{
-    BackupError, CopyFailure, CorrectionAttribute, EngineCode, FileAction, ForeignFile,
-    ObservationAttribute, ProfileAttribute, SnapshotDefect, StoreError, StoredRecord, StoredText,
+    BackupError, CopyFailure, EngineCode, FileAction, ForeignFile, ObservationAttribute,
+    OverrideAttribute, ProfileAttribute, SnapshotDefect, StoreError, StoredRecord, StoredText,
     StructureMismatch, UnconfirmedArtifact, ValueDefect,
 };
 pub use store::Store;

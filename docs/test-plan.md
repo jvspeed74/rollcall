@@ -31,7 +31,7 @@ The statements can be ported from the `constraints` command on the branch `probe
 | Evidence                              | Both a snapshot and a failure; neither; an error code of 0; an error code with no step; a step of 0 or 65 characters or with `A` |
 | Match                                 | Only some positions present; a match with no snapshot; a pattern position outside the profile  |
 | Profile                               | A gap in pattern positions; a gap in exclusion positions; an observation whose profile has no pattern |
-| Correction                            | An empty reason                                                                                |
+| Override                              | An empty reason                                                                                |
 | Backup reservation                    | A decrease; a second row; a delete; a number past the maximum                                  |
 
 - `schema_text_matches_constants_after_create_and_vacuum_into`
@@ -70,12 +70,12 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 ### Operations
 
-- Store: `set_correction_upserts`, `add_holiday_twice_keeps_one_row`, `remove_*_returns_removal`,
-  `list_corrections_bounds` (none, lower, upper, both; inclusive).
+- Store: `set_override_upserts`, `add_holiday_twice_keeps_one_row`, `remove_*_returns_removal`,
+  `list_overrides_bounds` (none, lower, upper, both; inclusive).
 - `iso_date_text_round_trips_and_sorts`: all 3,652,425 dates. If it takes more than 10 s on the emulated job (an
   arbitrary bound), replace it with a property.
-- End to end: `set_correction_replaces_status_and_reason`, `set_correction_without_reason_clears_reason`,
-  `remove_correction_reports_absent`, `list_corrections_ascending_with_inclusive_bounds`, `add_holiday_is_idempotent`,
+- End to end: `set_override_replaces_status_and_reason`, `set_override_without_reason_clears_reason`,
+  `remove_override_reports_absent`, `list_overrides_ascending_with_inclusive_bounds`, `add_holiday_is_idempotent`,
   `remove_holiday_reports_absent`, `list_holidays_ascending_possibly_empty`.
 - `relative_store_directory_resolves_against_config_directory`,
   `relative_config_path_resolves_against_working_directory`, `default_config_is_beside_executable`.
@@ -111,12 +111,12 @@ Matching, as one table:
   `White_Space` or ASCII).
 - `classify_first_adapter_wins`, `classify_first_candidate_within_adapter_wins`,
   `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_exact_name`,
-  `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_non_office`,
+  `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_office_not_detected`,
   `classification_trace_lists_every_adapter_and_candidate`.
 - `classify_exclusion_is_exact_not_prefix`: `Microsoft Hyper-V Network Adapter` does not exclude
   `Microsoft Hyper-V Network Adapter #3`.
 - `classify_accepts_4096_unit_candidate`: 4,096 units of `a`, then of 0xD800, against `corp.example`. No panic, and the
-  verdict is non-office. Any network the host joins can supply this text, and a panic would lose the sample.
+  verdict is office not detected. Any network the host joins can supply this text, and a panic would lose the sample.
 
 ### Core properties
 
@@ -195,21 +195,21 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 - End to end: `sample_reports_verdict_date_counts_and_qualification`, `sample_counts_include_new_observation`,
   `sample_inspects_exactly_once`, `sample_and_diagnose_agree_on_verdict_and_provenance`,
   `changed_detection_settings_do_not_reclassify_past_samples`.
-- `sample_stores_failed_inspection_before_reporting`: a failed sample, then a non-office one on the same date. The
-  second has the next number, a total of 2, and an office count of 0.
+- `sample_stores_failed_inspection_before_reporting`: a failed sample, then an office-not-detected one on the same date.
+  The second has the next number, a total of 2, and an office count of 0.
 - `sample_reports_storage_failure_when_failed_inspection_cannot_be_stored`: the store directory's path is a file.
 
 ---
 
 ## Reports
 
-- `effective_attendance_all_27_combinations`: 14 in-person, 13 remote. Holidays: Wednesday 2026-12-09 and Saturday
+- `effective_attendance_all_27_combinations`: 14 office, 13 remote. Holidays: Wednesday 2026-12-09 and Saturday
   2026-12-12.
 - `quarter_containing_boundaries`: 2026-03-31 is in Q1 and 2026-04-01 in Q2.
 - `quarters_0000_to_9999`: first day, last day, and length of all 40,000, each next to the following one. The leap rule
   is written in the test.
 - Days left, from 2026-12-11: 2026-Q4 gives 21, 2027-Q1 gives 90, 2026-Q3 gives 0.
-- `days_still_required_saturates_at_zero`: a quota of 13 with 15 in-person days.
+- `days_still_required_saturates_at_zero`: a quota of 13 with 15 office days.
 - `timestamp_regressions_first_is_never`, `timestamp_regressions_equal_instant_is_not`,
   `timestamp_regressions_backward_across_midnight`, and `timestamp_regressions_dst_repeated_hour_is_not` (`01:30-04:00`
   then `01:10-05:00` on 2026-11-01). Each asserts the complete set of reported numbers, because a function that misses
@@ -218,7 +218,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 - End to end: `quarter_summary_counts_days_left_from_invocation_date`,
   `daily_history_includes_dates_without_observations`, `daily_history_lists_regression_numbers`,
   `changed_threshold_reassesses_past_dates`. The quarter summary lists only weekday holidays.
-- `quarter_summary_counts_future_weekday_holiday_and_correction`: a holiday that also has a correction counts once.
+- `quarter_summary_counts_future_weekday_holiday_and_override`: a holiday that also has an override counts once.
 
 ---
 

@@ -9,7 +9,7 @@ mod sources;
 use std::ffi::OsString;
 
 use rollcall_core::report::{
-    BackupReport, CorrectionList, DailyHistory, DiagnoseReport, HolidayList, QuarterSummary,
+    BackupReport, DailyHistory, DiagnoseReport, HolidayList, OverrideList, QuarterSummary,
     SampleReport,
 };
 use rollcall_persistence::Removal;
@@ -29,9 +29,9 @@ pub struct Outcome {
 #[derive(Debug)]
 pub enum Report {
     HelpOrVersion(clap::Error),
-    CorrectionSet,
-    CorrectionRemoval(Removal),
-    CorrectionListing(CorrectionList),
+    OverrideSet,
+    OverrideRemoval(Removal),
+    OverrideListing(OverrideList),
     HolidayAdded,
     HolidayRemoval(Removal),
     HolidayListing(HolidayList),

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rollcall_core::calendar::{CorrectionBounds, ManualCorrection};
+use rollcall_core::calendar::{ManualOverride, OverrideBounds};
 use rollcall_core::time::CalendarDate;
 
 use crate::error::StoreError;
@@ -15,22 +15,22 @@ pub enum Removal {
 }
 
 impl Store {
-    pub fn set_correction(
+    pub fn set_override(
         &mut self,
         date: CalendarDate,
-        correction: &ManualCorrection,
+        manual_override: &ManualOverride,
     ) -> Result<(), StoreError> {
         todo!()
     }
 
-    pub fn remove_correction(&mut self, date: CalendarDate) -> Result<Removal, StoreError> {
+    pub fn remove_override(&mut self, date: CalendarDate) -> Result<Removal, StoreError> {
         todo!()
     }
 
-    pub fn list_corrections(
+    pub fn list_overrides(
         &mut self,
-        bounds: CorrectionBounds,
-    ) -> Result<BTreeMap<CalendarDate, ManualCorrection>, StoreError> {
+        bounds: OverrideBounds,
+    ) -> Result<BTreeMap<CalendarDate, ManualOverride>, StoreError> {
         todo!()
     }
 

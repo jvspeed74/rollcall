@@ -1,16 +1,32 @@
-#![expect(
-    unused_variables,
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    reason = "scaffold"
-)]
+#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
 
 use super::rules::{MatchingRulesVersion, PatternDefect};
 use super::snapshot::{OsText, SuffixSource};
 
+/// A domain-name pattern, supplied by the user, that identifies the office network.
+///
+/// A *domain name* is one or more nonempty labels separated by single dots, such as
+/// `corp.example`. A pattern takes one of two forms:
+///
+/// - An *exact* pattern is a domain name without `*`. It matches that name only.
+/// - A *subdomain* pattern is `*.` followed by a domain name without `*`, its *base name*, such
+///   as `*.corp.example`. It matches any name formed by adding one or more labels in front of
+///   the base name, such as `host.corp.example` or `a.b.corp.example`. It does not match the base
+///   name itself, nor a name that only ends in the same characters, such as `evil-corp.example`.
+///
+/// Matching removes one trailing dot from a DNS suffix before comparing, so `corp.example`
+/// matches the suffix `corp.example.`. It treats the ASCII letters `A` to `Z` as equal to `a` to
+/// `z` and every other character as equal only to itself. A DNS suffix matches no pattern if it is
+/// empty, is not valid UTF-16, or is not a domain name once that dot is removed.
+///
+/// [`DetectionProfile::parse`] rejects every other pattern text and reports a [`PatternDefect`].
+/// Rejected texts include an empty one and one with an empty label, a trailing dot, a whitespace
+/// character, or `*` anywhere but as a whole leftmost label. These are the rules of
+/// [`MatchingRulesVersion::V1`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
+/// The office patterns of a [`DetectionProfile`]. A list holds at least one pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternList {
     patterns: Vec<OfficePattern>,
@@ -58,6 +74,7 @@ pub struct InvalidPattern {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileError {
+    /// Every rejected pattern, not only the first.
     #[error("invalid office patterns: {}", join(.0))]
     InvalidPatterns(Vec<InvalidPattern>),
     #[error("the pattern list is empty")]
@@ -81,6 +98,7 @@ fn join<T: ToString>(items: &[T]) -> String {
 }
 
 impl OfficePattern {
+    /// Returns the pattern text exactly as the user supplied it.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -88,11 +106,14 @@ impl OfficePattern {
 }
 
 impl PatternList {
+    /// Returns the position of the first pattern in the list that matches `suffix` under `rules`.
     #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn first_match(&self, rules: MatchingRulesVersion, suffix: &OsText) -> Option<u32> {
         todo!()
     }
 
+    /// Returns the patterns in the order [`classify`](crate::detection::classify::classify) tries
+    /// them.
     #[must_use]
     pub fn patterns(&self) -> &[OfficePattern] {
         &self.patterns
@@ -119,6 +140,16 @@ impl AdmissionPolicy {
 }
 
 impl DetectionProfile {
+    /// Validates `settings` into a profile that uses version `rules` of the matching rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProfileErrors`] listing every problem found, not only the first:
+    ///
+    /// - [`ProfileError::InvalidPatterns`] holds each text that is not a valid [`OfficePattern`].
+    /// - [`ProfileError::NoPatterns`] means `settings.patterns` is empty.
+    /// - [`ProfileError::NoSources`] means `settings.sources` is empty.
+    /// - [`ProfileError::EmptyExclusion`] means an exclusion has an empty name or kind.
     pub fn parse(
         rules: MatchingRulesVersion,
         settings: DetectionSettings,

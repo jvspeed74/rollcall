@@ -53,10 +53,10 @@ pub(crate) const DDL: &[&str] = &[
 ) STRICT;",
     r"CREATE INDEX observation_by_local_date ON observation
     (local_date, observation_number, captured_second, captured_nanosecond, offset_seconds, matched_adapter_position);",
-    r"CREATE TABLE manual_correction (
-    correction_date TEXT NOT NULL PRIMARY KEY CHECK (correction_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-                                                     AND date(correction_date) IS correction_date),
-    status          TEXT NOT NULL CHECK (status IN ('in-person', 'remote')),
+    r"CREATE TABLE manual_override (
+    override_date TEXT NOT NULL PRIMARY KEY CHECK (override_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                                                     AND date(override_date) IS override_date),
+    status          TEXT NOT NULL CHECK (status IN ('office', 'remote')),
     reason          TEXT CHECK (length(reason) >= 1)
 ) STRICT, WITHOUT ROWID;",
     r"CREATE TABLE holiday (
