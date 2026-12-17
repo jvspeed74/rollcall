@@ -123,6 +123,9 @@ pub struct Configuration {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingViolation {
     /// The name of the setting, in one of the forms listed on the type.
+    // FIXME: `setting` packs three shapes into one string, so a caller cannot tell an unrecognized
+    // key from an unrecognized table without looking the name up. Replace it with a type that
+    // names which shape it holds, and delete this comment and the list of forms on the type.
     pub setting: String,
     /// What is wrong with the setting.
     pub reason: String,
