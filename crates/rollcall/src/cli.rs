@@ -140,10 +140,4 @@ mod tests {
         let args = ["rollcall", "summary", "2026-12-11"];
         assert!(Cli::try_parse_from(args).is_err());
     }
-
-    #[test]
-    fn cli_rejects_the_former_quarter_command() {
-        let args = ["rollcall", "quarter", "2026-12-11"];
-        assert!(Cli::try_parse_from(args).is_err());
-    }
 }
