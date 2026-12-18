@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rollcall_core::calendar::DateRange;
-use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;
 use rollcall_declarations::{HolidayStatus, ManualOverride};
+use rollcall_detection::observation::ObservationHeader;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordView {

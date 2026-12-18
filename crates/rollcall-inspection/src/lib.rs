@@ -7,6 +7,6 @@ mod translate;
 
 #[cfg(windows)]
 #[must_use]
-pub fn inspect() -> rollcall_core::detection::snapshot::Inspection {
+pub fn inspect() -> rollcall_detection::snapshot::Inspection {
     todo!()
 }

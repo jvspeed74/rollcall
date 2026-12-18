@@ -9,7 +9,7 @@ use rollcall_declarations::{HolidayStatus, ManualOverride};
 /// [`OfficeDetectionVerdict`] does not by
 /// itself make a date remote.
 ///
-/// [`OfficeDetectionVerdict`]: rollcall_core::detection::classify::OfficeDetectionVerdict
+/// [`OfficeDetectionVerdict`]: rollcall_detection::classify::OfficeDetectionVerdict
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttendanceStatus {
     Office,

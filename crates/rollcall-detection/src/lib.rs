@@ -1,4 +1,5 @@
 pub mod classify;
+pub mod observation;
 pub mod profile;
 pub mod rules;
 pub mod snapshot;

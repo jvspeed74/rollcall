@@ -8,8 +8,8 @@ publish.workspace = true
 rollcall-attendance = {
     path = "../rollcall-attendance"
 }
-rollcall-core = {
-    path = "../rollcall-core"
+rollcall-detection = {
+    path = "../rollcall-detection"
 }
 thiserror.workspace = true
 toml.workspace = true

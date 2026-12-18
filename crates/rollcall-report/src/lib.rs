@@ -14,14 +14,14 @@ use rollcall_attendance::qualification::{DailyQualification, DayCounts};
 use rollcall_attendance::view::RecordView;
 use rollcall_backup::BackupSequenceNumber;
 use rollcall_core::calendar::Quarter;
-use rollcall_core::detection::classify::{
-    AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
-};
-use rollcall_core::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
-use rollcall_core::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
-use rollcall_core::observation::{NewObservation, ObservationNumber};
 use rollcall_core::time::{CalendarDate, ClockReading};
 use rollcall_declarations::{HolidayStatus, ManualOverride};
+use rollcall_detection::classify::{
+    AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
+};
+use rollcall_detection::observation::{NewObservation, ObservationNumber};
+use rollcall_detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
+use rollcall_detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideList {

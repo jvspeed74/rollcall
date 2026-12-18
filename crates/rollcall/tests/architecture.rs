@@ -2,43 +2,49 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-const WORKSPACE_MEMBERS: [&str; 9] = [
+const WORKSPACE_MEMBERS: [&str; 10] = [
     "rollcall",
     "rollcall-attendance",
     "rollcall-backup",
     "rollcall-config",
     "rollcall-core",
     "rollcall-declarations",
+    "rollcall-detection",
     "rollcall-inspection",
     "rollcall-persistence",
     "rollcall-report",
 ];
 
 /// The allowed normal dependencies between workspace members, as `(from, to)`.
-const NORMAL_EDGES: [(&str, &str); 23] = [
+const NORMAL_EDGES: [(&str, &str); 28] = [
     ("rollcall", "rollcall-attendance"),
     ("rollcall", "rollcall-config"),
     ("rollcall", "rollcall-core"),
     ("rollcall", "rollcall-declarations"),
+    ("rollcall", "rollcall-detection"),
     ("rollcall", "rollcall-inspection"),
     ("rollcall", "rollcall-persistence"),
     ("rollcall", "rollcall-report"),
     ("rollcall-attendance", "rollcall-core"),
     ("rollcall-attendance", "rollcall-declarations"),
+    ("rollcall-attendance", "rollcall-detection"),
     ("rollcall-backup", "rollcall-core"),
     ("rollcall-config", "rollcall-attendance"),
-    ("rollcall-config", "rollcall-core"),
+    ("rollcall-config", "rollcall-detection"),
     ("rollcall-declarations", "rollcall-core"),
+    ("rollcall-detection", "rollcall-core"),
     ("rollcall-persistence", "rollcall-attendance"),
     ("rollcall-persistence", "rollcall-backup"),
     ("rollcall-persistence", "rollcall-config"),
     ("rollcall-persistence", "rollcall-core"),
     ("rollcall-persistence", "rollcall-declarations"),
-    ("rollcall-inspection", "rollcall-core"),
+    ("rollcall-persistence", "rollcall-detection"),
+    ("rollcall-inspection", "rollcall-detection"),
     ("rollcall-report", "rollcall-attendance"),
     ("rollcall-report", "rollcall-backup"),
     ("rollcall-report", "rollcall-core"),
     ("rollcall-report", "rollcall-declarations"),
+    ("rollcall-report", "rollcall-detection"),
 ];
 
 /// Returns the `packages` array of `cargo metadata` output.
@@ -146,6 +152,7 @@ fn valid_packages() -> Vec<Value> {
                 path_dep("rollcall-config"),
                 path_dep("rollcall-core"),
                 path_dep("rollcall-declarations"),
+                path_dep("rollcall-detection"),
                 path_dep("rollcall-inspection"),
                 path_dep("rollcall-persistence"),
                 path_dep("rollcall-report"),
@@ -153,16 +160,24 @@ fn valid_packages() -> Vec<Value> {
         ),
         package(
             "rollcall-attendance",
-            vec![path_dep("rollcall-core"), path_dep("rollcall-declarations")],
+            vec![
+                path_dep("rollcall-core"),
+                path_dep("rollcall-declarations"),
+                path_dep("rollcall-detection"),
+            ],
         ),
         package("rollcall-backup", vec![path_dep("rollcall-core")]),
         package(
             "rollcall-config",
-            vec![path_dep("rollcall-attendance"), path_dep("rollcall-core")],
+            vec![
+                path_dep("rollcall-attendance"),
+                path_dep("rollcall-detection"),
+            ],
         ),
         package("rollcall-core", vec![]),
         package("rollcall-declarations", vec![path_dep("rollcall-core")]),
-        package("rollcall-inspection", vec![path_dep("rollcall-core")]),
+        package("rollcall-detection", vec![path_dep("rollcall-core")]),
+        package("rollcall-inspection", vec![path_dep("rollcall-detection")]),
         package(
             "rollcall-persistence",
             vec![
@@ -171,6 +186,7 @@ fn valid_packages() -> Vec<Value> {
                 path_dep("rollcall-config"),
                 path_dep("rollcall-core"),
                 path_dep("rollcall-declarations"),
+                path_dep("rollcall-detection"),
             ],
         ),
         package(
@@ -180,6 +196,7 @@ fn valid_packages() -> Vec<Value> {
                 path_dep("rollcall-backup"),
                 path_dep("rollcall-core"),
                 path_dep("rollcall-declarations"),
+                path_dep("rollcall-detection"),
             ],
         ),
     ]
@@ -258,6 +275,7 @@ fn normal_edge_violations_reports_missing_edge() {
             r#"missing edge: `("rollcall-persistence", "rollcall-config")`"#,
             r#"missing edge: `("rollcall-persistence", "rollcall-core")`"#,
             r#"missing edge: `("rollcall-persistence", "rollcall-declarations")`"#,
+            r#"missing edge: `("rollcall-persistence", "rollcall-detection")`"#,
         ]
     );
 }

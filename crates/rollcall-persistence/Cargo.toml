@@ -20,6 +20,9 @@ rollcall-core = {
 rollcall-declarations = {
     path = "../rollcall-declarations"
 }
+rollcall-detection = {
+    path = "../rollcall-detection"
+}
 rusqlite.workspace = true
 libsqlite3-sys.workspace = true
 thiserror.workspace = true

@@ -2,8 +2,8 @@
 #![expect(dead_code, reason = "scaffold")]
 
 use super::PatternDefect;
-use crate::detection::profile::{AdapterExclusion, AdmissionPolicy, ProfileError};
-use crate::detection::snapshot::{Adapter, OsText, SuffixSource};
+use crate::profile::{AdapterExclusion, AdmissionPolicy, ProfileError};
+use crate::snapshot::{Adapter, OsText, SuffixSource};
 
 pub(crate) fn check_pattern(text: &str) -> Result<(), PatternDefect> {
     todo!()

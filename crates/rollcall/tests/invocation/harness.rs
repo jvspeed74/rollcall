@@ -5,8 +5,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use rollcall::{Clock, ClockError, HostEnvironment, NetworkSource, Outcome, run};
-use rollcall_core::detection::snapshot::Inspection;
 use rollcall_core::time::ClockReading;
+use rollcall_detection::snapshot::Inspection;
 use tempfile::TempDir;
 
 pub const OPERATIONS: [&[&str]; 11] = [

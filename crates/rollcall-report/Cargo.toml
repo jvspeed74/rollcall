@@ -17,6 +17,9 @@ rollcall-core = {
 rollcall-declarations = {
     path = "../rollcall-declarations"
 }
+rollcall-detection = {
+    path = "../rollcall-detection"
+}
 
 [lints]
 workspace = true
