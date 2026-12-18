@@ -8,6 +8,12 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/rollcall/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/rollcall/tests" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-attendance/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-backup/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-config/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-declarations/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-detection/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/rollcall-report/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />
