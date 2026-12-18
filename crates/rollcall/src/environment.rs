@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rollcall_core::paths::HostPaths;
+use rollcall_config::paths::HostPaths;
 
 use crate::error::InvocationError;
 

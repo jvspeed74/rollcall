@@ -8,17 +8,18 @@
 //! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
 //! failure as a [`ValueError`].
 //!
-//! [`QuarterlyQuota`]: crate::attendance::policy::QuarterlyQuota
-//! [`DailyThreshold`]: crate::attendance::policy::DailyThreshold
-//! [`QuarterlyQuota::new`]: crate::attendance::policy::QuarterlyQuota::new
-//! [`DailyThreshold::new`]: crate::attendance::policy::DailyThreshold::new
-//! [`ValueError`]: crate::attendance::policy::ValueError
+//! [`QuarterlyQuota`]: rollcall_core::attendance::policy::QuarterlyQuota
+//! [`DailyThreshold`]: rollcall_core::attendance::policy::DailyThreshold
+//! [`QuarterlyQuota::new`]: rollcall_core::attendance::policy::QuarterlyQuota::new
+//! [`DailyThreshold::new`]: rollcall_core::attendance::policy::DailyThreshold::new
+//! [`ValueError`]: rollcall_core::attendance::policy::ValueError
 
 mod document;
+pub mod paths;
 
-use crate::attendance::policy::ReportingPolicy;
-use crate::detection::profile::DetectionProfile;
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
+use rollcall_core::attendance::policy::ReportingPolicy;
+use rollcall_core::detection::profile::DetectionProfile;
 
 /// The store and backup directories after resolution against the host directories.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
@@ -109,9 +110,9 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detection::profile::DetectionSettings;
-    use crate::detection::rules::CURRENT;
-    use crate::detection::snapshot::SuffixSource;
+    use rollcall_core::detection::profile::DetectionSettings;
+    use rollcall_core::detection::rules::CURRENT;
+    use rollcall_core::detection::snapshot::SuffixSource;
     use std::path::Path;
 
     const VALID: &str = r#"

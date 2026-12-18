@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rollcall_core::paths::StoreDirectory;
+use rollcall_config::paths::StoreDirectory;
 use rusqlite::Connection;
 
 use crate::error::StoreError;
