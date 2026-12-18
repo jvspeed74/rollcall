@@ -8,11 +8,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use rollcall_backup::BackupSequenceNumber;
 use rollcall_core::attendance::effective::{AttendanceStatus, HolidayStatus};
 use rollcall_core::attendance::qualification::{DailyQualification, DayCounts};
 use rollcall_core::attendance::quarter::Quarter;
 use rollcall_core::attendance::view::RecordView;
-use rollcall_core::backup::BackupSequenceNumber;
 use rollcall_core::calendar::ManualOverride;
 use rollcall_core::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
 use rollcall_core::detection::classify::{

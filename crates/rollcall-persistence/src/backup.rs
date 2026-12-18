@@ -10,7 +10,7 @@ use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use rollcall_core::backup::BackupSequenceNumber;
+use rollcall_backup::BackupSequenceNumber;
 use rollcall_core::paths::BackupDirectory;
 use rollcall_core::time::RecordedInstant;
 

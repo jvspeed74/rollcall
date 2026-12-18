@@ -6,7 +6,7 @@ use std::num::NonZeroI32;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rollcall_core::backup::BackupSequenceNumber;
+use rollcall_backup::BackupSequenceNumber;
 use rollcall_core::calendar::EmptyReason;
 use rollcall_core::detection::profile::ProfileErrors;
 use rollcall_core::detection::rules::UnknownRulesVersion;
