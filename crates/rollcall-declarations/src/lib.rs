@@ -40,6 +40,10 @@ pub struct InvertedBounds {
     pub to: CalendarDate,
 }
 
+// FIXME: The crate has no type for a declared holiday. A holiday is a bare `CalendarDate`, held by
+// callers in a `BTreeSet<CalendarDate>`, so the type system cannot tell a holiday from any other
+// date, and `HolidayStatus::of` takes the declaration as a `bool` beside the date. Add a type for
+// a declared holiday, hold holidays as that type instead of bare dates, and delete this comment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HolidayStatus {
     None,
