@@ -15,7 +15,7 @@ there is to know.
 
 ---
 
-## Calendar
+## Declarations
 
 ### Schema
 
@@ -37,9 +37,9 @@ The statements can be ported from the `constraints` command on the branch `probe
 - `schema_text_matches_constants_after_create_and_vacuum_into`
 - `connection_settings_are_applied`: foreign keys on, trusted schema off, defensive on, double-quoted strings off, WAL,
   `synchronous` 1.
-- `ddl_and_core_agree_on_reason_beginning_with_u0000` and `ddl_and_core_agree_on_pattern_beginning_with_u0000`: blocked
+- `ddl_and_declarations_agree_on_reason_beginning_with_u0000` and `ddl_and_detection_agree_on_pattern_beginning_with_u0000`: blocked
   until it is decided whether U+0000 is valid. The schema rejects text that begins with it, because SQLite's `length()`
-  stops at the first NUL. The core accepts it.
+  stops at the first NUL. Declarations (for a reason) and Detection (for a pattern) accept it.
 
 ### Opening
 
@@ -90,6 +90,9 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 - `local_date_west_of_utc_crosses_midnight` and `local_date_east_of_utc`: `2026-12-11T04:30:00Z` is 2026-12-10 at −05:00
   and 2026-12-11 at +09:00.
+
+### Detection
+
 - `inspection_step_grammar`: 1 and 64 characters are accepted; 0, 65, and `A` are rejected.
 - `win32_error_code_rejects_zero`.
 
@@ -118,7 +121,7 @@ Matching, as one table:
 - `classify_accepts_4096_unit_candidate`: 4,096 units of `a`, then of 0xD800, against `corp.example`. No panic, and the
   verdict is office not detected. Any network the host joins can supply this text, and a panic would lose the sample.
 
-### Core properties
+### Detection properties
 
 **`classification_is_first_admissible_match`.** A returned match is on an adapter that is not excluded, a source that is
 admitted, and a pattern that matches, and no earlier combination in adapter, candidate, pattern order matches. With no
@@ -159,7 +162,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
   space, then `e.test`.
 - `translate_keeps_ill_formed_utf16`: the name `[0x0045, 0xD800]` is unchanged.
 - `translate_empty_and_double_space`: blocked until it is decided what an empty search list and a doubled space produce.
-- `read_error_maps_to_inspection_failure`: code 87, and every step name passes the core's check.
+- `read_error_maps_to_inspection_failure`: code 87, and every step name passes Detection's check.
 - `inspect_completes_on_this_host` (Windows): at least 1 adapter; prints the snapshot for the check by hand.
 
 ### Shell
@@ -173,7 +176,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 
 ## Sample
 
-- Core: `observation_number_rejects_zero`; a stored observation whose match lies outside its snapshot or profile is
+- Detection: `observation_number_rejects_zero`; a stored observation whose match lies outside its snapshot or profile is
   rejected.
 - `qualify_threshold_2`: no observations; 1 office of 3 is below; 2 office qualifies.
 - `qualify_all_counts_to_16`: every office count up to every total up to 16, for thresholds 1 to 17 (2,601 rows). More

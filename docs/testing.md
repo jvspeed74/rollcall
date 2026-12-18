@@ -27,9 +27,9 @@ the workspace members and the dependencies between them, and costs 0.04 s per ru
   its normal argument. Nothing is compiled differently for tests except test helpers.
 - **Do not widen visibility for a test.** A test lives in the module whose items it needs.
 - **Shared builders use the public constructors,** so a test cannot hold a value that production cannot build. They
-  belong behind a `test-util` feature of the core that only dev-dependencies enable. A separate support crate does not
-  work: the core's own unit tests would receive values of a second compilation of the core, whose types do not match
-  (error E0308).
+  belong behind a `test-util` feature of the crate that defines the type, which only dev-dependencies enable. A separate
+  support crate does not work: that crate's own unit tests would receive values of a second compilation of it, whose
+  types do not match (error E0308).
 - **A property needs an independent oracle.** It must not call the function under test to decide the expected result.
   When the inputs can all be listed, list them instead.
 - **A property's case count is a multiple of the proptest default,** so `PROPTEST_CASES` scales the whole suite.

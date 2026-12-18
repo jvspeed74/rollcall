@@ -2,7 +2,7 @@
 
 Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database and backups. All external access flows through a single `Store` type—the shell opens a `Store`, invokes domain methods (`append_observation`, `record_view`, `set_override`, etc.), and closes it.
 
-* **Internal layout:** `schema` defines tables and triggers; `open` initializes connections; `codec` handles binary/text serialization; `observations`, `calendar`, `view`, and `backup` implement `Store` operations.
+* **Internal layout:** `schema` defines tables and triggers; `open` initializes connections; `codec` handles binary/text serialization; `observations`, `declarations`, `view`, and `backup` implement `Store` operations.
 * **Encapsulation:** Persistence bundles SQLite via `rusqlite` ([ADR 001](../decisions/001-rusqlite-chosen-for-persistence.md)) without exposing any `rusqlite` types in its public API. SQLite failures return structured error codes, while invariant violations caused by Rollcall bugs panic.
 
 > **Benchmark Baseline:** Performance figures in this document were recorded on 2026-12-11 using SQLite `3.55.0` and `rustc 1.100.0` on Windows 11 Home (`10.0.26300`) with an NTFS filesystem (benchmark harness on branch `probes/store-design`).
@@ -13,7 +13,7 @@ Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database a
 
 * **Append-only evidence:** Observations, snapshots, and detection profiles are immutable once written. Database triggers reject `UPDATE`, `DELETE`, and `INSERT OR REPLACE` statements (since SQLite does not fire `DELETE` triggers on replacement by default).
 * **Mutable state:** Manual overrides, holidays, and the last backup sequence number can be updated over time.
-* **Atomic observation writes:** `append_observation` runs inside a single transaction that resolves or inserts the detection profile, deduplicates or inserts the snapshot, inserts the observation, and queries back the day's observations for the core to tally.
+* **Atomic observation writes:** `append_observation` runs inside a single transaction that resolves or inserts the detection profile, deduplicates or inserts the snapshot, inserts the observation, and queries back the day's observations for Attendance to tally.
 * **Sequence numbering:** Each observation receives `MAX(number) + 1`. Following a backup restore or power loss, the database reverts to an earlier state and may reissue previously used sequence numbers.
 * **Trigger optimization:** Once referenced by an observation, a detection profile cannot be modified. Storing the first observation number eligible to reference a profile bounds the trigger's scan range—cutting verification time on a one-year dataset from **154 ms** to **0.14 ms**.
 * **Explicit primary keys:** Every table defines an explicit primary key so SQLite's `VACUUM` command cannot renumber rows.
@@ -22,7 +22,7 @@ Persistence (`crates/rollcall-persistence`) manages Rollcall's SQLite database a
 
 While SQLite enforces most relational constraints, four invariants rely on Rust verification:
 
-1. **Local date accuracy:** An observation's stored local date matches its UTC instant and offset (re-verified by the core on every read).
+1. **Local date accuracy:** An observation's stored local date matches its UTC instant and offset (re-verified by Core on every read).
 2. **Valid provenance indices:** An observation's match indices point to valid adapter and suffix positions within its binary snapshot (SQLite cannot inspect inside snapshot blobs, and reports do not decode them).
 3. **Profile key integrity:** A profile's `content_key` matches its serialized patterns and exclusions.
 4. **Verdict consistency:** An observation's stored match equals the output of `classify`.
@@ -113,7 +113,7 @@ Rollcall never loads extensions or runs `ANALYZE`. If a user manually runs `ANAL
 ## 4. Concurrency & Timeout Budgeting
 
 * **Write transactions:** All mutations begin with `BEGIN IMMEDIATE` to acquire the write lock upfront. Starting a transaction as a reader and upgrading later fails immediately with `SQLITE_BUSY_SNAPSHOT` if another writer commits first, ignoring busy timeouts.
-* **Read transactions:** All reports run inside a single `BEGIN DEFERRED` transaction for a consistent point-in-time snapshot. Reports fetch individual rows and tally them in Rust rather than SQL so the core can validate every observation's local date (adding ~0.7 ms per quarter).
+* **Read transactions:** All reports run inside a single `BEGIN DEFERRED` transaction for a consistent point-in-time snapshot. Reports fetch individual rows and tally them in Rust rather than SQL so Core can validate every observation's local date (adding ~0.7 ms per quarter).
 * **Shared 10-second deadline:** Each invocation enforces a 10-second total budget from the moment `Store::open` starts. Because SQLite applies `busy_timeout` per statement, Rollcall dynamically updates the timeout to the remaining budget before each lock-acquiring statement (schema verification, WAL switch, `BEGIN IMMEDIATE`, and schema creation commit).
 * **Observed lock behavior:** Windows timer overshoot adds ~10% to waits (making the effective ceiling ~11 seconds). The longest lock observed in benchmarks lasted **496 ms**.
 
@@ -131,7 +131,7 @@ Rollcall never loads extensions or runs `ANALYZE`. If a user manually runs `ANAL
 
 `Store::backup` consumes `self` and closes the database before returning. Its pipeline is abstracted behind the `BackupSteps` trait so tests can inject failures at any stage:
 
-1. **Reserve sequence number:** Atomically increment and sync the backup sequence number.
+1. **Reserve sequence number:** Atomically increment and sync the backup sequence number. The next number comes from `BackupSequenceNumber::next_after` in Backup rules.
 2. **Create & lock destination:** Create the target file (failing if it already exists) and hold an open handle with Windows `share_mode` flags preventing other processes from deleting or renaming it during the copy (using standard library APIs without `unsafe`).
 3. **Snapshot via `VACUUM INTO`:** Copy the database into the destination path while allowing concurrent writers to continue operating on the live store.
 4. **Verify file identity & size:** Inspect the open destination handle to confirm it holds a valid SQLite header with Rollcall's application ID and matches `page_size * page_count` bytes.
