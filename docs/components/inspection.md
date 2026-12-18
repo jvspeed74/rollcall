@@ -8,7 +8,7 @@ Network inspection (`crates/rollcall-inspection`) queries Windows for active net
 
 ```mermaid
 flowchart LR
-    windows["Windows APIs"] -->|" queries "| reader["reader"]
+    windows["Windows APIs"] -->|" adapters, addresses, DNS search lists "| reader["reader"]
     reader -->|" RawReport "| translate["translate"]
     translate -->|" Snapshot "| detection["Detection"]
 ```
