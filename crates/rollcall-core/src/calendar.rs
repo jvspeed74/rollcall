@@ -9,7 +9,7 @@ mod quarter;
 
 pub use quarter::{InvalidQuarter, Quarter, QuarterNumber, YearOutOfRange};
 
-use crate::time::{CalendarDate, InvalidDate};
+use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideReason(String);
@@ -42,17 +42,18 @@ pub struct OverrideBounds {
     to: Option<CalendarDate>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum InputError {
-    #[error(transparent)]
-    InvalidDate(#[from] InvalidDate),
-    #[error(transparent)]
-    InvalidQuarter(#[from] InvalidQuarter),
-    #[error("the range from {from} to {to} is inverted")]
-    InvertedRange {
-        from: CalendarDate,
-        to: CalendarDate,
-    },
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the range from {first} to {last} is inverted")]
+pub struct InvertedRange {
+    pub first: CalendarDate,
+    pub last: CalendarDate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the range from {from} to {to} is inverted")]
+pub struct InvertedBounds {
+    pub from: CalendarDate,
+    pub to: CalendarDate,
 }
 
 impl OverrideReason {
@@ -89,7 +90,7 @@ impl ManualOverride {
 }
 
 impl DateRange {
-    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InputError> {
+    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InvertedRange> {
         todo!()
     }
 
@@ -105,7 +106,10 @@ impl DateRange {
 }
 
 impl OverrideBounds {
-    pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
+    pub fn new(
+        from: Option<CalendarDate>,
+        to: Option<CalendarDate>,
+    ) -> Result<Self, InvertedBounds> {
         todo!()
     }
 

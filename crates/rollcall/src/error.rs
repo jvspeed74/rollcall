@@ -3,10 +3,10 @@ use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
-use rollcall_core::calendar::InputError;
+use rollcall_core::calendar::{InvalidQuarter, InvertedBounds, InvertedRange};
 use rollcall_core::detection::snapshot::InspectionFailure;
 use rollcall_core::observation::ObservationNumber;
-use rollcall_core::time::InstantOutOfRange;
+use rollcall_core::time::{InstantOutOfRange, InvalidDate};
 use rollcall_persistence::{BackupError, StoreError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -15,6 +15,18 @@ pub enum ClockError {
     UnresolvableTimezone,
     #[error(transparent)]
     InstantOutOfRange(#[from] InstantOutOfRange),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InputError {
+    #[error(transparent)]
+    InvalidDate(#[from] InvalidDate),
+    #[error(transparent)]
+    InvalidQuarter(#[from] InvalidQuarter),
+    #[error(transparent)]
+    InvertedRange(#[from] InvertedRange),
+    #[error(transparent)]
+    InvertedBounds(#[from] InvertedBounds),
 }
 
 #[derive(Debug, thiserror::Error)]

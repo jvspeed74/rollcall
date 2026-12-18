@@ -59,6 +59,11 @@ impl CalendarDate {
     pub fn get(self) -> Date {
         self.0
     }
+
+    #[must_use]
+    pub fn is_weekend(self) -> bool {
+        todo!()
+    }
 }
 
 /// Parses a date written `YYYY-MM-DD`, such as `2026-12-11`.
