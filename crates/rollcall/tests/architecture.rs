@@ -2,20 +2,23 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-const WORKSPACE_MEMBERS: [&str; 4] = [
+const WORKSPACE_MEMBERS: [&str; 5] = [
     "rollcall",
     "rollcall-core",
     "rollcall-inspection",
     "rollcall-persistence",
+    "rollcall-report",
 ];
 
 /// The allowed normal dependencies between workspace members, as `(from, to)`.
-const NORMAL_EDGES: [(&str, &str); 5] = [
+const NORMAL_EDGES: [(&str, &str); 7] = [
     ("rollcall", "rollcall-core"),
     ("rollcall", "rollcall-inspection"),
     ("rollcall", "rollcall-persistence"),
+    ("rollcall", "rollcall-report"),
     ("rollcall-persistence", "rollcall-core"),
     ("rollcall-inspection", "rollcall-core"),
+    ("rollcall-report", "rollcall-core"),
 ];
 
 /// Returns the `packages` array of `cargo metadata` output.
@@ -122,11 +125,13 @@ fn valid_packages() -> Vec<Value> {
                 path_dep("rollcall-core"),
                 path_dep("rollcall-inspection"),
                 path_dep("rollcall-persistence"),
+                path_dep("rollcall-report"),
             ],
         ),
         package("rollcall-core", vec![]),
         package("rollcall-inspection", vec![path_dep("rollcall-core")]),
         package("rollcall-persistence", vec![path_dep("rollcall-core")]),
+        package("rollcall-report", vec![path_dep("rollcall-core")]),
     ]
 }
 

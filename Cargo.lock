@@ -545,6 +545,7 @@ dependencies = [
  "rollcall-core",
  "rollcall-inspection",
  "rollcall-persistence",
+ "rollcall-report",
  "serde_json",
  "tempfile",
  "thiserror",
@@ -577,6 +578,13 @@ dependencies = [
  "rollcall-core",
  "rusqlite",
  "thiserror",
+]
+
+[[package]]
+name = "rollcall-report"
+version = "0.1.0"
+dependencies = [
+ "rollcall-core",
 ]
 
 [[package]]

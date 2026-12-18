@@ -8,11 +8,11 @@ mod sources;
 
 use std::ffi::OsString;
 
-use rollcall_core::report::{
+use rollcall_persistence::Removal;
+use rollcall_report::{
     BackupReport, DailyHistory, DiagnoseReport, HolidayList, OverrideList, QuarterSummary,
     SampleReport,
 };
-use rollcall_persistence::Removal;
 
 pub use environment::HostEnvironment;
 pub use error::{ClockError, InvocationError};

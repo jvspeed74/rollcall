@@ -16,6 +16,9 @@ rollcall-inspection = {
 rollcall-persistence = {
     path = "../rollcall-persistence"
 }
+rollcall-report = {
+    path = "../rollcall-report"
+}
 
 [dev-dependencies]
 serde_json.workspace = true
