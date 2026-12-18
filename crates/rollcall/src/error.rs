@@ -1,11 +1,11 @@
 use std::io;
 use std::path::PathBuf;
 
+use rollcall_config::ConfigError;
+use rollcall_config::paths::DirectoryError;
 use rollcall_core::calendar::InputError;
-use rollcall_core::config::ConfigError;
 use rollcall_core::detection::snapshot::InspectionFailure;
 use rollcall_core::observation::ObservationNumber;
-use rollcall_core::paths::DirectoryError;
 use rollcall_core::time::InstantOutOfRange;
 use rollcall_persistence::{BackupError, StoreError};
 

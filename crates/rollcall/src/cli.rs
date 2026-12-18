@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use rollcall_config::paths::{BackupDirectory, HostPaths};
 use rollcall_core::attendance::quarter::Quarter;
 use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
-use rollcall_core::paths::{BackupDirectory, HostPaths};
 use rollcall_core::time::CalendarDate;
 
 use crate::error::InvocationError;

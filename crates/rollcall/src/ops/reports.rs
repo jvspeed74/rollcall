@@ -1,7 +1,7 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
+use rollcall_core::attendance::policy::{DailyThreshold, ReportingPolicy};
 use rollcall_core::calendar::DateRange;
-use rollcall_core::config::{DailyThreshold, ReportingPolicy};
 use rollcall_core::time::CalendarDate;
 use rollcall_persistence::Store;
 

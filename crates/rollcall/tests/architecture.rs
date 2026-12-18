@@ -2,9 +2,10 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-const WORKSPACE_MEMBERS: [&str; 6] = [
+const WORKSPACE_MEMBERS: [&str; 7] = [
     "rollcall",
     "rollcall-backup",
+    "rollcall-config",
     "rollcall-core",
     "rollcall-inspection",
     "rollcall-persistence",
@@ -12,13 +13,16 @@ const WORKSPACE_MEMBERS: [&str; 6] = [
 ];
 
 /// The allowed normal dependencies between workspace members, as `(from, to)`.
-const NORMAL_EDGES: [(&str, &str); 10] = [
+const NORMAL_EDGES: [(&str, &str); 13] = [
+    ("rollcall", "rollcall-config"),
     ("rollcall", "rollcall-core"),
     ("rollcall", "rollcall-inspection"),
     ("rollcall", "rollcall-persistence"),
     ("rollcall", "rollcall-report"),
     ("rollcall-backup", "rollcall-core"),
+    ("rollcall-config", "rollcall-core"),
     ("rollcall-persistence", "rollcall-backup"),
+    ("rollcall-persistence", "rollcall-config"),
     ("rollcall-persistence", "rollcall-core"),
     ("rollcall-inspection", "rollcall-core"),
     ("rollcall-report", "rollcall-backup"),
@@ -126,6 +130,7 @@ fn valid_packages() -> Vec<Value> {
             "rollcall",
             vec![
                 registry_dep("clap"),
+                path_dep("rollcall-config"),
                 path_dep("rollcall-core"),
                 path_dep("rollcall-inspection"),
                 path_dep("rollcall-persistence"),
@@ -133,11 +138,16 @@ fn valid_packages() -> Vec<Value> {
             ],
         ),
         package("rollcall-backup", vec![path_dep("rollcall-core")]),
+        package("rollcall-config", vec![path_dep("rollcall-core")]),
         package("rollcall-core", vec![]),
         package("rollcall-inspection", vec![path_dep("rollcall-core")]),
         package(
             "rollcall-persistence",
-            vec![path_dep("rollcall-backup"), path_dep("rollcall-core")],
+            vec![
+                path_dep("rollcall-backup"),
+                path_dep("rollcall-config"),
+                path_dep("rollcall-core"),
+            ],
         ),
         package(
             "rollcall-report",
@@ -215,6 +225,7 @@ fn normal_edge_violations_reports_missing_edge() {
         res,
         vec![
             r#"missing edge: `("rollcall-persistence", "rollcall-backup")`"#,
+            r#"missing edge: `("rollcall-persistence", "rollcall-config")`"#,
             r#"missing edge: `("rollcall-persistence", "rollcall-core")`"#,
         ]
     );

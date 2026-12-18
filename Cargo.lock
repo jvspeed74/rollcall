@@ -542,6 +542,7 @@ name = "rollcall"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "rollcall-config",
  "rollcall-core",
  "rollcall-inspection",
  "rollcall-persistence",
@@ -560,13 +561,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rollcall-config"
+version = "0.1.0"
+dependencies = [
+ "rollcall-core",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "rollcall-core"
 version = "0.1.0"
 dependencies = [
  "jiff",
  "proptest",
  "thiserror",
- "toml",
 ]
 
 [[package]]
@@ -584,6 +593,7 @@ dependencies = [
  "jiff",
  "libsqlite3-sys",
  "rollcall-backup",
+ "rollcall-config",
  "rollcall-core",
  "rusqlite",
  "thiserror",

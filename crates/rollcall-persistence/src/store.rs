@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rollcall_core::paths::StoreDirectory;
+use rollcall_config::paths::StoreDirectory;
 
 use crate::error::StoreError;
 

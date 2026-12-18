@@ -11,7 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::paths::BackupDirectory;
+use rollcall_config::paths::BackupDirectory;
 use rollcall_core::time::RecordedInstant;
 
 use crate::error::{BackupError, CopyFailure, UnconfirmedArtifact};

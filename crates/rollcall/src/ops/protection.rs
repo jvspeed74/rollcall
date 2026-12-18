@@ -5,7 +5,7 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::paths::BackupDirectory;
+use rollcall_config::paths::BackupDirectory;
 use rollcall_core::time::RecordedInstant;
 use rollcall_persistence::Store;
 

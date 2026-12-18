@@ -8,6 +8,9 @@ publish.workspace = true
 rollcall-backup = {
     path = "../rollcall-backup"
 }
+rollcall-config = {
+    path = "../rollcall-config"
+}
 rollcall-core = {
     path = "../rollcall-core"
 }
