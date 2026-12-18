@@ -1,8 +1,60 @@
 # System Diagram
 
-This document draws Rollcall's components, data, and invocations, so a reader can find where a value comes from and which crate handles it. It draws what other documents decide: the [technical proposal](technical-proposal.md) owns the components, their dependencies, and every observable behavior, and the [architecture document](architecture.md) owns the reasons for the structure. When a diagram disagrees with the proposal or the code, the diagram is wrong.
+This document draws Rollcall's bounded contexts, components, data, and invocations, so a reader can find where a value comes from and which crate handles it. It draws what other documents decide: the [technical proposal](technical-proposal.md) owns the components, their dependencies, and every observable behavior, and the [architecture document](architecture.md) owns the reasons for the structure. When a diagram disagrees with the proposal or the code, the diagram is wrong.
 
-> **Data flow is not dependency.** Every arrow below carries data or a call. The dependency graph between crates is in the proposal's [Section 12.2](technical-proposal.md#122-dependencies) and in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
+> **Data flow is not dependency.** In the context map, an arrow shows which context defines a term that another uses; in every other diagram, an arrow carries data or a call. The dependency graph between crates is in the proposal's [Section 12.2](technical-proposal.md#122-dependencies) and in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
+
+---
+
+## Context Map
+
+Each node is a bounded context and lists the terms it owns. Each arrow points from the model that defines a term to the context that uses it, and its label names the kind of relationship, as the table under the diagram defines. The one exception is the shell's dotted arrow, which points from the shell to the contexts it calls.
+
+```mermaid
+graph TB
+    WIN(["Windows IP Helper API<br/>outside model"])
+    CORE["<b>Core</b> · rollcall-core<br/>date · captured instant · offset<br/>local date · date range · quarter"]
+    SHELL["<b>Invocation shell</b> · rollcall<br/>invocation · operation request<br/>owns no domain term"]
+
+    subgraph Contexts["Bounded contexts"]
+        INSP["<b>Network inspection</b> · rollcall-inspection<br/>the Windows adapter report"]
+        DET["<b>Detection</b> · rollcall-detection<br/>snapshot · inspection failure · office pattern<br/>detection profile · matching rules · verdict<br/>provenance · observation"]
+        DECL["<b>Declarations</b> · rollcall-declarations<br/>manual override · declared status<br/>override reason · holiday"]
+        ATT["<b>Attendance</b> · rollcall-attendance<br/>daily threshold · quarterly quota<br/>daily qualification · attendance status<br/>effective attendance · timestamp regression"]
+        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · setting violation<br/>store and backup directories"]
+        BACK["<b>Backup rules</b> · rollcall-backup<br/>backup sequence number · artifact name"]
+        REP["<b>Report assembly</b> · rollcall-report<br/>the result of each operation"]
+        PERS["<b>Persistence</b> · rollcall-persistence<br/>store · live mode · backup artifact"]
+    end
+
+    WIN -->|"anticorruption layer<br/>translate: adapter report → Snapshot"| INSP
+    DET -->|"conformist<br/>Inspection · Snapshot"| INSP
+    DET -->|"conformist<br/>ObservationHeader · verdict"| ATT
+    DECL -->|"translated<br/>DeclaredStatus → AttendanceStatus"| ATT
+    DET -->|"composed<br/>DetectionProfile"| CONF
+    ATT -->|"composed<br/>ReportingPolicy"| CONF
+    DET -->|"conformist"| PERS
+    DECL -->|"conformist"| PERS
+    ATT -->|"conformist"| PERS
+    BACK -->|"conformist"| PERS
+    CONF -->|"conformist"| PERS
+    DET -->|"downstream"| REP
+    DECL -->|"downstream"| REP
+    ATT -->|"downstream"| REP
+    BACK -->|"downstream"| REP
+    CORE -.->|"shared kernel"| Contexts
+    SHELL -.->|"orchestrates"| Contexts
+```
+
+| Relationship | Meaning in Rollcall | Where |
+|--------------|---------------------|-------|
+| **Shared kernel** | A context that names a date, an instant, or a quarter uses Core's term unchanged, and Core uses no other context's term. | Core, and every context except Network inspection and Configuration rules, which name none |
+| **Anticorruption layer** | One function converts an outside model into a context's model, so no shape of the outside model crosses the boundary. | In Network inspection, `translate` turns the Windows adapter report into Detection's `Snapshot` |
+| **Conformist** | The downstream context uses the upstream type as defined and adds no translation. | Network inspection fills Detection's `Inspection` and `Snapshot`; Attendance takes `ObservationHeader` and the verdict; Persistence stores the records of Detection, Declarations, Attendance, and Backup rules through its codec, and opens the store at Configuration rules' `StoreDirectory` |
+| **Translated** | The downstream context maps the upstream term into a term of its own. | Attendance turns a `DeclaredStatus` into an `AttendanceStatus` |
+| **Composed** | The downstream context builds the upstream's values from its own input and validates them through the upstream's constructors. | Configuration rules builds a `DetectionProfile` and a `ReportingPolicy` |
+| **Downstream** | The context assembles upstream values and conclusions into its own result types. | Report assembly over Detection, Declarations, Attendance, and Backup rules |
+| **Orchestrates** | The context calls the others in order and owns no domain term. | The invocation shell |
 
 ---
 
