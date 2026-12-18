@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::view::RecordView;
-use rollcall_core::observation::ObservationNumber;
 use rollcall_core::time::CalendarDate;
+use rollcall_detection::observation::ObservationNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimestampRegressions {

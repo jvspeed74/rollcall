@@ -113,7 +113,7 @@ impl PatternList {
         todo!()
     }
 
-    /// Returns the patterns in the order [`classify`](crate::detection::classify::classify) tries
+    /// Returns the patterns in the order [`classify`](crate::classify::classify) tries
     /// them.
     #[must_use]
     pub fn patterns(&self) -> &[OfficePattern] {
@@ -177,7 +177,7 @@ impl DetectionProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detection::rules::CURRENT;
+    use crate::rules::CURRENT;
 
     #[test]
     #[ignore = "scaffold"]

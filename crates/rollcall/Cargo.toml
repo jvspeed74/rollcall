@@ -19,6 +19,9 @@ rollcall-core = {
 rollcall-declarations = {
     path = "../rollcall-declarations"
 }
+rollcall-detection = {
+    path = "../rollcall-detection"
+}
 rollcall-inspection = {
     path = "../rollcall-inspection"
 }

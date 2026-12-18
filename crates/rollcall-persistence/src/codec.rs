@@ -5,9 +5,9 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::detection::profile::{AdapterExclusion, DetectionProfile};
-use rollcall_core::detection::snapshot::{Snapshot, SuffixSource};
 use rollcall_core::time::RecordedInstant;
+use rollcall_detection::profile::{AdapterExclusion, DetectionProfile};
+use rollcall_detection::snapshot::{Snapshot, SuffixSource};
 
 use crate::error::{ProfileAttribute, ValueDefect};
 

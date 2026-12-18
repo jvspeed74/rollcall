@@ -1,6 +1,6 @@
 #![expect(dead_code, reason = "scaffold")]
 
-use rollcall_core::detection::snapshot::Win32ErrorCode;
+use rollcall_detection::snapshot::Win32ErrorCode;
 
 pub(crate) const IF_OPER_STATUS_UP: i32 = 1;
 

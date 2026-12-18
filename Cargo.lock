@@ -546,6 +546,7 @@ dependencies = [
  "rollcall-config",
  "rollcall-core",
  "rollcall-declarations",
+ "rollcall-detection",
  "rollcall-inspection",
  "rollcall-persistence",
  "rollcall-report",
@@ -561,6 +562,7 @@ dependencies = [
  "proptest",
  "rollcall-core",
  "rollcall-declarations",
+ "rollcall-detection",
  "thiserror",
 ]
 
@@ -577,7 +579,7 @@ name = "rollcall-config"
 version = "0.1.0"
 dependencies = [
  "rollcall-attendance",
- "rollcall-core",
+ "rollcall-detection",
  "thiserror",
  "toml",
 ]
@@ -600,10 +602,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rollcall-detection"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "rollcall-core",
+ "thiserror",
+]
+
+[[package]]
 name = "rollcall-inspection"
 version = "0.1.0"
 dependencies = [
- "rollcall-core",
+ "rollcall-detection",
  "windows-sys",
 ]
 
@@ -618,6 +629,7 @@ dependencies = [
  "rollcall-config",
  "rollcall-core",
  "rollcall-declarations",
+ "rollcall-detection",
  "rusqlite",
  "thiserror",
 ]
@@ -630,6 +642,7 @@ dependencies = [
  "rollcall-backup",
  "rollcall-core",
  "rollcall-declarations",
+ "rollcall-detection",
 ]
 
 [[package]]

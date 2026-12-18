@@ -1,8 +1,8 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
 use rollcall_attendance::policy::DailyThreshold;
-use rollcall_core::detection::profile::DetectionProfile;
-use rollcall_core::observation::NewObservation;
+use rollcall_detection::observation::NewObservation;
+use rollcall_detection::profile::DetectionProfile;
 use rollcall_persistence::Store;
 
 use crate::Report;

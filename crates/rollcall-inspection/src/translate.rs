@@ -1,6 +1,6 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
-use rollcall_core::detection::snapshot::Snapshot;
+use rollcall_detection::snapshot::Snapshot;
 
 use crate::raw::RawReport;
 

@@ -7,10 +7,10 @@
 
 use std::num::NonZeroU64;
 
-use crate::detection::classify::{OfficeDetectionVerdict, Provenance};
-use crate::detection::profile::DetectionProfile;
-use crate::detection::snapshot::{Inspection, InspectionFailure, Snapshot};
-use crate::time::{CalendarDate, RecordedInstant};
+use crate::classify::{OfficeDetectionVerdict, Provenance};
+use crate::profile::DetectionProfile;
+use crate::snapshot::{Inspection, InspectionFailure, Snapshot};
+use rollcall_core::time::{CalendarDate, RecordedInstant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObservationNumber(NonZeroU64);
@@ -186,9 +186,9 @@ impl StoredObservation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::detection::profile::DetectionSettings;
-    use crate::detection::rules::CURRENT;
-    use crate::detection::snapshot::SuffixSource;
+    use crate::profile::DetectionSettings;
+    use crate::rules::CURRENT;
+    use crate::snapshot::SuffixSource;
 
     use jiff::Timestamp;
     use jiff::tz::Offset;

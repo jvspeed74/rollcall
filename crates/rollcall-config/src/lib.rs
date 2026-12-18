@@ -19,7 +19,7 @@ pub mod paths;
 
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
 use rollcall_attendance::policy::ReportingPolicy;
-use rollcall_core::detection::profile::DetectionProfile;
+use rollcall_detection::profile::DetectionProfile;
 
 /// The store and backup directories after resolution against the host directories.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
@@ -110,9 +110,9 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rollcall_core::detection::profile::DetectionSettings;
-    use rollcall_core::detection::rules::CURRENT;
-    use rollcall_core::detection::snapshot::SuffixSource;
+    use rollcall_detection::profile::DetectionSettings;
+    use rollcall_detection::rules::CURRENT;
+    use rollcall_detection::snapshot::SuffixSource;
     use std::path::Path;
 
     const VALID: &str = r#"

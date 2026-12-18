@@ -10,9 +10,9 @@ use std::path::Path;
 
 use rollcall_attendance::view::RecordView;
 use rollcall_core::calendar::DateRange;
-use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;
 use rollcall_declarations::{ManualOverride, OverrideBounds};
+use rollcall_detection::observation::ObservationHeader;
 use rusqlite::{Row, Transaction};
 
 use crate::error::StoreError;

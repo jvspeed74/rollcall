@@ -8,12 +8,12 @@
 use std::path::Path;
 
 use rollcall_attendance::qualification::DayCounts;
-use rollcall_core::detection::profile::DetectionProfile;
-use rollcall_core::detection::snapshot::Snapshot;
-use rollcall_core::observation::{
+use rollcall_core::time::CalendarDate;
+use rollcall_detection::observation::{
     NewObservation, ObservationHeader, ObservationNumber, StoredObservation,
 };
-use rollcall_core::time::CalendarDate;
+use rollcall_detection::profile::DetectionProfile;
+use rollcall_detection::snapshot::Snapshot;
 use rusqlite::Transaction;
 
 use crate::error::StoreError;

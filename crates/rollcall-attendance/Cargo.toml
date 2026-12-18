@@ -11,6 +11,9 @@ rollcall-core = {
 rollcall-declarations = {
     path = "../rollcall-declarations"
 }
+rollcall-detection = {
+    path = "../rollcall-detection"
+}
 thiserror.workspace = true
 
 [dev-dependencies]

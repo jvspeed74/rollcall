@@ -1,7 +1,7 @@
 #![expect(clippy::missing_errors_doc, reason = "scaffold")]
 
-use rollcall_core::detection::snapshot::Inspection;
 use rollcall_core::time::ClockReading;
+use rollcall_detection::snapshot::Inspection;
 
 use crate::error::ClockError;
 
