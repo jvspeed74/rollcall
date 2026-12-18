@@ -5,7 +5,6 @@
     reason = "scaffold"
 )]
 
-use crate::attendance::effective::AttendanceStatus;
 use crate::attendance::quarter::InvalidQuarter;
 use crate::time::{CalendarDate, InvalidDate};
 
@@ -16,9 +15,15 @@ pub struct OverrideReason(String);
 #[error("an override reason is empty")]
 pub struct EmptyReason;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeclaredStatus {
+    Office,
+    Remote,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManualOverride {
-    status: AttendanceStatus,
+    status: DeclaredStatus,
     reason: Option<OverrideReason>,
 }
 
@@ -65,12 +70,12 @@ impl OverrideReason {
 
 impl ManualOverride {
     #[must_use]
-    pub fn new(status: AttendanceStatus, reason: Option<OverrideReason>) -> Self {
+    pub fn new(status: DeclaredStatus, reason: Option<OverrideReason>) -> Self {
         todo!()
     }
 
     #[must_use]
-    pub fn status(&self) -> AttendanceStatus {
+    pub fn status(&self) -> DeclaredStatus {
         self.status
     }
 
