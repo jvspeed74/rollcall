@@ -1,34 +1,10 @@
-#![expect(
-    unused_variables,
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    reason = "scaffold"
-)]
+#![expect(unused_variables, clippy::missing_errors_doc, reason = "scaffold")]
 
 mod quarter;
 
 pub use quarter::{InvalidQuarter, Quarter, QuarterNumber, YearOutOfRange};
 
-use crate::time::{CalendarDate, InvalidDate};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OverrideReason(String);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("an override reason is empty")]
-pub struct EmptyReason;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DeclaredStatus {
-    Office,
-    Remote,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManualOverride {
-    status: DeclaredStatus,
-    reason: Option<OverrideReason>,
-}
+use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRange {
@@ -36,60 +12,15 @@ pub struct DateRange {
     last: CalendarDate,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OverrideBounds {
-    from: Option<CalendarDate>,
-    to: Option<CalendarDate>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum InputError {
-    #[error(transparent)]
-    InvalidDate(#[from] InvalidDate),
-    #[error(transparent)]
-    InvalidQuarter(#[from] InvalidQuarter),
-    #[error("the range from {from} to {to} is inverted")]
-    InvertedRange {
-        from: CalendarDate,
-        to: CalendarDate,
-    },
-}
-
-impl OverrideReason {
-    pub fn new(text: String) -> Result<Self, EmptyReason> {
-        todo!()
-    }
-
-    #[must_use]
-    pub fn from_input(text: String) -> Option<Self> {
-        todo!()
-    }
-
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl ManualOverride {
-    #[must_use]
-    pub fn new(status: DeclaredStatus, reason: Option<OverrideReason>) -> Self {
-        todo!()
-    }
-
-    #[must_use]
-    pub fn status(&self) -> DeclaredStatus {
-        self.status
-    }
-
-    #[must_use]
-    pub fn reason(&self) -> Option<&OverrideReason> {
-        self.reason.as_ref()
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the range from {first} to {last} is inverted")]
+pub struct InvertedRange {
+    pub first: CalendarDate,
+    pub last: CalendarDate,
 }
 
 impl DateRange {
-    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InputError> {
+    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InvertedRange> {
         todo!()
     }
 
@@ -101,33 +32,6 @@ impl DateRange {
     #[must_use]
     pub fn last(self) -> CalendarDate {
         self.last
-    }
-}
-
-impl OverrideBounds {
-    pub fn new(from: Option<CalendarDate>, to: Option<CalendarDate>) -> Result<Self, InputError> {
-        todo!()
-    }
-
-    #[must_use]
-    pub fn lower(self) -> Option<CalendarDate> {
-        self.from
-    }
-
-    #[must_use]
-    pub fn upper(self) -> Option<CalendarDate> {
-        self.to
-    }
-
-    #[must_use]
-    pub fn contains(self, date: CalendarDate) -> bool {
-        todo!()
-    }
-}
-
-impl From<DateRange> for OverrideBounds {
-    fn from(range: DateRange) -> Self {
-        todo!()
     }
 }
 
@@ -145,27 +49,5 @@ mod tests {
     fn date_range_rejects_inverted() {
         assert!(DateRange::new(day(2026, 12, 11), day(2026, 12, 9)).is_err());
         assert!(DateRange::new(day(2026, 12, 9), day(2026, 12, 9)).is_ok());
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn override_bounds_rejects_inverted() {
-        assert!(OverrideBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
-        assert!(OverrideBounds::new(Some(day(2026, 12, 11)), None).is_ok());
-        assert!(OverrideBounds::new(None, None).is_ok());
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn override_reason_rejects_empty() {
-        assert_eq!(OverrideReason::new(String::new()), Err(EmptyReason));
-        assert!(OverrideReason::new("sick".to_owned()).is_ok());
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn override_reason_empty_input_is_absent() {
-        assert_eq!(OverrideReason::from_input(String::new()), None);
-        assert!(OverrideReason::from_input("sick".to_owned()).is_some());
     }
 }

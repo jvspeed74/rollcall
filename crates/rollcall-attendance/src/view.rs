@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::effective::HolidayStatus;
-use rollcall_core::calendar::{DateRange, ManualOverride};
+use rollcall_core::calendar::DateRange;
 use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;
+use rollcall_declarations::{HolidayStatus, ManualOverride};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordView {

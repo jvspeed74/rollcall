@@ -1,0 +1,17 @@
+[package]
+name = "rollcall-declarations"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rollcall-core = {
+    path = "../rollcall-core"
+}
+thiserror.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+
+[lints]
+workspace = true

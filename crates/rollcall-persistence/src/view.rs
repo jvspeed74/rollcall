@@ -9,9 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rollcall_attendance::view::RecordView;
-use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
+use rollcall_core::calendar::DateRange;
 use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;
+use rollcall_declarations::{ManualOverride, OverrideBounds};
 use rusqlite::{Row, Transaction};
 
 use crate::error::StoreError;
@@ -31,7 +32,7 @@ fn read_range_headers(
     todo!()
 }
 
-fn read_range_calendar(
+fn read_range_declarations(
     transaction: &Transaction<'_>,
     file: &Path,
     bounds: OverrideBounds,
