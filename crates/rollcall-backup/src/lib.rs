@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU64;
 
-use crate::time::RecordedInstant;
+use rollcall_core::time::RecordedInstant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BackupSequenceNumber(NonZeroU64);

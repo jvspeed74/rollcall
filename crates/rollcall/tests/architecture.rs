@@ -2,8 +2,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-const WORKSPACE_MEMBERS: [&str; 5] = [
+const WORKSPACE_MEMBERS: [&str; 6] = [
     "rollcall",
+    "rollcall-backup",
     "rollcall-core",
     "rollcall-inspection",
     "rollcall-persistence",
@@ -11,13 +12,16 @@ const WORKSPACE_MEMBERS: [&str; 5] = [
 ];
 
 /// The allowed normal dependencies between workspace members, as `(from, to)`.
-const NORMAL_EDGES: [(&str, &str); 7] = [
+const NORMAL_EDGES: [(&str, &str); 10] = [
     ("rollcall", "rollcall-core"),
     ("rollcall", "rollcall-inspection"),
     ("rollcall", "rollcall-persistence"),
     ("rollcall", "rollcall-report"),
+    ("rollcall-backup", "rollcall-core"),
+    ("rollcall-persistence", "rollcall-backup"),
     ("rollcall-persistence", "rollcall-core"),
     ("rollcall-inspection", "rollcall-core"),
+    ("rollcall-report", "rollcall-backup"),
     ("rollcall-report", "rollcall-core"),
 ];
 
@@ -128,10 +132,17 @@ fn valid_packages() -> Vec<Value> {
                 path_dep("rollcall-report"),
             ],
         ),
+        package("rollcall-backup", vec![path_dep("rollcall-core")]),
         package("rollcall-core", vec![]),
         package("rollcall-inspection", vec![path_dep("rollcall-core")]),
-        package("rollcall-persistence", vec![path_dep("rollcall-core")]),
-        package("rollcall-report", vec![path_dep("rollcall-core")]),
+        package(
+            "rollcall-persistence",
+            vec![path_dep("rollcall-backup"), path_dep("rollcall-core")],
+        ),
+        package(
+            "rollcall-report",
+            vec![path_dep("rollcall-backup"), path_dep("rollcall-core")],
+        ),
     ]
 }
 
@@ -202,7 +213,10 @@ fn normal_edge_violations_reports_missing_edge() {
     let res = normal_edge_violations(&mock_metadata(packages));
     assert_eq!(
         res,
-        vec![r#"missing edge: `("rollcall-persistence", "rollcall-core")`"#]
+        vec![
+            r#"missing edge: `("rollcall-persistence", "rollcall-backup")`"#,
+            r#"missing edge: `("rollcall-persistence", "rollcall-core")`"#,
+        ]
     );
 }
 

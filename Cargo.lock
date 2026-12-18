@@ -552,6 +552,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rollcall-backup"
+version = "0.1.0"
+dependencies = [
+ "rollcall-core",
+ "thiserror",
+]
+
+[[package]]
 name = "rollcall-core"
 version = "0.1.0"
 dependencies = [
@@ -575,6 +583,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "libsqlite3-sys",
+ "rollcall-backup",
  "rollcall-core",
  "rusqlite",
  "thiserror",
@@ -584,6 +593,7 @@ dependencies = [
 name = "rollcall-report"
 version = "0.1.0"
 dependencies = [
+ "rollcall-backup",
  "rollcall-core",
 ]
 
