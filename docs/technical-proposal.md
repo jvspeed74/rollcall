@@ -32,7 +32,7 @@
     * [5. Operations](#5-operations)
         * [5.1 Evidence](#51-evidence)
         * [5.2 Reports](#52-reports)
-        * [5.3 Calendar management](#53-calendar-management)
+        * [5.3 Declarations](#53-declarations)
         * [5.4 Protection](#54-protection)
         * [5.5 Resource access by operation](#55-resource-access-by-operation)
     * [6. Detection Model](#6-detection-model)
@@ -284,6 +284,9 @@ observation, and an office-not-detected verdict does not by itself make a date r
 **Manual override.** A user-recorded attendance status for one date, with an optional free-text reason. An empty
 reason is the same as no reason. A date has at most one manual override.
 
+**Declaration.** A fact about a date that the user asserts: a holiday or a manual override. A declaration is not
+derived from any observation.
+
 **Effective attendance.** The attendance status of a date, determined in this order of precedence:
 
 1. a manual override, if one exists, decides;
@@ -329,8 +332,25 @@ that performs it is the **backup operation**.
 
 ### 2.7 Components and settings
 
-**Decision core.** The component that holds every rule by which Rollcall reaches a conclusion. It performs no input or
-output.
+**Core.** The component that holds the vocabulary that every other component shares: the date, the captured instant
+with its offset, the date range, and the quarter, together with the determination of the local date. It holds no rule
+by which Rollcall reaches an attendance, detection, or backup conclusion.
+
+**Detection.** The component that holds the snapshot, the detection profile, the matching rules and their versions,
+classification, and the observation.
+
+**Declarations.** The component that holds the declarations: manual overrides and holidays.
+
+**Attendance.** The component that holds the quarterly quota and the daily threshold, daily qualification,
+effective attendance, the record of a range of dates, and timestamp regressions.
+
+**Configuration rules.** The component that parses and validates the configuration document and resolves its
+directories.
+
+**Backup rules.** The component that holds the rules for backup sequence numbers and for the names of backup artifacts.
+
+**Report assembly.** The component that assembles the result of every operation from values supplied by the other
+components.
 
 **Persistence.** The component that owns the store and backups.
 
@@ -340,7 +360,7 @@ suffix candidates.
 **Invocation shell.** The component that receives the caller's request, reads the configuration and the clock, and
 orders the work of an invocation.
 
-[Section 12](#12-logical-architecture) states the responsibilities and dependencies of the four components in full.
+[Section 12](#12-logical-architecture) states the responsibilities and dependencies of the ten components in full.
 
 **Reporting policy.** The quarterly quota and the daily threshold.
 
@@ -458,7 +478,7 @@ The number of days still required is the quarterly quota minus the number of off
 is negative. The number of days left is the number of dates in the selected quarter that are on or after the
 invocation's local date: the whole quarter when the quarter lies in the future, and zero when it lies in the past.
 
-### 5.3 Calendar management
+### 5.3 Declarations
 
 | Operation             | Behavior                                                                                                                                         | Result                                                         |
 |-----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
@@ -469,7 +489,7 @@ invocation's local date: the whole quarter when the quarter lies in the future, 
 | **Remove holiday**    | Removes one holiday.                                                                                                                             | Acknowledgment, or a report that the date was not a holiday.   |
 | **List holidays**     | Lists all holidays in ascending date order.                                                                                                      | The holiday dates, possibly none.                              |
 
-Calendar management never alters an observation, and each of these operations changes only its own kind of record.
+Declarations never alter an observation, and each of these operations changes only its own kind of record.
 
 ### 5.4 Protection
 
@@ -503,7 +523,7 @@ companion files during a read.
 ### 6.1 From the host to suffix candidates
 
 An inspection reads every active adapter and, for each, the DNS suffixes that the operating system associates with it.
-The operating system reports these in its own form; the network-inspection component ([Section 12.1](#121-components)) translates that
+The operating system reports these in its own form; the network inspection component ([Section 12.1](#121-components)) translates that
 report into suffix candidates. The translation assigns each value its suffix source, preserves the order in which the
 operating system reports adapters and values, and reports every value, including empty and repeated values. It applies
 no judgment about which values matter: every rule that can affect a verdict belongs to classification. [Section 13.1](#131-network-sources-and-their-translation)
@@ -643,7 +663,7 @@ relative to the observations of the later date is not reported.
 
 An invocation that needs the clock captures one instant and uses it throughout. The timezone rules determine the offset
 of that instant. An observation records the captured instant and its offset, and its local date is determined by them;
-one rule in the decision core defines that determination. Because the timezone rules are built into Rollcall, the offset
+one rule in Core defines that determination. Because the timezone rules are built into Rollcall, the offset
 can differ from the time that the host displays when the host has received a rule change that the Rollcall build
 predates.
 
@@ -895,14 +915,22 @@ A backup invocation may supply its own destination directory, which applies to t
 
 ### 12.1 Components
 
-Rollcall consists of four components.
+Rollcall consists of ten components. Seven of them are **pure**: Core, Detection, Declarations, Attendance,
+Configuration rules, Backup rules, and Report assembly each perform no input or output, never read the clock, and
+receive every input as a value.
 
-| Component              | Responsibility                                                                                                                                                                                                                                                                    | Restriction                                                                                                                                                                                                                                      |
-|------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Decision core**      | Classification and the matching rules, validation of the configuration and of individual values, daily qualification, effective attendance, quarterly arithmetic, timestamp regressions, determination of the local date, resolution of directories, and the assembly of results. | Performs no input or output and never reads the clock; every input arrives as a value.                                                                                                                                                           |
-| **Persistence**        | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, durable reservation, exclusive creation, and copying.                                                                                            | The only component that uses the database engine.                                                                                                                                                                                                |
-| **Network inspection** | The reader for Windows 11, and the translation from its report to suffix candidates.                                                                                                                                                                                              | The only component that contains operating-system-specific network code, and the only component whose own code may use low-level operating-system interfaces that bypass the memory-safety checks of the implementation language ([Section 12.4](#124-technology-choices)). |
-| **Invocation shell**   | The command-line interface; locating and reading the configuration document and supplying it to the decision core for validation; reading the clock, the user's working and profile directories, and the directory of the running executable; ordering the stages of [Section 10.2](#102-order-of-work); and presenting results and failures.                  | Contains no attendance or detection rule.                                                                                                                                                                                                        |
+| Component               | Responsibility | Restriction |
+|-------------------------|----------------|-------------|
+| **Core**                | The vocabulary of civil time that every other component shares: the date, the captured instant with its offset, the date range, and the quarter; the determination of the local date. | Pure. Depends on no other component. |
+| **Detection**           | The snapshot and the inspection failure; the detection profile; the matching rules and their versions; classification; and the observation. | Pure. |
+| **Declarations**        | Manual overrides and their reasons, the bounds of a listing of manual overrides, and the holiday status of a date. | Pure. Cannot refer to an observation or a verdict. |
+| **Attendance**          | The reporting policy; daily qualification; effective attendance; the record of a range of dates; and timestamp regressions. | Pure. |
+| **Configuration rules** | Validation of the configuration document and of each setting in it, and the resolution of directories. | Pure. The only component that reads TOML. |
+| **Backup rules**        | The rules for numbering backup artifacts and for naming them. | Pure. Holds no step of the backup procedure. |
+| **Report assembly**     | The result of every operation, including the quarter summary, the daily history, and the comparison of a quota with the office days of a quarter. | Pure. |
+| **Persistence**         | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, durable reservation, exclusive creation, and copying. | The only component that uses the database engine. |
+| **Network inspection**  | The reader for Windows 11, and the translation from its report to suffix candidates. | The only component that contains operating-system-specific network code, and the only component whose own code may use low-level operating-system interfaces that bypass the memory-safety checks of the implementation language ([Section 12.4](#124-technology-choices)). |
+| **Invocation shell**    | The command-line interface; locating and reading the configuration document and supplying it to Configuration rules for validation; reading the clock, the user's working and profile directories, and the directory of the running executable; ordering the stages of [Section 10.2](#102-order-of-work); and presenting results and failures. | Contains no attendance or detection rule. |
 
 ### 12.2 Dependencies
 
@@ -911,32 +939,70 @@ flowchart TD
     shell["Invocation shell"]
     persistence["Persistence"]
     network["Network inspection"]
-    core["Decision core"]
+    report["Report assembly"]
+    config["Configuration rules"]
+    attendance["Attendance"]
+    detection["Detection"]
+    declarations["Declarations"]
+    backup["Backup rules"]
+    core["Core"]
     shell --> persistence
     shell --> network
+    shell --> report
+    shell --> config
+    shell --> attendance
+    shell --> detection
+    shell --> declarations
     shell --> core
+    persistence --> config
+    persistence --> attendance
+    persistence --> detection
+    persistence --> declarations
+    persistence --> backup
     persistence --> core
-    network --> core
+    report --> attendance
+    report --> detection
+    report --> declarations
+    report --> backup
+    report --> core
+    config --> attendance
+    config --> detection
+    attendance --> detection
+    attendance --> declarations
+    attendance --> core
+    network --> detection
+    detection --> core
+    declarations --> core
+    backup --> core
 ```
 
 Each arrow points from a component to a component it depends on.
 
-The decision core depends on no other component. Persistence and network inspection depend only on the decision core.
-The invocation shell depends on all three. Neither persistence nor network inspection depends on the other. Each
-component is built as a separate unit, so every dependency between components must be declared, an undeclared dependency
-fails the build, and a declared dependency that violates these rules is visible in review.
+- **Core** depends on no other component.
+- **Detection, Declarations, and Backup rules** depend only on Core.
+- **Attendance** depends on Core, Detection, and Declarations.
+- **Configuration rules** depend on Detection and Attendance.
+- **Report assembly** depends on Core, Detection, Declarations, Attendance, and Backup rules.
+- **Network inspection** depends only on Detection.
+- **Persistence** depends on Core, Detection, Declarations, Attendance, Configuration rules, and Backup rules.
+- **The invocation shell** depends on every component except Backup rules.
+
+Only the invocation shell depends on Persistence, Network inspection, or Report assembly. Neither Persistence nor
+Network inspection depends on the other. Each component is built as a separate unit, so every dependency between
+components must be declared, an undeclared dependency fails the build, and a declared dependency that violates these
+rules is visible in review.
 
 ### 12.3 Rationale
 
-1. Every rule that produces a conclusion lives in the decision core, so it contains no operating-system-specific code
-   and can be tested on any development computer without a network or a database. The one exception is the resolution of
-   directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.
+1. Every rule that produces a conclusion lives in a pure component, so none contains operating-system-specific code and
+   each can be tested on any development computer without a network or a database. The one exception is the resolution
+   of directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.
 2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
    can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
 3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
    work within the database library, invisible to the rest of the system.
-4. Confining low-level operating-system interfaces to the network-inspection component keeps the code written for the
-   other three components free of operations that bypass memory-safety checks.
+4. Confining low-level operating-system interfaces to the network inspection component keeps the code written for the
+   other nine components free of operations that bypass memory-safety checks.
 5. Within an invocation, work is sequential. Persistence completes each request before returning, so no other component
    runs or waits on concurrent work. The invocation shell obtains the clock reading and the snapshot through replaceable
    sources, so every operation can be exercised with controlled time and controlled network readings.
@@ -972,7 +1038,7 @@ per-interface settings of the operating system's DNS client, which report the se
 
 The host's global search list is not read: it belongs to no adapter, and [Section 17](#17-alternatives-considered) records why it is not attached to
 every adapter. The result is an ordered list of active adapters, each with an ordered list of suffix candidates. All
-classification takes place in the decision core.
+classification takes place in Detection.
 
 Every observation in this section, and in [Section 13.3](#133-storage-facts) where stated, was made on 2026-11-23 (UTC) in two runs of one
 probe program on hosted continuous-integration virtual machines, in each of which one adapter was connected to a network
