@@ -1,6 +1,6 @@
 # Invocation shell
 
-The invocation shell (`crates/rollcall`) is the user-facing CLI executable. It gathers host context, parses arguments, orchestrates I/O and persistence, delegates domain logic to the decision core, and formats terminal output and exit codes.
+The invocation shell (`crates/rollcall`) is the user-facing CLI executable. It gathers host context, parses arguments, orchestrates I/O and persistence, delegates domain logic to the other crates, and formats terminal output and exit codes.
 
 ---
 
@@ -12,12 +12,12 @@ Every invocation executes five sequential stages inside `run`:
 
 1. **CLI parsing (`Cli`):** Parses flags and subcommands. Usage errors, `--help`, and `--version` end the invocation here; `--help` and `--version` count as successful results.
 2. **Timezone guard:** Aborts immediately if the `TZ` environment variable is set—even if empty—per [ADR 002](../decisions/002-jiff-chosen-for-time.md).
-3. **Configuration loading:** Reads `rollcall.toml` and passes its raw text to the decision core for validation and directory resolution.
+3. **Configuration loading:** Reads `rollcall.toml` and passes its raw text to Configuration rules for validation and directory resolution.
 4. **Request validation (`Command::into_request`):** Validates operation-specific arguments (such as date ranges) and produces an `OperationRequest`.
 5. **Operation execution (`ops`):** Dispatches the request to the appropriate handler module:
    * `ops::evidence` — `sample` and `diagnose`
    * `ops::reports` — quarter summaries and daily history
-   * `ops::calendar` — manual overrides and holidays
+   * `ops::declarations` — manual overrides and holidays
    * `ops::protection` — database backups
 
 > **Fail-Fast Guarantee:** Stages 1–4 never touch the system clock, network, or database. Invalid CLI arguments or broken configurations always fail cleanly without side effects.
@@ -26,7 +26,7 @@ Every invocation executes five sequential stages inside `run`:
 
 ## End-to-End Flow: `sample`
 
-The `sample` command exercises all four workspace crates and illustrates how side effects are ordered:
+The `sample` command illustrates how side effects are ordered:
 
 1. `evidence::observe` reads the clock, queries Windows network adapters, and builds a `NewObservation` (which immediately runs `classify`).
 2. The shell opens the SQLite `Store` *after* the network inspection finishes so database locks are never held while waiting on Windows APIs.
@@ -45,7 +45,8 @@ If the Windows network inspection fails, the failure itself is recorded as evide
 
 ## Error Handling & Panics
 
-* **Structured error propagation:** `InvocationError` wraps every recoverable failure mode alongside the underlying error values from the decision core and persistence, allowing tests to assert exact error variants rather than parsing output strings.
+* **Structured error propagation:** `InvocationError` wraps every recoverable failure mode alongside the underlying error values from the other crates, allowing tests to assert exact error variants rather than parsing output strings.
+* **Input errors:** `InputError` is defined in the shell. It wraps the errors that Core and Declarations return for a malformed date, an invalid quarter, an inverted range, or inverted override bounds.
 * **Exhaustive presentation matching:** `present` exhaustively matches every variant of `InvocationError` and all inner crate errors. None of the workspace error enums are marked `#[non_exhaustive]`, ensuring the compiler forces a presentation decision whenever a new error variant is introduced.
 * **Uncaught panics:** Internal Rollcall bugs trigger panics that are intentionally left uncaught so the process terminates immediately rather than disguising a bug as a normal operational error.
 
@@ -60,4 +61,4 @@ If the Windows network inspection fails, the failure itself is recorded as evide
 
 ## Non-Windows Platforms
 
-The entire workspace compiles on non-Windows operating systems to support cross-platform development and core testing. Tests that open a `Store` pass only on Windows, because `paths` accepts only Windows paths. On non-Windows targets, the compiled CLI binary prints a message stating that Rollcall runs only on Windows and exits with a failure code (this fallback message is not verified by CI, which builds exclusively for Windows).
+The entire workspace compiles on non-Windows operating systems to support cross-platform development and testing of the pure crates. Tests that open a `Store` pass only on Windows, because `paths` accepts only Windows paths. On non-Windows targets, the compiled CLI binary prints a message stating that Rollcall runs only on Windows and exits with a failure code (this fallback message is not verified by CI, which builds exclusively for Windows).
