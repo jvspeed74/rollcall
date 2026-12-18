@@ -1,6 +1,6 @@
 #![expect(unused_variables, reason = "scaffold")]
 
-use crate::config::DailyThreshold;
+use crate::attendance::policy::DailyThreshold;
 use crate::observation::ObservationHeader;
 use crate::time::CalendarDate;
 
