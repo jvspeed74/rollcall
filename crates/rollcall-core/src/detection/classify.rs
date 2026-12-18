@@ -37,7 +37,7 @@ pub struct Provenance {
 ///
 /// A verdict describes one observation, not a date. An
 /// [`NotDetected`](Self::NotDetected) verdict does not by itself make its date
-/// [`Remote`](crate::attendance::effective::AttendanceStatus::Remote).
+/// `Remote`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OfficeDetectionVerdict {
     /// An [`OfficePattern`](super::profile::OfficePattern) matched an admitted DNS suffix of an

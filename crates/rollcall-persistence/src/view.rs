@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use rollcall_core::attendance::view::RecordView;
+use rollcall_attendance::view::RecordView;
 use rollcall_core::calendar::{DateRange, ManualOverride, OverrideBounds};
 use rollcall_core::observation::ObservationHeader;
 use rollcall_core::time::CalendarDate;

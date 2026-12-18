@@ -8,17 +8,17 @@
 //! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
 //! failure as a [`ValueError`].
 //!
-//! [`QuarterlyQuota`]: rollcall_core::attendance::policy::QuarterlyQuota
-//! [`DailyThreshold`]: rollcall_core::attendance::policy::DailyThreshold
-//! [`QuarterlyQuota::new`]: rollcall_core::attendance::policy::QuarterlyQuota::new
-//! [`DailyThreshold::new`]: rollcall_core::attendance::policy::DailyThreshold::new
-//! [`ValueError`]: rollcall_core::attendance::policy::ValueError
+//! [`QuarterlyQuota`]: rollcall_attendance::policy::QuarterlyQuota
+//! [`DailyThreshold`]: rollcall_attendance::policy::DailyThreshold
+//! [`QuarterlyQuota::new`]: rollcall_attendance::policy::QuarterlyQuota::new
+//! [`DailyThreshold::new`]: rollcall_attendance::policy::DailyThreshold::new
+//! [`ValueError`]: rollcall_attendance::policy::ValueError
 
 mod document;
 pub mod paths;
 
 use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
-use rollcall_core::attendance::policy::ReportingPolicy;
+use rollcall_attendance::policy::ReportingPolicy;
 use rollcall_core::detection::profile::DetectionProfile;
 
 /// The store and backup directories after resolution against the host directories.

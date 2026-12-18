@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use rollcall_core::attendance::qualification::DayCounts;
+use rollcall_attendance::qualification::DayCounts;
 use rollcall_core::detection::profile::DetectionProfile;
 use rollcall_core::detection::snapshot::Snapshot;
 use rollcall_core::observation::{
