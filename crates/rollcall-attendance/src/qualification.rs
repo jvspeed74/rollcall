@@ -1,8 +1,8 @@
 #![expect(unused_variables, reason = "scaffold")]
 
-use crate::attendance::policy::DailyThreshold;
-use crate::observation::ObservationHeader;
-use crate::time::CalendarDate;
+use crate::policy::DailyThreshold;
+use rollcall_core::observation::ObservationHeader;
+use rollcall_core::time::CalendarDate;
 
 /// The number of observations on one date, and how many of them have an office-detected verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

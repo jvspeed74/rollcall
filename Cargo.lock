@@ -542,6 +542,7 @@ name = "rollcall"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "rollcall-attendance",
  "rollcall-config",
  "rollcall-core",
  "rollcall-inspection",
@@ -549,6 +550,16 @@ dependencies = [
  "rollcall-report",
  "serde_json",
  "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "rollcall-attendance"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "proptest",
+ "rollcall-core",
  "thiserror",
 ]
 
@@ -564,6 +575,7 @@ dependencies = [
 name = "rollcall-config"
 version = "0.1.0"
 dependencies = [
+ "rollcall-attendance",
  "rollcall-core",
  "thiserror",
  "toml",
@@ -574,7 +586,6 @@ name = "rollcall-core"
 version = "0.1.0"
 dependencies = [
  "jiff",
- "proptest",
  "thiserror",
 ]
 
@@ -592,6 +603,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "libsqlite3-sys",
+ "rollcall-attendance",
  "rollcall-backup",
  "rollcall-config",
  "rollcall-core",
@@ -603,6 +615,7 @@ dependencies = [
 name = "rollcall-report"
 version = "0.1.0"
 dependencies = [
+ "rollcall-attendance",
  "rollcall-backup",
  "rollcall-core",
 ]

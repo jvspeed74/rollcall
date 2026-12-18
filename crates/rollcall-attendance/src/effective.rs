@@ -1,14 +1,16 @@
 #![expect(unused_variables, reason = "scaffold")]
 
-use crate::attendance::qualification::DailyQualification;
-use crate::calendar::ManualOverride;
-use crate::time::CalendarDate;
+use crate::qualification::DailyQualification;
+use rollcall_core::calendar::ManualOverride;
+use rollcall_core::time::CalendarDate;
 
 /// The attendance status of a date, distinct from the verdict of one observation.
 ///
 /// An office-not-detected
-/// [`OfficeDetectionVerdict`](crate::detection::classify::OfficeDetectionVerdict) does not by
+/// [`OfficeDetectionVerdict`] does not by
 /// itself make a date remote.
+///
+/// [`OfficeDetectionVerdict`]: rollcall_core::detection::classify::OfficeDetectionVerdict
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttendanceStatus {
     Office,

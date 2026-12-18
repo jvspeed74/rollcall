@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::attendance::view::RecordView;
-use crate::observation::ObservationNumber;
-use crate::time::CalendarDate;
+use crate::view::RecordView;
+use rollcall_core::observation::ObservationNumber;
+use rollcall_core::time::CalendarDate;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimestampRegressions {

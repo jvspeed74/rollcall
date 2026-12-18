@@ -8,13 +8,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use rollcall_attendance::effective::{AttendanceStatus, HolidayStatus};
+use rollcall_attendance::policy::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
+use rollcall_attendance::qualification::{DailyQualification, DayCounts};
+use rollcall_attendance::view::RecordView;
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::attendance::effective::{AttendanceStatus, HolidayStatus};
-use rollcall_core::attendance::policy::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
-use rollcall_core::attendance::qualification::{DailyQualification, DayCounts};
-use rollcall_core::attendance::quarter::Quarter;
-use rollcall_core::attendance::view::RecordView;
 use rollcall_core::calendar::ManualOverride;
+use rollcall_core::calendar::Quarter;
 use rollcall_core::detection::classify::{
     AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
 };
@@ -249,7 +249,7 @@ impl QuarterSummary {
     /// Returns the number of office days in the quarter.
     ///
     /// A date counts once if its
-    /// [effective attendance](rollcall_core::attendance::effective::effective_attendance) is office. Future
+    /// [effective attendance](rollcall_attendance::effective::effective_attendance) is office. Future
     /// dates count too, through a weekday holiday or a manual override to office.
     #[must_use]
     pub fn office_days(&self) -> u8 {

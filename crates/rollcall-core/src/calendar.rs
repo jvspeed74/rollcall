@@ -5,7 +5,10 @@
     reason = "scaffold"
 )]
 
-use crate::attendance::quarter::InvalidQuarter;
+mod quarter;
+
+pub use quarter::{InvalidQuarter, Quarter, QuarterNumber, YearOutOfRange};
+
 use crate::time::{CalendarDate, InvalidDate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

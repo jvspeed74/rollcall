@@ -5,6 +5,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+rollcall-attendance = {
+    path = "../rollcall-attendance"
+}
 rollcall-core = {
     path = "../rollcall-core"
 }
