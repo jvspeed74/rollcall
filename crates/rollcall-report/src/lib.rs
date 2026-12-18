@@ -8,20 +8,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::attendance::effective::{AttendanceStatus, HolidayStatus};
-use crate::attendance::qualification::{DailyQualification, DayCounts};
-use crate::attendance::quarter::Quarter;
-use crate::attendance::view::RecordView;
-use crate::backup::BackupSequenceNumber;
-use crate::calendar::ManualOverride;
-use crate::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
-use crate::detection::classify::{
+use rollcall_core::attendance::effective::{AttendanceStatus, HolidayStatus};
+use rollcall_core::attendance::qualification::{DailyQualification, DayCounts};
+use rollcall_core::attendance::quarter::Quarter;
+use rollcall_core::attendance::view::RecordView;
+use rollcall_core::backup::BackupSequenceNumber;
+use rollcall_core::calendar::ManualOverride;
+use rollcall_core::config::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
+use rollcall_core::detection::classify::{
     AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
 };
-use crate::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
-use crate::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
-use crate::observation::{NewObservation, ObservationNumber};
-use crate::time::{CalendarDate, ClockReading};
+use rollcall_core::detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
+use rollcall_core::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
+use rollcall_core::observation::{NewObservation, ObservationNumber};
+use rollcall_core::time::{CalendarDate, ClockReading};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideList {
@@ -249,7 +249,7 @@ impl QuarterSummary {
     /// Returns the number of office days in the quarter.
     ///
     /// A date counts once if its
-    /// [effective attendance](crate::attendance::effective::effective_attendance) is office. Future
+    /// [effective attendance](rollcall_core::attendance::effective::effective_attendance) is office. Future
     /// dates count too, through a weekday holiday or a manual override to office.
     #[must_use]
     pub fn office_days(&self) -> u8 {
