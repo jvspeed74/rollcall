@@ -545,6 +545,7 @@ dependencies = [
  "rollcall-attendance",
  "rollcall-config",
  "rollcall-core",
+ "rollcall-declarations",
  "rollcall-inspection",
  "rollcall-persistence",
  "rollcall-report",
@@ -557,9 +558,9 @@ dependencies = [
 name = "rollcall-attendance"
 version = "0.1.0"
 dependencies = [
- "jiff",
  "proptest",
  "rollcall-core",
+ "rollcall-declarations",
  "thiserror",
 ]
 
@@ -590,6 +591,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rollcall-declarations"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "rollcall-core",
+ "thiserror",
+]
+
+[[package]]
 name = "rollcall-inspection"
 version = "0.1.0"
 dependencies = [
@@ -607,6 +617,7 @@ dependencies = [
  "rollcall-backup",
  "rollcall-config",
  "rollcall-core",
+ "rollcall-declarations",
  "rusqlite",
  "thiserror",
 ]
@@ -618,6 +629,7 @@ dependencies = [
  "rollcall-attendance",
  "rollcall-backup",
  "rollcall-core",
+ "rollcall-declarations",
 ]
 
 [[package]]

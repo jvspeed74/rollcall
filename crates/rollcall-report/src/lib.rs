@@ -8,12 +8,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use rollcall_attendance::effective::{AttendanceStatus, HolidayStatus};
+use rollcall_attendance::effective::AttendanceStatus;
 use rollcall_attendance::policy::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
 use rollcall_attendance::qualification::{DailyQualification, DayCounts};
 use rollcall_attendance::view::RecordView;
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::calendar::ManualOverride;
 use rollcall_core::calendar::Quarter;
 use rollcall_core::detection::classify::{
     AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,
@@ -22,6 +21,7 @@ use rollcall_core::detection::profile::{AdapterExclusion, DetectionProfile, Offi
 use rollcall_core::detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
 use rollcall_core::observation::{NewObservation, ObservationNumber};
 use rollcall_core::time::{CalendarDate, ClockReading};
+use rollcall_declarations::{HolidayStatus, ManualOverride};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideList {

@@ -1,6 +1,6 @@
 mod backup;
-mod calendar;
 mod codec;
+mod declarations;
 mod error;
 mod observations;
 mod open;
@@ -9,7 +9,7 @@ mod store;
 mod view;
 
 pub use backup::BackupArtifact;
-pub use calendar::Removal;
+pub use declarations::Removal;
 pub use error::{
     BackupError, CopyFailure, EngineCode, FileAction, ForeignFile, ObservationAttribute,
     OverrideAttribute, ProfileAttribute, SnapshotDefect, StoreError, StoredRecord, StoredText,

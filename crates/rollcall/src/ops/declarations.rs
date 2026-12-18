@@ -1,7 +1,7 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
-use rollcall_core::calendar::{ManualOverride, OverrideBounds};
 use rollcall_core::time::CalendarDate;
+use rollcall_declarations::{ManualOverride, OverrideBounds};
 use rollcall_persistence::Store;
 
 use crate::Report;

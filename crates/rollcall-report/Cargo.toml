@@ -14,6 +14,9 @@ rollcall-backup = {
 rollcall-core = {
     path = "../rollcall-core"
 }
+rollcall-declarations = {
+    path = "../rollcall-declarations"
+}
 
 [lints]
 workspace = true

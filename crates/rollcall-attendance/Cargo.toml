@@ -8,10 +8,12 @@ publish.workspace = true
 rollcall-core = {
     path = "../rollcall-core"
 }
+rollcall-declarations = {
+    path = "../rollcall-declarations"
+}
 thiserror.workspace = true
 
 [dev-dependencies]
-jiff.workspace = true
 proptest.workspace = true
 
 [lints]
