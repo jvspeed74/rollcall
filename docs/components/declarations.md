@@ -7,14 +7,14 @@ Declarations (`crates/rollcall-declarations`) holds the facts that the user asse
 ## Contents
 
 * **`ManualOverride`**: A `DeclaredStatus` with an optional `OverrideReason`. An empty reason is rejected by `OverrideReason::new`, and `OverrideReason::from_input` turns empty input into no reason.
-* **`OverrideBounds`**: The inclusive lower and upper dates of a listing of overrides. Inverted bounds are an `InvertedBounds` error.
+* **`OverrideBounds`**: The optional, inclusive lower and upper dates of a listing of overrides.
 * **`HolidayStatus`**: Whether a date is no holiday, a weekday holiday, or a weekend holiday. The weekday test belongs to Core's `CalendarDate::is_weekend`; this crate does not classify weekdays itself.
 
 ---
 
 ## Declared Status
 
-`ManualOverride` holds a `DeclaredStatus`, not Attendance's `AttendanceStatus`, because this crate cannot depend on Attendance. Attendance maps a `DeclaredStatus` to an `AttendanceStatus` when it computes effective attendance. The two enums have the same variants.
+`ManualOverride` holds a `DeclaredStatus`, not Attendance's `AttendanceStatus`, because this crate cannot depend on Attendance. Only Attendance turns a `DeclaredStatus` into an `AttendanceStatus`, inside `effective_attendance`. The two enums have the same variants.
 
 ---
 
