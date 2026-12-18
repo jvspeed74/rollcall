@@ -994,6 +994,9 @@ rules is visible in review.
 
 ### 12.3 Rationale
 
+The items below give the reasons for the restrictions in [Section 12.1](#121-components). The method and principles that
+divide Rollcall into these components, and the alternatives rejected, are in [Architecture](architecture.md).
+
 1. Every rule that produces a conclusion lives in a pure component, so none contains operating-system-specific code and
    each can be tested on any development computer without a network or a database. The one exception is the resolution
    of directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.

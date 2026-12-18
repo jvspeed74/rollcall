@@ -23,7 +23,8 @@
   | Document                     | Owns                                                                                  |
   |------------------------------|---------------------------------------------------------------------------------------|
   | `docs/technical-proposal.md` | All observable behavior, the vocabulary, the components, and their dependencies. If another document disagrees with it, the proposal wins; to change a behavior, change the proposal |
-  | `docs/components/<name>.md`  | One component's internal reasons and rules. It links to the proposal and the decisions, never to another component's document |
+  | `docs/architecture.md`       | The method and principles that divide Rollcall into components, and the alternatives rejected |
+  | `docs/components/<name>.md`  | One component's internal reasons and rules. It links to the proposal, the architecture document, and the decisions, never to another component's document |
   | `docs/decisions/`            | A choice between real alternatives                                                    |
   | `docs/testing.md`            | The testing policy                                                                    |
   | `docs/test-plan.md`          | Tests that do not exist yet. Delete a row when its test exists                        |
