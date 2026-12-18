@@ -1,0 +1,381 @@
+# System Diagram
+
+This document draws Rollcall's components, data, and invocations, so a reader can find where a value comes from and which crate handles it. It draws what other documents decide: the [technical proposal](technical-proposal.md) owns the components, their dependencies, and every observable behavior, and the [architecture document](architecture.md) owns the reasons for the structure. When a diagram disagrees with the proposal or the code, the diagram is wrong.
+
+> **Data flow is not dependency.** Every arrow below carries data or a call. The dependency graph between crates is in the proposal's [Section 12.2](technical-proposal.md#122-dependencies) and in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
+
+---
+
+## High-Level Architecture
+
+Each box is a crate. The nodes inside name its main types and functions, and each arrow names what passes along it.
+
+```mermaid
+graph TB
+    TOML[/"rollcall.toml"/]
+    CLOCK(["Host clock"])
+    NET(["Host network adapters"])
+    DEST[("Backup directory")]
+    OUT(["stdout, stderr, exit code"])
+
+    subgraph Shell["Invocation shell — rollcall"]
+        MAIN["main<br/>HostEnvironment::read"]
+        RUN["run → invoke<br/>Cli → OperationRequest"]
+        SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
+        OPS["ops<br/>evidence · reports · declarations · protection"]
+        PRES["present<br/>Outcome → output and exit code"]
+    end
+
+    subgraph Config["Configuration rules — rollcall-config"]
+        PAV["parse_and_validate<br/>every violation at once"]
+        CONF["Configuration<br/>ReportingPolicy · DetectionProfile · locations"]
+        PATHS["paths<br/>StoreDirectory · BackupDirectory"]
+    end
+
+    subgraph Inspection["Network inspection — rollcall-inspection"]
+        READER["reader<br/>Windows APIs · the only unsafe code"]
+        TRANS["translate<br/>RawReport → Snapshot"]
+    end
+
+    subgraph Detection["Detection — rollcall-detection"]
+        INSP["Inspection<br/>Snapshot or InspectionFailure"]
+        PROF["DetectionProfile<br/>patterns · admission · rules version"]
+        CLS["classify<br/>Classification · Provenance"]
+        OBS["NewObservation<br/>instant · profile · evidence · verdict"]
+    end
+
+    subgraph Declarations["Declarations — rollcall-declarations"]
+        MO["ManualOverride<br/>DeclaredStatus · OverrideReason"]
+        HS["HolidayStatus<br/>none · weekday · weekend"]
+    end
+
+    subgraph Attendance["Attendance — rollcall-attendance"]
+        POL["ReportingPolicy<br/>QuarterlyQuota · DailyThreshold"]
+        RV["RecordView<br/>headers · overrides · holidays of a DateRange"]
+        QUAL["qualify<br/>DayCounts → DailyQualification"]
+        EFF["effective_attendance<br/>→ AttendanceStatus"]
+        REG["timestamp_regressions"]
+    end
+
+    subgraph Backup["Backup rules — rollcall-backup"]
+        BSN["BackupSequenceNumber · next_after<br/>artifact_file_name"]
+    end
+
+    subgraph Report["Report assembly — rollcall-report"]
+        ASM["assemble_diagnose · assemble_sample<br/>assemble_quarter_summary · assemble_daily_history"]
+    end
+
+    subgraph Persistence["Persistence — rollcall-persistence"]
+        STORE["Store<br/>open · append_observation · record_view<br/>overrides · holidays · backup"]
+        CODEC["codec<br/>snapshot and profile encodings"]
+        DB[("SQLite store<br/>WAL")]
+    end
+
+    subgraph Core["Core — rollcall-core"]
+        TIME["time<br/>CalendarDate · RecordedInstant<br/>ClockReading · local_date"]
+        CAL["calendar<br/>DateRange · Quarter"]
+    end
+
+    MAIN -->|"args, HostEnvironment"| RUN
+    TOML -->|"text"| PAV
+    RUN -->|"document text"| PAV
+    PAV --> CONF
+    CONF --> PATHS
+    RUN -->|"OperationRequest"| OPS
+    CLOCK --> SRC
+    SRC -->|"ClockReading"| OPS
+    NET --> READER
+    READER -->|"RawReport"| TRANS
+    TRANS -->|"Snapshot"| INSP
+    SRC -->|"inspect()"| READER
+    OPS -->|"Inspection, profile, instant"| OBS
+    PROF --> CLS
+    INSP --> CLS
+    CLS -->|"verdict, provenance"| OBS
+    OPS -->|"NewObservation"| STORE
+    OPS -->|"ManualOverride, holiday date"| STORE
+    STORE <-->|"rows"| DB
+    STORE --> CODEC
+    STORE -->|"DayCounts"| QUAL
+    STORE -->|"RecordView"| RV
+    BSN -->|"next number, file name"| STORE
+    STORE -->|"backup artifact"| DEST
+    MO --> EFF
+    HS --> EFF
+    RV --> EFF
+    QUAL --> EFF
+    RV --> REG
+    POL --> QUAL
+    EFF --> ASM
+    QUAL --> ASM
+    REG --> ASM
+    ASM -->|"Report"| PRES
+    PRES --> OUT
+    TIME -.->|"shared vocabulary"| OBS
+    CAL -.->|"shared vocabulary"| RV
+```
+
+---
+
+## Sample — Detailed Flow
+
+The sample operation touches the most components. The stages follow the order of work in [Section 10.2](technical-proposal.md#102-order-of-work): nothing reads the clock, the network, or the store before configuration and input are valid.
+
+```mermaid
+graph LR
+    subgraph S1["① Validate"]
+        A["Cli parse"]
+        B["TZ guard"]
+        C["parse_and_validate"]
+        D["into_request"]
+    end
+
+    subgraph S2["② Capture"]
+        E["Clock::capture<br/>ClockReading"]
+    end
+
+    subgraph S3["③ Inspect"]
+        F["NetworkSource::inspect<br/>Inspection"]
+    end
+
+    subgraph S4["④ Classify"]
+        G["NewObservation::new<br/>runs classify"]
+    end
+
+    subgraph S5["⑤ Store"]
+        H["Store::open"]
+        I["append_observation<br/>ObservationNumber · DayCounts"]
+    end
+
+    subgraph S6["⑥ Assemble"]
+        J["assemble_sample<br/>verdict · counts · qualification"]
+    end
+
+    subgraph S7["⑦ Present"]
+        K["present<br/>output and exit code"]
+    end
+
+    A --> B --> C --> D
+    D -->|"OperationRequest::Sample"| E
+    E -->|"RecordedInstant"| F
+    F -->|"Snapshot or failure"| G
+    G -->|"NewObservation"| H
+    H --> I
+    I -->|"DayCounts"| J
+    J -->|"SampleReport"| K
+```
+
+---
+
+## Sample — Sequence
+
+The same operation as a sequence, including the inspection-failure path. A failed inspection is stored first and reported second, so the reported error carries the observation's number.
+
+```mermaid
+sequenceDiagram
+    participant Shell as Invocation shell
+    participant Config as Configuration rules
+    participant Clock as Clock
+    participant Net as Network inspection
+    participant Det as Detection
+    participant Store as Persistence
+    participant Rep as Report assembly
+
+    Shell->>Config: parse_and_validate(text, host paths)
+    Config-->>Shell: Configuration
+    Shell->>Clock: capture()
+    Clock-->>Shell: ClockReading
+    Shell->>Net: inspect()
+    Net-->>Shell: Inspection
+    Shell->>Det: NewObservation::new(instant, profile, inspection)
+    Det->>Det: classify(snapshot, profile)
+    Det-->>Shell: NewObservation with verdict
+    Shell->>Store: open(store directory)
+    Shell->>Store: append_observation(observation)
+    Store-->>Shell: ObservationNumber, DayCounts
+    alt inspection completed
+        Shell->>Rep: assemble_sample(observation, counts, threshold)
+        Rep-->>Shell: SampleReport
+    else inspection failed
+        Shell->>Shell: SampleInspectionFailed with the observation number
+    end
+    Shell->>Store: close()
+
+    Note over Shell,Store: The store opens only after the inspection finishes,<br/>so no lock is held while Windows answers.
+```
+
+---
+
+## Other Operations — Detailed Flow
+
+Diagnose classifies exactly as sample does but never opens the store. Reports read one consistent view of the store and derive every conclusion again; only the quarter summary reads the clock, for the invocation's local date. Declarations operations write or list overrides and holidays and never touch an observation.
+
+```mermaid
+graph LR
+    subgraph Diag["Diagnose"]
+        G1["Clock::capture<br/>ClockReading"]
+        G2["NetworkSource::inspect<br/>Inspection"]
+        G3["assemble_diagnose<br/>runs classify"]
+    end
+
+    subgraph Summary["Quarter summary"]
+        Q1["Clock::capture<br/>today"]
+        Q2["requested Quarter, or the one containing today<br/>Quarter::range"]
+        Q3["Store::record_view"]
+        Q4["assemble_quarter_summary<br/>view · today · ReportingPolicy"]
+    end
+
+    subgraph History["Daily history"]
+        H1["DateRange::new"]
+        H2["Store::record_view"]
+        H3["assemble_daily_history<br/>view · DailyThreshold"]
+    end
+
+    subgraph Decl["Declarations"]
+        D1["ManualOverride · holiday date"]
+        D2["set_override · remove_override<br/>add_holiday · remove_holiday"]
+        D3["list_overrides · list_holidays<br/>→ OverrideList · HolidayList"]
+    end
+
+    G1 --> G2 -->|"Snapshot"| G3
+    Q1 --> Q2 -->|"DateRange"| Q3 -->|"RecordView"| Q4
+    H1 -->|"DateRange"| H2 -->|"RecordView"| H3
+    D1 --> D2
+    D1 --> D3
+```
+
+---
+
+## Backup — Detailed Flow
+
+Backup rules compute the number and the name; persistence performs every step that touches a file. The proposal's [backup guarantees](technical-proposal.md#94-backup-guarantees) draw each failure path.
+
+```mermaid
+graph LR
+    A["Clock::capture<br/>RecordedInstant"] --> B["Store::backup<br/>destination · instant"]
+    B --> C["reserve<br/>next_after · durable"]
+    C --> D["create<br/>artifact_file_name · exclusive"]
+    D --> E["copy<br/>VACUUM INTO"]
+    E --> F["confirm identity<br/>integrity check"]
+    F --> G["BackupArtifact<br/>path · number"]
+    G --> H["BackupReport"]
+```
+
+---
+
+## Data Structures
+
+The records that cross crate boundaries, by the crate that owns them. Solid arrows mean "contains"; dotted arrows mean "is derived from".
+
+```mermaid
+graph TB
+    subgraph DetectionData["Detection"]
+        INSP["Inspection<br/>• Snapshot, or<br/>• InspectionFailure: step · OS error code"]
+        SNAP["Snapshot<br/>• active adapters, in OS order"]
+        AD["Adapter<br/>• name · kind as UTF-16 OsText<br/>• suffix candidates, in OS order<br/>• IPv4 addresses"]
+        SC["SuffixCandidate<br/>• value · source: primary or search"]
+        PROF["DetectionProfile<br/>• pattern list · admission policy<br/>• matching-rules version"]
+        PROV["Provenance<br/>• adapter · candidate · pattern positions"]
+        NOBS["NewObservation<br/>• RecordedInstant · profile<br/>• evidence · verdict"]
+        HDR["ObservationHeader<br/>• number · instant · local date · verdict"]
+    end
+
+    subgraph DeclarationsData["Declarations"]
+        MO["ManualOverride<br/>• DeclaredStatus: office or remote<br/>• optional OverrideReason"]
+        HSTAT["HolidayStatus<br/>none · weekday · weekend"]
+    end
+
+    subgraph AttendanceData["Attendance"]
+        RV["RecordView<br/>• DateRange<br/>• observation headers by date<br/>• overrides and holidays by date"]
+        DC["DayCounts<br/>• date · office count · total count"]
+        AS["AttendanceStatus<br/>office · remote"]
+    end
+
+    subgraph CoreData["Core"]
+        CR["ClockReading<br/>• RecordedInstant · timezone name"]
+        RI["RecordedInstant<br/>• timestamp · offset"]
+        CD["CalendarDate<br/>0000-01-01 to 9999-12-31"]
+    end
+
+    INSP --> SNAP
+    SNAP --> AD
+    AD --> SC
+    NOBS --> INSP
+    NOBS --> PROF
+    NOBS --> PROV
+    NOBS -.->|"stored as"| HDR
+    RV --> HDR
+    RV --> MO
+    HDR -.->|"tallied into"| DC
+    DC -.->|"qualify, effective_attendance"| AS
+    MO -.->|"effective_attendance"| AS
+    HSTAT -.->|"effective_attendance"| AS
+    CR --> RI
+    RI -.->|"local_date"| CD
+```
+
+---
+
+## Store Lifecycle
+
+The states of the file at the store path, as `Store::open` finds and leaves it. A file that fails a check is reported and left unmodified.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unchecked: Store open
+    Unchecked --> Creating: file missing or zero bytes
+    Unchecked --> Refused: header, application ID, or structure mismatch
+    Unchecked --> Standalone: Rollcall store not in WAL mode
+    Unchecked --> Live: Rollcall store in WAL mode
+    Creating --> Live: schema created, WAL enabled
+    Standalone --> Live: switch into live mode
+    Live --> Live: append, declarations, record_view
+    Live --> [*]: close
+    Refused --> [*]: reported, file unmodified
+
+    note right of Standalone
+        A backup artifact copied into place by a restore.
+        The switch needs exclusive access: it fails at once
+        beside a writer and waits beside a reader.
+    end note
+
+    note right of Live
+        Readers proceed while one invocation writes.
+        Every write starts with BEGIN IMMEDIATE.
+    end note
+```
+
+---
+
+## Concurrent Invocations
+
+Invocations never share a process. Each one runs its stages on one thread, and SQLite's locking orders their access to the one store under a shared 10-second deadline.
+
+```mermaid
+graph TB
+    subgraph Invocations["Invocations, one process each"]
+        S["Scheduled sample"]
+        R["Report requested by the user"]
+        B["Backup"]
+    end
+
+    subgraph StoreAccess["Store access"]
+        W["Write lock<br/>BEGIN IMMEDIATE · one writer at a time"]
+        RD["Consistent read<br/>BEGIN DEFERRED · alongside a writer"]
+        CP["Consistent copy<br/>VACUUM INTO · alongside writers"]
+        DL["Deadline<br/>10 s from Store::open, shared by every wait"]
+    end
+
+    DB[("SQLite store<br/>WAL")]
+
+    S -->|"append_observation"| W
+    B -->|"reserve the number, synchronous FULL"| W
+    B -->|"copy into the artifact"| CP
+    R -->|"record_view"| RD
+    W --> DB
+    RD --> DB
+    CP --> DB
+    S -.-> DL
+    R -.-> DL
+    B -.-> DL
+```

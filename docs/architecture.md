@@ -8,7 +8,7 @@ This document records the method and the principles that shape Rollcall's compon
 
 * **Core is a kernel:** `rollcall-core` holds only the civil-time vocabulary that every other crate shares, which is `time` and the civil `calendar` module. It holds no domain rule beyond the validity of its own values.
 * **One crate per bounded context:** Detection, Declarations, Attendance, Configuration rules, Backup rules, and Report assembly each own a crate, as do Persistence, Network inspection, and the Invocation shell. The [proposal](technical-proposal.md#121-components) defines each one.
-* **The system reads as a data pipeline:** facts enter from two sources, are joined and evaluated, and are assembled into results.
+* **The system reads as a data pipeline:** facts enter from two sources, are joined and evaluated, and are assembled into results. The [system diagram](system-diagram.md) draws each component's main types and each operation's flow in full.
 
 ```mermaid
 flowchart LR
