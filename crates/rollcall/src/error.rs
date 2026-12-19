@@ -23,9 +23,9 @@ pub enum ClockError {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
-    ParseDateError(#[from] ParseDateError),
+    ParseDate(#[from] ParseDateError),
     #[error(transparent)]
-    ParseQuarterError(#[from] ParseQuarterError),
+    ParseQuarter(#[from] ParseQuarterError),
     #[error(transparent)]
     InvertedRange(#[from] InvertedRangeError),
     #[error(transparent)]
