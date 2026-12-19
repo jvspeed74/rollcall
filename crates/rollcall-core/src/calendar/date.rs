@@ -14,9 +14,8 @@ pub struct CalendarDate(Date);
 
 /// A `Date` that [`CalendarDate::try_from`] rejected because it is before 0000-01-01.
 ///
-/// Holds that date. [`local_date`](crate::time::OffsetTimestamp::local_date) and
-/// [`OffsetTimestamp::new`](crate::time::OffsetTimestamp::new) start from a timestamp and report
-/// [`LocalDateOutOfRange`](crate::time::LocalDateOutOfRange) instead.
+/// Holds that date. [`OffsetTimestamp::new`](crate::time::OffsetTimestamp::new) starts from a
+/// timestamp and reports [`LocalDateOutOfRange`](crate::time::LocalDateOutOfRange) instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the date {0} is outside 0000-01-01 to 9999-12-31")]
 pub struct DateOutOfRange(pub Date);
@@ -40,13 +39,17 @@ impl TryFrom<Date> for CalendarDate {
 }
 
 impl CalendarDate {
+    /// 0000-01-01, the earliest `CalendarDate`.
     pub const MIN: Self = Self(Date::constant(0, 1, 1));
+    /// 9999-12-31, the latest `CalendarDate`.
     pub const MAX: Self = Self(Date::constant(9999, 12, 31));
 
+    /// Wraps `date` without checking it, so `date` must not be before [`MIN`](Self::MIN).
     pub(crate) fn from_date_in_range(date: Date) -> Self {
         Self(date)
     }
 
+    /// Returns the calendar quarter that contains the date.
     #[must_use]
     pub fn quarter(self) -> Quarter {
         todo!()
@@ -94,6 +97,8 @@ fn has_date_shape(text: &str) -> bool {
 }
 
 /// Writes the date as `YYYY-MM-DD`, the form that [`FromStr`] reads, such as `0001-02-03`.
+///
+/// Width, fill, alignment, and precision apply as they do to a `str`.
 impl fmt::Display for CalendarDate {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.pad(&self.0.to_string())

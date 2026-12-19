@@ -10,6 +10,7 @@ use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
 
+/// Why [`Clock::capture`](crate::Clock::capture) returned no reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
@@ -18,6 +19,7 @@ pub enum ClockError {
     LocalDateOutOfRange(#[from] LocalDateOutOfRange),
 }
 
+/// Why a value supplied with the invocation was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]

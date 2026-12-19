@@ -34,6 +34,10 @@ impl BackupSequenceNumber {
     }
 }
 
+/// Returns the file name of a backup artifact, such as `rollcall-20251215T143005Z-42.sqlite3`.
+///
+/// The name holds `at` in UTC to the whole second, then `sequence`. The offset of `at` does not
+/// change the name. Fractions of a second are truncated, not rounded.
 #[must_use]
 pub fn artifact_file_name(sequence: BackupSequenceNumber, at: OffsetTimestamp) -> String {
     todo!()

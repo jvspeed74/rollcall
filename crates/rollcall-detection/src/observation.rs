@@ -92,11 +92,16 @@ impl Evidence {
 }
 
 impl NewObservation {
+    /// Builds an observation from one `inspection` made at `at`, classified with `profile`.
+    ///
+    /// A failed inspection is kept as the observation's evidence, and its verdict is
+    /// [`OfficeDetectionVerdict::NotDetected`].
     #[must_use]
     pub fn new(at: OffsetTimestamp, profile: DetectionProfile, inspection: Inspection) -> Self {
         todo!()
     }
 
+    /// Returns the captured timestamp, with its offset.
     #[must_use]
     pub fn at(&self) -> OffsetTimestamp {
         self.at
@@ -124,6 +129,11 @@ impl NewObservation {
 }
 
 impl ObservationHeader {
+    /// Builds a header from the stored attributes of one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LocalDateMismatch`] if `local_date` differs from `at.local_date()`.
     pub fn new(
         number: ObservationNumber,
         at: OffsetTimestamp,
@@ -138,6 +148,7 @@ impl ObservationHeader {
         self.number
     }
 
+    /// Returns the captured timestamp, with its offset.
     #[must_use]
     pub fn at(self) -> OffsetTimestamp {
         self.at

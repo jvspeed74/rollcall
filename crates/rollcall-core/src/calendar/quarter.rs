@@ -5,24 +5,34 @@ use std::str::FromStr;
 
 use crate::calendar::{CalendarDate, DateRange};
 
+/// One of the four calendar quarters of a year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuarterNumber {
+    /// January through March.
     First,
+    /// April through June.
     Second,
+    /// July through September.
     Third,
+    /// October through December.
     Fourth,
 }
 
+/// The text that failed to parse as a [`Quarter`], held unmodified.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
     "`{0}` is not a quarter of the form Q<n>::<YYYY>, written with ASCII digits, such as Q3::2026"
 )]
 pub struct ParseQuarterError(pub String);
 
+/// A year that [`Quarter::new`] rejected because it is outside 0 to 9999.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the year {0} is outside 0000 to 9999")]
 pub struct YearOutOfRange(pub i16);
 
+/// One calendar quarter of a year from 0000 to 9999.
+///
+/// Quarters order chronologically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Quarter {
     year: i16,
@@ -49,21 +59,28 @@ impl Quarter {
         self.number
     }
 
+    /// Returns the first date of the quarter.
     #[must_use]
     pub fn first(self) -> CalendarDate {
         todo!()
     }
 
+    /// Returns the last date of the quarter.
     #[must_use]
     pub fn last(self) -> CalendarDate {
         todo!()
     }
 
+    /// Returns the dates of the quarter, from [`first`](Self::first) through [`last`](Self::last).
     #[must_use]
     pub fn range(self) -> DateRange {
         todo!()
     }
 
+    /// Returns the number of dates in the quarter that are on or after `date`.
+    ///
+    /// `date` counts if it is in the quarter. If `date` is before the quarter, every date in the
+    /// quarter counts, and if `date` is after the quarter, the result is 0.
     #[must_use]
     pub fn days_on_or_after(self, date: CalendarDate) -> u8 {
         todo!()

@@ -1,10 +1,10 @@
-//! Calendar dates with four-digit years, and timestamps paired with a UTC offset.
+//! Timestamps paired with the UTC offset that determines their local date.
 //!
-//! [`CalendarDate`] is a date from 0000-01-01 through 9999-12-31. [`OffsetTimestamp`] pairs a
-//! timestamp with the offset that determines its date, and [`ClockReading`] adds a timezone name to
-//! that pair. [`local_date`](OffsetTimestamp::local_date) derives the date of a timestamp at an offset.
+//! [`OffsetTimestamp`] pairs a timestamp with an offset, and its
+//! [`local_date`](OffsetTimestamp::local_date) is a [`CalendarDate`]. [`ClockReading`] adds an
+//! optional time zone name to that pair.
 //!
-//! Nothing in this module reads the host clock or timezone: every value is built from arguments.
+//! Nothing in this module reads the host clock or time zone: every value is built from arguments.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -25,10 +25,10 @@ pub struct OffsetTimestamp {
     offset: Offset,
 }
 
-/// A [`OffsetTimestamp`] with an optional timezone name.
+/// An [`OffsetTimestamp`] with an optional time zone name.
 ///
-/// The name is stored as given: it can be empty, and it is not checked against the offset of the
-/// instant.
+/// The name is stored as given: it can be empty, and it is not checked against the offset of
+/// [`at`](Self::at).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
     at: OffsetTimestamp,
@@ -37,9 +37,8 @@ pub struct ClockReading {
 
 /// A timestamp and offset whose local date is before 0000-01-01.
 ///
-/// [`local_date`](OffsetTimestamp::local_date) and [`OffsetTimestamp::new`] return this error. Converting a `Date` with
-/// [`CalendarDate::try_from`] returns [`DateOutOfRange`](crate::calendar::DateOutOfRange)
-/// instead.
+/// [`OffsetTimestamp::new`] returns this error. Converting a `Date` with [`CalendarDate::try_from`]
+/// returns [`DateOutOfRange`](crate::calendar::DateOutOfRange) instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the local date of the instant is outside 0000-01-01 to 9999-12-31")]
 pub struct LocalDateOutOfRange;
@@ -68,7 +67,7 @@ impl OffsetTimestamp {
         self.offset
     }
 
-    /// Returns the date of the timestamp at the recorded offset.
+    /// Returns the date of the timestamp at [`offset`](Self::offset).
     #[must_use]
     pub fn local_date(self) -> CalendarDate {
         // `new` rejects an instant whose local date is out of range.
@@ -86,11 +85,15 @@ impl ClockReading {
         Self { at, time_zone_name }
     }
 
+    /// Returns the timestamp read from the clock, with its offset.
     #[must_use]
     pub fn at(&self) -> OffsetTimestamp {
         self.at
     }
 
+    /// Returns the time zone name, or `None` if the host supplied none.
+    ///
+    /// The name is an IANA identifier.
     #[must_use]
     pub fn time_zone_name(&self) -> Option<&str> {
         self.time_zone_name.as_deref()

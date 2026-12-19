@@ -26,12 +26,17 @@ pub struct ManualOverride {
     reason: Option<OverrideReason>,
 }
 
+/// The optional lower and upper dates that limit a listing of manual overrides.
+///
+/// Both bounds are inclusive, and `None` leaves that side unbounded. When both are present, the
+/// lower bound is not after the upper bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OverrideBounds {
     lower: Option<CalendarDate>,
     upper: Option<CalendarDate>,
 }
 
+/// The two bounds that [`OverrideBounds::new`] rejected because `upper` is before `lower`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the range from {lower} to {upper} is inverted")]
 pub struct InvertedBounds {
@@ -84,6 +89,11 @@ impl ManualOverride {
 }
 
 impl OverrideBounds {
+    /// Builds bounds from an optional inclusive lower date and an optional inclusive upper date.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InvertedBounds`] if both dates are present and `upper` is before `lower`.
     pub fn new(
         lower: Option<CalendarDate>,
         upper: Option<CalendarDate>,
