@@ -28,7 +28,7 @@ pub struct ParseQuarterError(pub String);
 /// A year that [`Quarter::new`] rejected because it is outside 0 to 9999.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the year {0} is outside 0000 to 9999")]
-pub struct YearOutOfRange(pub i16);
+pub struct YearOutOfRangeError(pub i16);
 
 /// One calendar quarter of a year from 0000 to 9999.
 ///
@@ -44,8 +44,8 @@ impl Quarter {
     ///
     /// # Errors
     ///
-    /// Returns [`YearOutOfRange`] if `year` is not from 0 to 9999.
-    pub fn new(year: i16, number: QuarterNumber) -> Result<Self, YearOutOfRange> {
+    /// Returns [`YearOutOfRangeError`] if `year` is not from 0 to 9999.
+    pub fn new(year: i16, number: QuarterNumber) -> Result<Self, YearOutOfRangeError> {
         todo!()
     }
 
@@ -127,7 +127,7 @@ mod tests {
         for year in [-1, 10_000, i16::MIN, i16::MAX] {
             assert_eq!(
                 Quarter::new(year, First),
-                Err(YearOutOfRange(year)),
+                Err(YearOutOfRangeError(year)),
                 "year {year}"
             );
         }

@@ -38,20 +38,21 @@ pub struct ClockReading {
 /// A timestamp and offset whose local date is before 0000-01-01.
 ///
 /// [`OffsetTimestamp::new`] returns this error. Converting a `Date` with [`CalendarDate::try_from`]
-/// returns [`DateOutOfRange`](crate::calendar::DateOutOfRange) instead.
+/// returns [`DateOutOfRangeError`](crate::calendar::DateOutOfRangeError) instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the local date of the instant is outside 0000-01-01 to 9999-12-31")]
-pub struct LocalDateOutOfRange;
+pub struct LocalDateOutOfRangeError;
 
 impl OffsetTimestamp {
     /// Pairs `timestamp` with the `offset` at which its local date is read.
     ///
     /// # Errors
     ///
-    /// Returns [`LocalDateOutOfRange`] if the date of `timestamp` at `offset` is before 0000-01-01.
-    pub fn new(timestamp: Timestamp, offset: Offset) -> Result<Self, LocalDateOutOfRange> {
+    /// Returns [`LocalDateOutOfRangeError`] if the date of `timestamp` at `offset` is before
+    /// 0000-01-01.
+    pub fn new(timestamp: Timestamp, offset: Offset) -> Result<Self, LocalDateOutOfRangeError> {
         let candidate = Self { timestamp, offset };
-        CalendarDate::try_from(candidate.civil_date()).map_err(|_| LocalDateOutOfRange)?;
+        CalendarDate::try_from(candidate.civil_date()).map_err(|_| LocalDateOutOfRangeError)?;
         Ok(candidate)
     }
 }
@@ -136,7 +137,7 @@ mod tests {
         );
         assert_eq!(
             OffsetTimestamp::new(first_instant, offset(-1)),
-            Err(LocalDateOutOfRange)
+            Err(LocalDateOutOfRangeError)
         );
     }
 
@@ -148,7 +149,7 @@ mod tests {
         );
         assert_eq!(
             OffsetTimestamp::new(Timestamp::MIN, Offset::MIN),
-            Err(LocalDateOutOfRange)
+            Err(LocalDateOutOfRangeError)
         );
     }
 }

@@ -15,24 +15,25 @@ pub struct CalendarDate(Date);
 /// A `Date` that [`CalendarDate::try_from`] rejected because it is before 0000-01-01.
 ///
 /// Holds that date. [`OffsetTimestamp::new`](crate::time::OffsetTimestamp::new) starts from a
-/// timestamp and reports [`LocalDateOutOfRange`](crate::time::LocalDateOutOfRange) instead.
+/// timestamp and reports [`LocalDateOutOfRangeError`](crate::time::LocalDateOutOfRangeError)
+/// instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the date {0} is outside 0000-01-01 to 9999-12-31")]
-pub struct DateOutOfRange(pub Date);
+pub struct DateOutOfRangeError(pub Date);
 
 /// The text that failed to parse as a [`CalendarDate`], held unmodified.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("`{0}` is not an existing date of the form YYYY-MM-DD, written with ASCII digits")]
 pub struct ParseDateError(pub String);
 
-/// Accepts a `Date` from 0000-01-01 onward; an earlier one is returned in [`DateOutOfRange`].
+/// Accepts a `Date` from 0000-01-01 onward; an earlier one is returned in [`DateOutOfRangeError`].
 impl TryFrom<Date> for CalendarDate {
-    type Error = DateOutOfRange;
+    type Error = DateOutOfRangeError;
 
     fn try_from(date: Date) -> Result<Self, Self::Error> {
         // `Date` ends at 9999-12-31, so only the lower bound can be crossed.
         if date < Self::MIN.0 {
-            return Err(DateOutOfRange(date));
+            return Err(DateOutOfRangeError(date));
         }
         Ok(Self(date))
     }
@@ -126,7 +127,7 @@ mod tests {
         for outside in [date(-1, 12, 31), Date::MIN] {
             assert_eq!(
                 CalendarDate::try_from(outside),
-                Err(DateOutOfRange(outside))
+                Err(DateOutOfRangeError(outside))
             );
         }
     }

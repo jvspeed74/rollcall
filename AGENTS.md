@@ -50,6 +50,12 @@
 
 ---
 
+## Naming
+
+- Give a new or renamed error type the `Error` suffix. An enum variant that wraps it drops the suffix.
+
+---
+
 ## Commits and pull requests
 
 **Pull requests.**

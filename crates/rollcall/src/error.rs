@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
-use rollcall_core::calendar::{InvertedRange, ParseDateError, ParseQuarterError};
-use rollcall_core::time::LocalDateOutOfRange;
-use rollcall_declarations::InvertedBounds;
+use rollcall_core::calendar::{InvertedRangeError, ParseDateError, ParseQuarterError};
+use rollcall_core::time::LocalDateOutOfRangeError;
+use rollcall_declarations::InvertedBoundsError;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
@@ -16,20 +16,20 @@ pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
     UnresolvableTimezone,
     #[error(transparent)]
-    LocalDateOutOfRange(#[from] LocalDateOutOfRange),
+    LocalDateOutOfRange(#[from] LocalDateOutOfRangeError),
 }
 
 /// Why a value supplied with the invocation was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
-    ParseDateError(#[from] ParseDateError),
+    ParseDate(#[from] ParseDateError),
     #[error(transparent)]
-    ParseQuarterError(#[from] ParseQuarterError),
+    ParseQuarter(#[from] ParseQuarterError),
     #[error(transparent)]
-    InvertedRange(#[from] InvertedRange),
+    InvertedRange(#[from] InvertedRangeError),
     #[error(transparent)]
-    InvertedBounds(#[from] InvertedBounds),
+    InvertedBounds(#[from] InvertedBoundsError),
 }
 
 #[derive(Debug, thiserror::Error)]
