@@ -86,11 +86,6 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 ## Diagnose
 
-### Core
-
-- `local_date_west_of_utc_crosses_midnight` and `local_date_east_of_utc`: `2026-12-11T04:30:00Z` is 2026-12-10 at −05:00
-  and 2026-12-11 at +09:00.
-
 ### Detection
 
 - `inspection_step_grammar`: 1 and 64 characters are accepted; 0, 65, and `A` are rejected.
