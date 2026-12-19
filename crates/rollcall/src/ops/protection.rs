@@ -6,7 +6,7 @@
 )]
 
 use rollcall_config::paths::BackupDirectory;
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 use rollcall_persistence::Store;
 
 use crate::Report;
@@ -15,7 +15,7 @@ use crate::error::InvocationError;
 pub(crate) fn backup(
     store: Store,
     destination: &BackupDirectory,
-    at: RecordedInstant,
+    at: OffsetTimestamp,
 ) -> Result<Report, InvocationError> {
     todo!()
 }

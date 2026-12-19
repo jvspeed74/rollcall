@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU64;
 
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BackupSequenceNumber(NonZeroU64);
@@ -35,6 +35,6 @@ impl BackupSequenceNumber {
 }
 
 #[must_use]
-pub fn artifact_file_name(sequence: BackupSequenceNumber, at: RecordedInstant) -> String {
+pub fn artifact_file_name(sequence: BackupSequenceNumber, at: OffsetTimestamp) -> String {
     todo!()
 }

@@ -124,7 +124,7 @@ graph TB
     end
 
     subgraph Core["Core — rollcall-core"]
-        TIME["time<br/>RecordedInstant<br/>ClockReading"]
+        TIME["time<br/>OffsetTimestamp<br/>ClockReading"]
         CAL["calendar<br/>CalendarDate · DateRange · Quarter"]
     end
 
@@ -209,7 +209,7 @@ graph LR
 
     A --> B --> C --> D
     D -->|"OperationRequest::Sample"| E
-    E -->|"RecordedInstant"| F
+    E -->|"OffsetTimestamp"| F
     F -->|"Snapshot or failure"| G
     G -->|"NewObservation"| H
     H --> I
@@ -304,7 +304,7 @@ Backup rules compute the number and the name; persistence performs every step th
 
 ```mermaid
 graph LR
-    A["Clock::capture<br/>RecordedInstant"] --> B["Store::backup<br/>destination · instant"]
+    A["Clock::capture<br/>OffsetTimestamp"] --> B["Store::backup<br/>destination · instant"]
     B --> C["reserve<br/>next_after · durable"]
     C --> D["create<br/>artifact_file_name · exclusive"]
     D --> E["copy<br/>VACUUM INTO"]
@@ -328,7 +328,7 @@ graph TB
         SC["SuffixCandidate<br/>• value · source: primary or search"]
         PROF["DetectionProfile<br/>• pattern list · admission policy<br/>• matching-rules version"]
         PROV["Provenance<br/>• adapter · candidate · pattern positions"]
-        NOBS["NewObservation<br/>• RecordedInstant · profile<br/>• evidence · verdict"]
+        NOBS["NewObservation<br/>• OffsetTimestamp · profile<br/>• evidence · verdict"]
         HDR["ObservationHeader<br/>• number · instant · local date · verdict"]
     end
 
@@ -344,8 +344,8 @@ graph TB
     end
 
     subgraph CoreData["Core"]
-        CR["ClockReading<br/>• RecordedInstant · timezone name"]
-        RI["RecordedInstant<br/>• timestamp · offset"]
+        CR["ClockReading<br/>• OffsetTimestamp · timezone name"]
+        RI["OffsetTimestamp<br/>• timestamp · offset"]
         CD["CalendarDate<br/>0000-01-01 to 9999-12-31"]
     end
 

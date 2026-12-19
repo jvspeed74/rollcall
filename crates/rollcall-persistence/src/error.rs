@@ -242,7 +242,7 @@ pub enum ValueDefect {
     #[error(transparent)]
     LocalDate(#[from] LocalDateMismatch),
     #[error(transparent)]
-    Instant(#[from] LocalDateOutOfRange),
+    LocalDateOutOfRange(#[from] LocalDateOutOfRange),
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]

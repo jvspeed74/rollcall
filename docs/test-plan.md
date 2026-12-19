@@ -245,7 +245,7 @@ Add each group when its condition holds.
 | Tests                                                                                     | Add when                                                       |
 |-------------------------------------------------------------------------------------------|----------------------------------------------------------------|
 | The decoder rejects every malformed snapshot and profile, with fuzz targets for both; replay over generated sequences of appends | An operation decodes stored snapshots or profiles |
-| `local_date` over the whole range of `jiff`, including instants before 1970               | An instant comes from a source other than the system clock     |
+| `OffsetTimestamp::local_date` over the whole range of `jiff`, including instants before 1970 | An instant comes from a source other than the system clock     |
 | Reports and timestamp regressions against a simple model, over generated records          | A defect is found that the examples miss                       |
 | `translate` against a model                                                               | The empty and doubled separators are decided                   |
 | A state-machine model of the store                                                        | A defect is found that only a sequence of operations reveals   |

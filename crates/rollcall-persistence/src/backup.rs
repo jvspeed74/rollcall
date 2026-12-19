@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use rollcall_backup::BackupSequenceNumber;
 use rollcall_config::paths::BackupDirectory;
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 
 use crate::error::{BackupError, CopyFailure, UnconfirmedArtifact};
 use crate::store::Store;
@@ -69,7 +69,7 @@ impl Store {
     pub fn backup(
         self,
         destination: &BackupDirectory,
-        at: RecordedInstant,
+        at: OffsetTimestamp,
     ) -> Result<BackupArtifact, BackupError> {
         backup_with(self, &mut SystemSteps, destination, at)
     }
@@ -79,7 +79,7 @@ pub(crate) fn backup_with<S: BackupSteps>(
     store: Store,
     steps: &mut S,
     destination: &BackupDirectory,
-    at: RecordedInstant,
+    at: OffsetTimestamp,
 ) -> Result<BackupArtifact, BackupError> {
     todo!()
 }

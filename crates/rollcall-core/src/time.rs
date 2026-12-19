@@ -1,8 +1,8 @@
 //! Calendar dates with four-digit years, and timestamps paired with a UTC offset.
 //!
-//! [`CalendarDate`] is a date from 0000-01-01 through 9999-12-31. [`RecordedInstant`] pairs a
+//! [`CalendarDate`] is a date from 0000-01-01 through 9999-12-31. [`OffsetTimestamp`] pairs a
 //! timestamp with the offset that determines its date, and [`ClockReading`] adds a timezone name to
-//! that pair. [`local_date`](RecordedInstant::local_date) derives the date of a timestamp at an offset.
+//! that pair. [`local_date`](OffsetTimestamp::local_date) derives the date of a timestamp at an offset.
 //!
 //! Nothing in this module reads the host clock or timezone: every value is built from arguments.
 
@@ -20,31 +20,31 @@ use crate::calendar::CalendarDate;
 /// `==` compares the offset as well as the timestamp, so one moment recorded at two offsets gives
 /// two unequal values. To compare moments, compare [`timestamp`](Self::timestamp) values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RecordedInstant {
+pub struct OffsetTimestamp {
     timestamp: Timestamp,
     offset: Offset,
 }
 
-/// A [`RecordedInstant`] with an optional timezone name.
+/// A [`OffsetTimestamp`] with an optional timezone name.
 ///
 /// The name is stored as given: it can be empty, and it is not checked against the offset of the
 /// instant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
-    instant: RecordedInstant,
+    instant: OffsetTimestamp,
     tz_name: Option<String>,
 }
 
 /// A timestamp and offset whose local date is before 0000-01-01.
 ///
-/// [`local_date`](RecordedInstant::local_date) and [`RecordedInstant::new`] return this error. Converting a `Date` with
+/// [`local_date`](OffsetTimestamp::local_date) and [`OffsetTimestamp::new`] return this error. Converting a `Date` with
 /// [`CalendarDate::try_from`] returns [`DateOutOfRange`](crate::calendar::DateOutOfRange)
 /// instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the local date of the instant is outside 0000-01-01 to 9999-12-31")]
 pub struct LocalDateOutOfRange;
 
-impl RecordedInstant {
+impl OffsetTimestamp {
     /// Pairs `timestamp` with the `offset` at which its local date is read.
     ///
     /// # Errors
@@ -57,7 +57,7 @@ impl RecordedInstant {
     }
 }
 
-impl RecordedInstant {
+impl OffsetTimestamp {
     #[must_use]
     pub fn timestamp(self) -> Timestamp {
         self.timestamp
@@ -82,12 +82,12 @@ impl RecordedInstant {
 
 impl ClockReading {
     #[must_use]
-    pub fn new(instant: RecordedInstant, tz_name: Option<String>) -> Self {
+    pub fn new(instant: OffsetTimestamp, tz_name: Option<String>) -> Self {
         Self { instant, tz_name }
     }
 
     #[must_use]
-    pub fn instant(&self) -> RecordedInstant {
+    pub fn instant(&self) -> OffsetTimestamp {
         self.instant
     }
 
@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn local_date_west_of_utc_crosses_midnight() {
         let timestamp = "2026-12-11T04:30:00Z".parse().unwrap();
-        let instant = RecordedInstant::new(timestamp, offset(-5)).unwrap();
+        let instant = OffsetTimestamp::new(timestamp, offset(-5)).unwrap();
 
         assert_eq!(instant.local_date(), day(2026, 12, 10));
     }
@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn local_date_east_of_utc() {
         let timestamp = "2026-12-11T04:30:00Z".parse().unwrap();
-        let instant = RecordedInstant::new(timestamp, offset(9)).unwrap();
+        let instant = OffsetTimestamp::new(timestamp, offset(9)).unwrap();
 
         assert_eq!(instant.local_date(), day(2026, 12, 11));
     }
@@ -128,11 +128,11 @@ mod tests {
         let first_instant = "0000-01-01T00:00:00Z".parse().unwrap();
 
         assert_eq!(
-            RecordedInstant::new(first_instant, Offset::UTC).map(RecordedInstant::local_date),
+            OffsetTimestamp::new(first_instant, Offset::UTC).map(OffsetTimestamp::local_date),
             Ok(day(0, 1, 1))
         );
         assert_eq!(
-            RecordedInstant::new(first_instant, offset(-1)),
+            OffsetTimestamp::new(first_instant, offset(-1)),
             Err(LocalDateOutOfRange)
         );
     }
@@ -140,11 +140,11 @@ mod tests {
     #[test]
     fn new_never_passes_9999_at_the_jiff_limits() {
         assert_eq!(
-            RecordedInstant::new(Timestamp::MAX, Offset::MAX).map(RecordedInstant::local_date),
+            OffsetTimestamp::new(Timestamp::MAX, Offset::MAX).map(OffsetTimestamp::local_date),
             Ok(day(9999, 12, 31))
         );
         assert_eq!(
-            RecordedInstant::new(Timestamp::MIN, Offset::MIN),
+            OffsetTimestamp::new(Timestamp::MIN, Offset::MIN),
             Err(LocalDateOutOfRange)
         );
     }

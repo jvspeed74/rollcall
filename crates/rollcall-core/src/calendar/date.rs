@@ -12,8 +12,8 @@ pub struct CalendarDate(Date);
 
 /// A `Date` that [`CalendarDate::try_from`] rejected because it is before 0000-01-01.
 ///
-/// Holds that date. [`local_date`](crate::time::RecordedInstant::local_date) and
-/// [`RecordedInstant::new`](crate::time::RecordedInstant::new) start from a timestamp and report
+/// Holds that date. [`local_date`](crate::time::OffsetTimestamp::local_date) and
+/// [`OffsetTimestamp::new`](crate::time::OffsetTimestamp::new) start from a timestamp and report
 /// [`LocalDateOutOfRange`](crate::time::LocalDateOutOfRange) instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the date {0} is outside 0000-01-01 to 9999-12-31")]

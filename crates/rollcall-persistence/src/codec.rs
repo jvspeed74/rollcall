@@ -5,7 +5,7 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 use rollcall_detection::profile::{AdapterExclusion, DetectionProfile};
 use rollcall_detection::snapshot::{Snapshot, SuffixSource};
 
@@ -56,7 +56,7 @@ fn decode_exclusion(target: &str, text: String) -> Result<AdapterExclusion, Valu
     todo!()
 }
 
-pub(crate) fn encode_instant(instant: RecordedInstant) -> (i64, i32, i32) {
+pub(crate) fn encode_instant(instant: OffsetTimestamp) -> (i64, i32, i32) {
     todo!()
 }
 
@@ -64,6 +64,6 @@ pub(crate) fn decode_instant(
     second: i64,
     nanosecond: i64,
     offset_seconds: i64,
-) -> Result<RecordedInstant, ValueDefect> {
+) -> Result<OffsetTimestamp, ValueDefect> {
     todo!()
 }
