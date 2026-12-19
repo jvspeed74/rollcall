@@ -46,8 +46,8 @@ tag.
 | Requirement                                              | jiff, refusing `TZ`                                                                                                     | chrono everywhere                                                                                                   | jiff, with chrono for the clock                                   |
 |----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 | The offset never comes from `TZ`                         | Met: the shell refuses before reading the clock, so `try_system()` reaches the Windows setting (source: `src/tz/system/mod.rs:184–195`) | Met: on Windows, `Local` reads no environment variable and calls only `GetTimeZoneInformationForYear` (source) | Met                                                               |
-| A failed timezone read is reported, not a panic or UTC   | Met: `try_system()` returns an error, which becomes `ClockError::UnresolvableTimezone` (source)                         | **Not met:** `Local::now()` calls `offset_from_utc_datetime(..).unwrap()`, which panics when the Windows call fails (source) | **Not met**                                                       |
-| The timezone name is available to diagnose ([§5.1](../technical-proposal.md#51-evidence)) | Met: an IANA name, mapped from the Windows identifier through CLDR `windowsZones` (documentation) | Not met: `Local` exposes only a `FixedOffset` (source)                                                              | Not met                                                           |
+| A failed timezone read is reported, not a panic or UTC   | Met: `try_system()` returns an error, which becomes `ClockError::UnresolvableTimeZone` (source)                         | **Not met:** `Local::now()` calls `offset_from_utc_datetime(..).unwrap()`, which panics when the Windows call fails (source) | **Not met**                                                       |
+| The time zone name is available to diagnose ([§5.1](../technical-proposal.md#51-evidence)) | Met: an IANA name, mapped from the Windows identifier through CLDR `windowsZones` (documentation) | Not met: `Local` exposes only a `FixedOffset` (source)                                                              | Not met                                                           |
 | Offset rules come from Windows                           | Partly: jiff selects the zone from the Windows identifier and applies the rules of its embedded tz database (documentation) | Met: Windows rules for each year from 2004, chosen by the UTC year, which chrono's own comment calls "technically wrong" (source) | Met                                                               |
 | The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `OffsetTimestamp`, `civil::Date`, the stored form of an instant, and the stored local date change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
 | No `unsafe` code outside network inspection              | Met                                                                                                                     | Met                                                                                                                 | Met                                                               |
@@ -77,11 +77,11 @@ The choice fixes the following:
 
 * Good, because every invocation, scheduled or interactive, uses the zone that Windows is set to.
 * Good, because a host whose timezone cannot be resolved produces a reported failure and no observation.
-* Good, because diagnose can report the timezone name.
+* Good, because diagnose can report the time zone name.
 * Bad, because a user whose shell sets `TZ` must unset it before running Rollcall.
 * Bad, because the offset follows the tz database embedded in the Rollcall build. If Windows receives a rule change
   before Rollcall is rebuilt, the stored offset can differ from the time Windows displays, permanently.
-* Neutral, because the refusal can later be relaxed into honoring `TZ` and recording the timezone name. The reverse
+* Neutral, because the refusal can later be relaxed into honoring `TZ` and recording the time zone name. The reverse
   could not repair offsets already stored.
 
 ### Confirmation

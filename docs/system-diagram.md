@@ -344,7 +344,7 @@ graph TB
     end
 
     subgraph CoreData["Core"]
-        CR["ClockReading<br/>• OffsetTimestamp · timezone name"]
+        CR["ClockReading<br/>• OffsetTimestamp · time zone name"]
         RI["OffsetTimestamp<br/>• timestamp · offset"]
         CD["CalendarDate<br/>0000-01-01 to 9999-12-31"]
     end

@@ -32,7 +32,7 @@ pub struct OffsetTimestamp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
     at: OffsetTimestamp,
-    tz_name: Option<String>,
+    time_zone_name: Option<String>,
 }
 
 /// A timestamp and offset whose local date is before 0000-01-01.
@@ -82,8 +82,8 @@ impl OffsetTimestamp {
 
 impl ClockReading {
     #[must_use]
-    pub fn new(at: OffsetTimestamp, tz_name: Option<String>) -> Self {
-        Self { at, tz_name }
+    pub fn new(at: OffsetTimestamp, time_zone_name: Option<String>) -> Self {
+        Self { at, time_zone_name }
     }
 
     #[must_use]
@@ -92,8 +92,8 @@ impl ClockReading {
     }
 
     #[must_use]
-    pub fn tz_name(&self) -> Option<&str> {
-        self.tz_name.as_deref()
+    pub fn time_zone_name(&self) -> Option<&str> {
+        self.time_zone_name.as_deref()
     }
 }
 
