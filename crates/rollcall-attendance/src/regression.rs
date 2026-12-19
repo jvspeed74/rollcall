@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::view::RecordView;
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::CalendarDate;
 use rollcall_detection::observation::ObservationNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

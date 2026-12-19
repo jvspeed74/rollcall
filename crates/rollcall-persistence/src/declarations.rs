@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::CalendarDate;
 use rollcall_declarations::{ManualOverride, OverrideBounds};
 
 use crate::error::StoreError;

@@ -203,7 +203,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 
 - `effective_attendance_all_27_combinations`: 14 office, 13 remote. Holidays: Wednesday 2026-12-09 and Saturday
   2026-12-12.
-- `quarter_containing_boundaries`: 2026-03-31 is in Q1 and 2026-04-01 in Q2.
+- `quarter_boundaries`: 2026-03-31 is in Q1 and 2026-04-01 in Q2.
 - `quarters_0000_to_9999`: first day, last day, and length of all 40,000, each next to the following one. The leap rule
   is written in the test.
 - Days left, from 2026-12-11: 2026-Q4 gives 21, 2027-Q1 gives 90, 2026-Q3 gives 0.
@@ -245,7 +245,7 @@ Add each group when its condition holds.
 | Tests                                                                                     | Add when                                                       |
 |-------------------------------------------------------------------------------------------|----------------------------------------------------------------|
 | The decoder rejects every malformed snapshot and profile, with fuzz targets for both; replay over generated sequences of appends | An operation decodes stored snapshots or profiles |
-| `local_date` over the whole range of `jiff`, including instants before 1970               | An instant comes from a source other than the system clock     |
+| `OffsetTimestamp::local_date` over the whole range of `jiff`, including instants before 1970 | An instant comes from a source other than the system clock     |
 | Reports and timestamp regressions against a simple model, over generated records          | A defect is found that the examples miss                       |
 | `translate` against a model                                                               | The empty and doubled separators are decided                   |
 | A state-machine model of the store                                                        | A defect is found that only a sequence of operations reveals   |

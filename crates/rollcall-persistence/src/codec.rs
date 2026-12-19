@@ -5,7 +5,7 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 use rollcall_detection::profile::{AdapterExclusion, DetectionProfile};
 use rollcall_detection::snapshot::{Snapshot, SuffixSource};
 
@@ -56,14 +56,26 @@ fn decode_exclusion(target: &str, text: String) -> Result<AdapterExclusion, Valu
     todo!()
 }
 
-pub(crate) fn encode_instant(instant: RecordedInstant) -> (i64, i32, i32) {
+/// Returns `instant` as the store's three integers: Unix second, nanosecond, and offset in seconds.
+///
+/// The second is rounded toward negative infinity, so the nanosecond is from 0 to 999,999,999 for
+/// timestamps before 1970 too. The offset is positive east of UTC.
+pub(crate) fn encode_instant(instant: OffsetTimestamp) -> (i64, i32, i32) {
     todo!()
 }
 
+/// Rebuilds a timestamp and offset from the three integers that [`encode_instant`] returns.
+///
+/// # Errors
+///
+/// Returns a [`ValueDefect`] if the integers do not form an [`OffsetTimestamp`], which includes
+/// [`ValueDefect::LocalDateOutOfRange`] for a local date before 0000-01-01.
+///
+/// Returns `ValueDefect::IntegerOutOfDomain` if an integer is outside its column's range.
 pub(crate) fn decode_instant(
     second: i64,
     nanosecond: i64,
     offset_seconds: i64,
-) -> Result<RecordedInstant, ValueDefect> {
+) -> Result<OffsetTimestamp, ValueDefect> {
     todo!()
 }

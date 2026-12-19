@@ -10,7 +10,8 @@ use std::num::NonZeroU64;
 use crate::classify::{OfficeDetectionVerdict, Provenance};
 use crate::profile::DetectionProfile;
 use crate::snapshot::{Inspection, InspectionFailure, Snapshot};
-use rollcall_core::time::{CalendarDate, RecordedInstant};
+use rollcall_core::calendar::CalendarDate;
+use rollcall_core::time::OffsetTimestamp;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObservationNumber(NonZeroU64);
@@ -34,7 +35,7 @@ pub enum Evidence {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewObservation {
-    at: RecordedInstant,
+    at: OffsetTimestamp,
     profile: DetectionProfile,
     evidence: Evidence,
 }
@@ -42,7 +43,7 @@ pub struct NewObservation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ObservationHeader {
     number: ObservationNumber,
-    at: RecordedInstant,
+    at: OffsetTimestamp,
     local_date: CalendarDate,
     verdict: OfficeDetectionVerdict,
 }
@@ -91,13 +92,18 @@ impl Evidence {
 }
 
 impl NewObservation {
+    /// Builds an observation from one `inspection` made at `at`, classified with `profile`.
+    ///
+    /// A failed inspection is kept as the observation's evidence, and its verdict is
+    /// [`OfficeDetectionVerdict::NotDetected`].
     #[must_use]
-    pub fn new(at: RecordedInstant, profile: DetectionProfile, inspection: Inspection) -> Self {
+    pub fn new(at: OffsetTimestamp, profile: DetectionProfile, inspection: Inspection) -> Self {
         todo!()
     }
 
+    /// Returns the captured timestamp, with its offset.
     #[must_use]
-    pub fn at(&self) -> RecordedInstant {
+    pub fn at(&self) -> OffsetTimestamp {
         self.at
     }
 
@@ -123,9 +129,14 @@ impl NewObservation {
 }
 
 impl ObservationHeader {
+    /// Builds a header from the stored attributes of one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LocalDateMismatch`] if `local_date` differs from `at.local_date()`.
     pub fn new(
         number: ObservationNumber,
-        at: RecordedInstant,
+        at: OffsetTimestamp,
         local_date: CalendarDate,
         verdict: OfficeDetectionVerdict,
     ) -> Result<Self, LocalDateMismatch> {
@@ -137,8 +148,9 @@ impl ObservationHeader {
         self.number
     }
 
+    /// Returns the captured timestamp, with its offset.
     #[must_use]
-    pub fn at(self) -> RecordedInstant {
+    pub fn at(self) -> OffsetTimestamp {
         self.at
     }
 
@@ -196,7 +208,7 @@ mod tests {
     #[test]
     #[ignore = "scaffold"]
     fn new_rejects_a_verdict_that_disagrees_with_the_evidence() {
-        let at = RecordedInstant::new(Timestamp::UNIX_EPOCH, Offset::UTC).unwrap();
+        let at = OffsetTimestamp::new(Timestamp::UNIX_EPOCH, Offset::UTC).unwrap();
         let number = ObservationNumber::new(1).unwrap();
         let header = ObservationHeader::new(
             number,
