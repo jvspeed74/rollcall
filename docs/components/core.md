@@ -1,13 +1,15 @@
 # Core
 
-Core (`crates/rollcall-core`) holds the civil-time vocabulary that every other crate shares: the date, the recorded instant, the date range, and the quarter. It is pure: it accepts values, returns values, and never touches the system clock, network, or disk. It depends on no other workspace crate.
+Core (`crates/rollcall-core`) holds the civil-time vocabulary that every other crate shares: the date, the offset timestamp, the date range, and the quarter. It is pure: it accepts values, returns values, and never touches the system clock, network, or disk. It depends on no other workspace crate.
 
 ---
 
 ## Module Architecture
 
-* **`time`**: Defines `CalendarDate`, `RecordedInstant`, `ClockReading`, and `local_date`, which derives the local date from an instant and its offset.
-* **`calendar`**: Defines the civil calendar only: `DateRange` and `Quarter`. Overrides and holidays are not part of it; they belong to declarations.
+* **`time`**: Holds the values that come from reading the clock.
+* **`calendar`**: Holds the civil calendar, from a single date to a quarter. Overrides and holidays are not part of it; they belong to declarations.
+
+`time` depends on `calendar`, never the reverse: a clock reading yields a date, and a date never turns back into an instant.
 
 `CalendarDate::is_weekend` lives here so that no other crate must call into `jiff` to classify a date as a weekday or a weekend date.
 
@@ -15,7 +17,7 @@ Core (`crates/rollcall-core`) holds the civil-time vocabulary that every other c
 
 ## Local Date Determination
 
-`local_date` is the single rule that turns a captured instant and its offset into a date. Every crate that needs a local date delegates to it, so two crates cannot derive different dates from the same instant and offset.
+`OffsetTimestamp::local_date` is the single rule that turns a captured instant and its offset into a date. Every crate that needs a local date delegates to it, so two crates cannot derive different dates from the same instant and offset.
 
 > **Date Range Constraint:** The [time model](../technical-proposal.md#8-time-model) restricts dates to years `0000` through `9999` because persistence sorts dates lexicographically as `YYYY-MM-DD` strings, which only preserves chronological order for four-digit years.
 

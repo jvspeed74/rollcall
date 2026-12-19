@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
+use rollcall_core::calendar::ParseDateError;
+use rollcall_core::time::LocalDateOutOfRange;
 use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
@@ -233,7 +234,7 @@ pub enum ValueDefect {
     #[error("the stored text is not UTF-8")]
     NotUtf8,
     #[error(transparent)]
-    Date(#[from] InvalidDate),
+    Date(#[from] ParseDateError),
     #[error("`{0}` is outside the domain of its column")]
     TextOutOfDomain(String),
     #[error(transparent)]
@@ -241,7 +242,7 @@ pub enum ValueDefect {
     #[error(transparent)]
     LocalDate(#[from] LocalDateMismatch),
     #[error(transparent)]
-    Instant(#[from] LocalDateOutOfRange),
+    LocalDateOutOfRange(#[from] LocalDateOutOfRange),
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]

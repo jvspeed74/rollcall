@@ -3,13 +3,14 @@ use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
-use rollcall_core::calendar::{InvalidQuarter, InvertedRange};
-use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
+use rollcall_core::calendar::{InvertedRange, ParseDateError, ParseQuarterError};
+use rollcall_core::time::LocalDateOutOfRange;
 use rollcall_declarations::InvertedBounds;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
 
+/// Why [`Clock::capture`](crate::Clock::capture) returned no reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
@@ -18,12 +19,13 @@ pub enum ClockError {
     LocalDateOutOfRange(#[from] LocalDateOutOfRange),
 }
 
+/// Why a value supplied with the invocation was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
-    InvalidDate(#[from] InvalidDate),
+    ParseDateError(#[from] ParseDateError),
     #[error(transparent)]
-    InvalidQuarter(#[from] InvalidQuarter),
+    ParseQuarterError(#[from] ParseQuarterError),
     #[error(transparent)]
     InvertedRange(#[from] InvertedRange),
     #[error(transparent)]

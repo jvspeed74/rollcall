@@ -1,7 +1,6 @@
 #![expect(
     unused_variables,
     dead_code,
-    clippy::missing_errors_doc,
     clippy::needless_pass_by_value,
     reason = "scaffold"
 )]
@@ -12,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use rollcall_backup::BackupSequenceNumber;
 use rollcall_config::paths::BackupDirectory;
-use rollcall_core::time::RecordedInstant;
+use rollcall_core::time::OffsetTimestamp;
 
 use crate::error::{BackupError, CopyFailure, UnconfirmedArtifact};
 use crate::store::Store;
@@ -66,20 +65,48 @@ struct SystemSteps;
 impl BackupSteps for SystemSteps {}
 
 impl Store {
+    /// Copies the store into a new backup artifact in `destination`, and closes the store.
+    ///
+    /// The next backup sequence number is reserved durably before the file is created. The store
+    /// never issues that number again, even if the backup fails, unless the user restores an
+    /// earlier artifact over it. [`artifact_file_name`](rollcall_backup::artifact_file_name) names
+    /// the file from the number and `at`, and an existing file is never overwritten. A completed
+    /// artifact opens without the store's companion files and has passed the database engine's full
+    /// integrity check.
+    ///
+    /// # Errors
+    ///
+    /// Each [`BackupError`] variant tells what is left at the destination:
+    ///
+    /// - [`ReservationNotConfirmed`](BackupError::ReservationNotConfirmed) and
+    ///   [`SequenceExhausted`](BackupError::SequenceExhausted): no file was created.
+    /// - [`DestinationExists`](BackupError::DestinationExists): the existing file is untouched.
+    /// - [`CreateFailed`](BackupError::CreateFailed): no file was created, for example because
+    ///   `destination` does not exist.
+    /// - [`CopyFailed`](BackupError::CopyFailed): the copy or its integrity check failed, and the
+    ///   file was removed.
+    /// - [`CopyAndRemovalFailed`](BackupError::CopyAndRemovalFailed): the copy and then the removal
+    ///   failed, so the file remains.
+    /// - [`ArtifactUnconfirmed`](BackupError::ArtifactUnconfirmed): the file was not confirmed to
+    ///   be the one this call created, so it is left in place.
+    /// - [`StoreNotClosed`](BackupError::StoreNotClosed): the copy is complete and left in place,
+    ///   but the store did not close.
     pub fn backup(
         self,
         destination: &BackupDirectory,
-        at: RecordedInstant,
+        at: OffsetTimestamp,
     ) -> Result<BackupArtifact, BackupError> {
         backup_with(self, &mut SystemSteps, destination, at)
     }
 }
 
+/// Runs [`Store::backup`] with its individual steps supplied by `steps`, so that a test can make
+/// any one of them fail.
 pub(crate) fn backup_with<S: BackupSteps>(
     store: Store,
     steps: &mut S,
     destination: &BackupDirectory,
-    at: RecordedInstant,
+    at: OffsetTimestamp,
 ) -> Result<BackupArtifact, BackupError> {
     todo!()
 }

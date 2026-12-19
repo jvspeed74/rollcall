@@ -1,7 +1,7 @@
 #![expect(unused_variables, reason = "scaffold")]
 
 use crate::policy::DailyThreshold;
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::CalendarDate;
 use rollcall_detection::observation::ObservationHeader;
 
 /// The number of observations on one date, and how many of them have an office-detected verdict.

@@ -20,7 +20,7 @@ permanent. Three further constraints apply:
   ([§14](../technical-proposal.md#14-failure-handling-principles) item 5).
 * Only network inspection may use `unsafe` code ([§12.1](../technical-proposal.md#121-components)).
 
-The core's record types use jiff: `RecordedInstant` holds a `jiff::Timestamp` and a `jiff::tz::Offset`, and dates are
+The core's record types use jiff: `OffsetTimestamp` holds a `jiff::Timestamp` and a `jiff::tz::Offset`, and dates are
 `CalendarDate`, a range-checked `jiff::civil::Date`. Two jiff functions depart from §2.3:
 
 * `TimeZone::system()` falls back to `Etc/Unknown` when it cannot determine the timezone;
@@ -49,7 +49,7 @@ tag.
 | A failed timezone read is reported, not a panic or UTC   | Met: `try_system()` returns an error, which becomes `ClockError::UnresolvableTimezone` (source)                         | **Not met:** `Local::now()` calls `offset_from_utc_datetime(..).unwrap()`, which panics when the Windows call fails (source) | **Not met**                                                       |
 | The timezone name is available to diagnose ([§5.1](../technical-proposal.md#51-evidence)) | Met: an IANA name, mapped from the Windows identifier through CLDR `windowsZones` (documentation) | Not met: `Local` exposes only a `FixedOffset` (source)                                                              | Not met                                                           |
 | Offset rules come from Windows                           | Partly: jiff selects the zone from the Windows identifier and applies the rules of its embedded tz database (documentation) | Met: Windows rules for each year from 2004, chosen by the UTC year, which chrono's own comment calls "technically wrong" (source) | Met                                                               |
-| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `RecordedInstant`, `civil::Date`, the stored form of an instant, and the stored local date change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
+| The core's types and the store design stay as written    | Met                                                                                                                     | **Not met:** `OffsetTimestamp`, `civil::Date`, the stored form of an instant, and the stored local date change | Met, with a conversion from `FixedOffset` to `jiff::tz::Offset`   |
 | No `unsafe` code outside network inspection              | Met                                                                                                                     | Met                                                                                                                 | Met                                                               |
 | Time libraries in the build                              | 1                                                                                                                       | 1                                                                                                                   | 2                                                                 |
 

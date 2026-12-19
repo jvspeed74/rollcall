@@ -651,8 +651,8 @@ The captured instants of observations need not increase in ingestion order: a ti
 back, and concurrent samples can be stored in an order different from the order of their captured instants, because each
 sample captures its instant before it opens the store ([Section 10.2](#102-order-of-work)). Rollcall never alters or discards an observation
 for this reason. Daily history instead reports, for each date, the observation numbers of its timestamp regressions.
-Comparison uses captured instants, never local clock readings, so a change of offset, such as the repeated local hour at
-the end of daylight-saving time, does not by itself produce a timestamp regression. Because timestamp regressions are
+Comparison uses captured instants, never local wall-clock times, so a change of offset, such as the repeated local hour
+at the end of daylight-saving time, does not by itself produce a timestamp regression. Because timestamp regressions are
 defined within one local date, a backward clock movement across midnight that places an observation on an earlier local
 date is reported only when that earlier date already holds an observation with a later captured instant; its position
 relative to the observations of the later date is not reported.

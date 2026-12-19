@@ -3,27 +3,36 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::calendar::DateRange;
-use crate::time::CalendarDate;
+use crate::calendar::{CalendarDate, DateRange};
 
+/// One of the four calendar quarters of a year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuarterNumber {
+    /// January through March.
     First,
+    /// April through June.
     Second,
+    /// July through September.
     Third,
+    /// October through December.
     Fourth,
 }
 
+/// The text that failed to parse as a [`Quarter`], held unmodified.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
     "`{0}` is not a quarter of the form Q<n>::<YYYY>, written with ASCII digits, such as Q3::2026"
 )]
-pub struct InvalidQuarter(pub String);
+pub struct ParseQuarterError(pub String);
 
+/// A year that [`Quarter::new`] rejected because it is outside 0 to 9999.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the year {0} is outside 0000 to 9999")]
 pub struct YearOutOfRange(pub i16);
 
+/// One calendar quarter of a year from 0000 to 9999.
+///
+/// Quarters order chronologically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Quarter {
     year: i16,
@@ -41,11 +50,6 @@ impl Quarter {
     }
 
     #[must_use]
-    pub fn containing(date: CalendarDate) -> Self {
-        todo!()
-    }
-
-    #[must_use]
     pub fn year(self) -> i16 {
         self.year
     }
@@ -55,23 +59,30 @@ impl Quarter {
         self.number
     }
 
+    /// Returns the first date of the quarter.
     #[must_use]
     pub fn first(self) -> CalendarDate {
         todo!()
     }
 
+    /// Returns the last date of the quarter.
     #[must_use]
     pub fn last(self) -> CalendarDate {
         todo!()
     }
 
+    /// Returns the dates of the quarter, from [`first`](Self::first) through [`last`](Self::last).
     #[must_use]
     pub fn range(self) -> DateRange {
         todo!()
     }
 
+    /// Returns the number of dates in the quarter that are on or after `date`.
+    ///
+    /// `date` counts if it is in the quarter. If `date` is before the quarter, every date in the
+    /// quarter counts, and if `date` is after the quarter, the result is 0.
     #[must_use]
-    pub fn days_left(self, today: CalendarDate) -> u8 {
+    pub fn days_on_or_after(self, date: CalendarDate) -> u8 {
         todo!()
     }
 }
@@ -81,9 +92,9 @@ impl Quarter {
 /// `n` is one digit from 1 to 4, and the year is exactly four ASCII digits, from `0000` to
 /// `9999`. The `Q` is uppercase, and no sign, space, or other text is accepted.
 ///
-/// On failure, the [`InvalidQuarter`] holds `text` unmodified.
+/// On failure, the [`ParseQuarterError`] holds `text` unmodified.
 impl FromStr for Quarter {
-    type Err = InvalidQuarter;
+    type Err = ParseQuarterError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         todo!()
@@ -100,7 +111,6 @@ impl fmt::Display for Quarter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jiff::civil::date;
 
     use QuarterNumber::{First, Fourth, Second, Third};
 
@@ -121,13 +131,6 @@ mod tests {
                 "year {year}"
             );
         }
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn new_agrees_with_containing() {
-        let first_day = CalendarDate::try_from(date(2026, 7, 1)).unwrap();
-        assert_eq!(quarter(2026, Third), Quarter::containing(first_day));
     }
 
     #[test]
@@ -165,7 +168,7 @@ mod tests {
         ] {
             assert_eq!(
                 text.parse::<Quarter>(),
-                Err(InvalidQuarter(text.to_owned())),
+                Err(ParseQuarterError(text.to_owned())),
                 "input {text:?}"
             );
         }
