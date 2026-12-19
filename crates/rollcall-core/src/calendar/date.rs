@@ -22,7 +22,7 @@ pub struct DateOutOfRange(pub Date);
 /// The text that failed to parse as a [`CalendarDate`], held unmodified.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("`{0}` is not an existing date of the form YYYY-MM-DD, written with ASCII digits")]
-pub struct InvalidDate(pub String);
+pub struct ParseDateError(pub String);
 
 /// Accepts a `Date` from 0000-01-01 onward; an earlier one is returned in [`DateOutOfRange`].
 impl TryFrom<Date> for CalendarDate {
@@ -60,16 +60,16 @@ impl CalendarDate {
 /// exactly two ASCII digits each. The date must exist, and no sign, space, time, or time zone is
 /// accepted.
 ///
-/// On failure, the [`InvalidDate`] holds `text` unmodified.
+/// On failure, the [`ParseDateError`] holds `text` unmodified.
 impl FromStr for CalendarDate {
-    type Err = InvalidDate;
+    type Err = ParseDateError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Some(text)
             .filter(|text| has_date_shape(text))
             .and_then(|text| text.parse::<Date>().ok())
             .and_then(|date| Self::try_from(date).ok())
-            .ok_or_else(|| InvalidDate(text.to_owned()))
+            .ok_or_else(|| ParseDateError(text.to_owned()))
     }
 }
 
@@ -142,7 +142,7 @@ mod tests {
         ] {
             assert_eq!(
                 text.parse::<CalendarDate>(),
-                Err(InvalidDate(text.to_owned())),
+                Err(ParseDateError(text.to_owned())),
                 "input {text:?}"
             );
         }

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
-use rollcall_core::calendar::{InvalidDate, InvalidQuarter, InvertedRange};
+use rollcall_core::calendar::{InvertedRange, ParseDateError, ParseQuarterError};
 use rollcall_core::time::LocalDateOutOfRange;
 use rollcall_declarations::InvertedBounds;
 use rollcall_detection::observation::ObservationNumber;
@@ -21,9 +21,9 @@ pub enum ClockError {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
-    InvalidDate(#[from] InvalidDate),
+    ParseDateError(#[from] ParseDateError),
     #[error(transparent)]
-    InvalidQuarter(#[from] InvalidQuarter),
+    ParseQuarterError(#[from] ParseQuarterError),
     #[error(transparent)]
     InvertedRange(#[from] InvertedRange),
     #[error(transparent)]

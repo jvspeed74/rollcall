@@ -3,8 +3,8 @@
 mod date;
 mod quarter;
 
-pub use date::{CalendarDate, DateOutOfRange, InvalidDate};
-pub use quarter::{InvalidQuarter, Quarter, QuarterNumber, YearOutOfRange};
+pub use date::{CalendarDate, DateOutOfRange, ParseDateError};
+pub use quarter::{ParseQuarterError, Quarter, QuarterNumber, YearOutOfRange};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRange {

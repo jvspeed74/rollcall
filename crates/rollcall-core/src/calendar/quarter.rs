@@ -17,7 +17,7 @@ pub enum QuarterNumber {
 #[error(
     "`{0}` is not a quarter of the form Q<n>::<YYYY>, written with ASCII digits, such as Q3::2026"
 )]
-pub struct InvalidQuarter(pub String);
+pub struct ParseQuarterError(pub String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the year {0} is outside 0000 to 9999")]
@@ -80,9 +80,9 @@ impl Quarter {
 /// `n` is one digit from 1 to 4, and the year is exactly four ASCII digits, from `0000` to
 /// `9999`. The `Q` is uppercase, and no sign, space, or other text is accepted.
 ///
-/// On failure, the [`InvalidQuarter`] holds `text` unmodified.
+/// On failure, the [`ParseQuarterError`] holds `text` unmodified.
 impl FromStr for Quarter {
-    type Err = InvalidQuarter;
+    type Err = ParseQuarterError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         todo!()
@@ -164,7 +164,7 @@ mod tests {
         ] {
             assert_eq!(
                 text.parse::<Quarter>(),
-                Err(InvalidQuarter(text.to_owned())),
+                Err(ParseQuarterError(text.to_owned())),
                 "input {text:?}"
             );
         }
