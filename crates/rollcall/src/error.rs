@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
 use rollcall_core::calendar::{InvalidQuarter, InvertedRange};
-use rollcall_core::time::{InstantOutOfRange, InvalidDate};
+use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
 use rollcall_declarations::InvertedBounds;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
@@ -15,7 +15,7 @@ pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
     UnresolvableTimezone,
     #[error(transparent)]
-    InstantOutOfRange(#[from] InstantOutOfRange),
+    LocalDateOutOfRange(#[from] LocalDateOutOfRange),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
