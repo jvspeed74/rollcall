@@ -40,11 +40,6 @@ impl Quarter {
     }
 
     #[must_use]
-    pub fn containing(date: CalendarDate) -> Self {
-        todo!()
-    }
-
-    #[must_use]
     pub fn year(self) -> i16 {
         self.year
     }
@@ -99,7 +94,6 @@ impl fmt::Display for Quarter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jiff::civil::date;
 
     use QuarterNumber::{First, Fourth, Second, Third};
 
@@ -120,13 +114,6 @@ mod tests {
                 "year {year}"
             );
         }
-    }
-
-    #[test]
-    #[ignore = "scaffold"]
-    fn new_agrees_with_containing() {
-        let first_day = CalendarDate::try_from(date(2026, 7, 1)).unwrap();
-        assert_eq!(quarter(2026, Third), Quarter::containing(first_day));
     }
 
     #[test]

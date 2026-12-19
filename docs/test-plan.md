@@ -203,7 +203,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 
 - `effective_attendance_all_27_combinations`: 14 office, 13 remote. Holidays: Wednesday 2026-12-09 and Saturday
   2026-12-12.
-- `quarter_containing_boundaries`: 2026-03-31 is in Q1 and 2026-04-01 in Q2.
+- `quarter_boundaries`: 2026-03-31 is in Q1 and 2026-04-01 in Q2.
 - `quarters_0000_to_9999`: first day, last day, and length of all 40,000, each next to the following one. The leap rule
   is written in the test.
 - Days left, from 2026-12-11: 2026-Q4 gives 21, 2027-Q1 gives 90, 2026-Q3 gives 0.

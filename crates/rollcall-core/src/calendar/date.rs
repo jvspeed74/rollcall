@@ -3,6 +3,8 @@ use std::str::FromStr;
 
 use jiff::civil::{Date, Weekday};
 
+use crate::calendar::Quarter;
+
 /// A Gregorian calendar date from 0000-01-01 through 9999-12-31.
 ///
 /// The range keeps the year at four digits, so the `YYYY-MM-DD` strings that [`fmt::Display`]
@@ -43,6 +45,11 @@ impl CalendarDate {
 
     pub(crate) fn from_date_in_range(date: Date) -> Self {
         Self(date)
+    }
+
+    #[must_use]
+    pub fn quarter(self) -> Quarter {
+        todo!()
     }
 
     #[must_use]
@@ -96,6 +103,7 @@ impl fmt::Display for CalendarDate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::calendar::QuarterNumber::{First, Fourth, Third};
     use jiff::civil::date;
 
     fn day(year: i16, month: i8, day: i8) -> CalendarDate {
@@ -206,5 +214,26 @@ mod tests {
                 "December {day_of_month}"
             );
         }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn quarter_agrees_with_new() {
+        assert_eq!(
+            day(2026, 7, 1).quarter(),
+            Quarter::new(2026, Third).unwrap()
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn quarter_is_total_at_min_and_max() {
+        assert_eq!(CalendarDate::MIN.quarter(), Quarter::new(0, First).unwrap());
+        assert_eq!(
+            CalendarDate::MAX.quarter(),
+            Quarter::new(9999, Fourth).unwrap()
+        );
+        assert_eq!(CalendarDate::MIN.quarter().first(), CalendarDate::MIN);
+        assert_eq!(CalendarDate::MAX.quarter().last(), CalendarDate::MAX);
     }
 }
