@@ -1,10 +1,10 @@
 #![expect(unused_variables, clippy::missing_errors_doc, reason = "scaffold")]
 
+mod date;
 mod quarter;
 
+pub use date::{CalendarDate, DateOutOfRange, InvalidDate};
 pub use quarter::{InvalidQuarter, Quarter, QuarterNumber, YearOutOfRange};
-
-use crate::time::CalendarDate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRange {

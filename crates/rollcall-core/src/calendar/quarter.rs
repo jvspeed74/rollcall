@@ -3,8 +3,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use crate::calendar::DateRange;
-use crate::time::CalendarDate;
+use crate::calendar::{CalendarDate, DateRange};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum QuarterNumber {

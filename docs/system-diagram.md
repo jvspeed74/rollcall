@@ -124,8 +124,8 @@ graph TB
     end
 
     subgraph Core["Core — rollcall-core"]
-        TIME["time<br/>CalendarDate · RecordedInstant<br/>ClockReading · local_date"]
-        CAL["calendar<br/>DateRange · Quarter"]
+        TIME["time<br/>RecordedInstant<br/>ClockReading · local_date"]
+        CAL["calendar<br/>CalendarDate · DateRange · Quarter"]
     end
 
     MAIN -->|"args, HostEnvironment"| RUN

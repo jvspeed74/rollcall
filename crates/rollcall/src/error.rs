@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
 use rollcall_config::paths::DirectoryError;
-use rollcall_core::calendar::{InvalidQuarter, InvertedRange};
-use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
+use rollcall_core::calendar::{InvalidDate, InvalidQuarter, InvertedRange};
+use rollcall_core::time::LocalDateOutOfRange;
 use rollcall_declarations::InvertedBounds;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;

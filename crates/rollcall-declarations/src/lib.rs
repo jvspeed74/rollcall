@@ -5,8 +5,7 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::calendar::DateRange;
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::{CalendarDate, DateRange};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideReason(String);

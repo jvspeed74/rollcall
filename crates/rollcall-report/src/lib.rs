@@ -13,8 +13,8 @@ use rollcall_attendance::policy::{DailyThreshold, QuarterlyQuota, ReportingPolic
 use rollcall_attendance::qualification::{DailyQualification, DayCounts};
 use rollcall_attendance::view::RecordView;
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::calendar::Quarter;
-use rollcall_core::time::{CalendarDate, ClockReading};
+use rollcall_core::calendar::{CalendarDate, Quarter};
+use rollcall_core::time::ClockReading;
 use rollcall_declarations::{HolidayStatus, ManualOverride};
 use rollcall_detection::classify::{
     AdapterTrace, Classification, OfficeDetectionVerdict, Provenance,

@@ -9,8 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rollcall_attendance::view::RecordView;
-use rollcall_core::calendar::DateRange;
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::{CalendarDate, DateRange};
 use rollcall_declarations::{ManualOverride, OverrideBounds};
 use rollcall_detection::observation::ObservationHeader;
 use rusqlite::{Row, Transaction};

@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use rollcall_attendance::qualification::DayCounts;
-use rollcall_core::time::CalendarDate;
+use rollcall_core::calendar::CalendarDate;
 use rollcall_detection::observation::{
     NewObservation, ObservationHeader, ObservationNumber, StoredObservation,
 };

@@ -10,7 +10,8 @@ use std::num::NonZeroU64;
 use crate::classify::{OfficeDetectionVerdict, Provenance};
 use crate::profile::DetectionProfile;
 use crate::snapshot::{Inspection, InspectionFailure, Snapshot};
-use rollcall_core::time::{CalendarDate, RecordedInstant};
+use rollcall_core::calendar::CalendarDate;
+use rollcall_core::time::RecordedInstant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObservationNumber(NonZeroU64);

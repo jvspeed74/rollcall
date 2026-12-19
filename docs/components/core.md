@@ -6,8 +6,10 @@ Core (`crates/rollcall-core`) holds the civil-time vocabulary that every other c
 
 ## Module Architecture
 
-* **`time`**: Defines `CalendarDate`, `RecordedInstant`, `ClockReading`, and `local_date`, which derives the local date from an instant and its offset.
-* **`calendar`**: Defines the civil calendar only: `DateRange` and `Quarter`. Overrides and holidays are not part of it; they belong to declarations.
+* **`time`**: Holds the values that come from reading the clock.
+* **`calendar`**: Holds the civil calendar, from a single date to a quarter. Overrides and holidays are not part of it; they belong to declarations.
+
+`time` depends on `calendar`, never the reverse: a clock reading yields a date, and a date never turns back into an instant.
 
 `CalendarDate::is_weekend` lives here so that no other crate must call into `jiff` to classify a date as a weekday or a weekend date.
 

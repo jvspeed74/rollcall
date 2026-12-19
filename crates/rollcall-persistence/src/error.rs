@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
+use rollcall_core::calendar::InvalidDate;
+use rollcall_core::time::LocalDateOutOfRange;
 use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
