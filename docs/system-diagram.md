@@ -124,7 +124,7 @@ graph TB
     end
 
     subgraph Core["Core — rollcall-core"]
-        TIME["time<br/>RecordedInstant<br/>ClockReading · local_date"]
+        TIME["time<br/>RecordedInstant<br/>ClockReading"]
         CAL["calendar<br/>CalendarDate · DateRange · Quarter"]
     end
 

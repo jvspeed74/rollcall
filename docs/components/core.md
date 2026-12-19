@@ -17,7 +17,7 @@ Core (`crates/rollcall-core`) holds the civil-time vocabulary that every other c
 
 ## Local Date Determination
 
-`local_date` is the single rule that turns a captured instant and its offset into a date. Every crate that needs a local date delegates to it, so two crates cannot derive different dates from the same instant and offset.
+`RecordedInstant::local_date` is the single rule that turns a captured instant and its offset into a date. Every crate that needs a local date delegates to it, so two crates cannot derive different dates from the same instant and offset.
 
 > **Date Range Constraint:** The [time model](../technical-proposal.md#8-time-model) restricts dates to years `0000` through `9999` because persistence sorts dates lexicographically as `YYYY-MM-DD` strings, which only preserves chronological order for four-digit years.
 
