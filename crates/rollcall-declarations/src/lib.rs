@@ -28,15 +28,15 @@ pub struct ManualOverride {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OverrideBounds {
-    from: Option<CalendarDate>,
-    to: Option<CalendarDate>,
+    lower: Option<CalendarDate>,
+    upper: Option<CalendarDate>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("the range from {from} to {to} is inverted")]
+#[error("the range from {lower} to {upper} is inverted")]
 pub struct InvertedBounds {
-    pub from: CalendarDate,
-    pub to: CalendarDate,
+    pub lower: CalendarDate,
+    pub upper: CalendarDate,
 }
 
 // FIXME: The crate has no type for a declared holiday. A holiday is a bare `CalendarDate`, held by
@@ -85,20 +85,20 @@ impl ManualOverride {
 
 impl OverrideBounds {
     pub fn new(
-        from: Option<CalendarDate>,
-        to: Option<CalendarDate>,
+        lower: Option<CalendarDate>,
+        upper: Option<CalendarDate>,
     ) -> Result<Self, InvertedBounds> {
         todo!()
     }
 
     #[must_use]
     pub fn lower(self) -> Option<CalendarDate> {
-        self.from
+        self.lower
     }
 
     #[must_use]
     pub fn upper(self) -> Option<CalendarDate> {
-        self.to
+        self.upper
     }
 
     #[must_use]
