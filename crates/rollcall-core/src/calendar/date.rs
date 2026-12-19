@@ -30,7 +30,7 @@ impl TryFrom<Date> for CalendarDate {
 
     fn try_from(date: Date) -> Result<Self, Self::Error> {
         // `Date` ends at 9999-12-31, so only the lower bound can be crossed.
-        if date.year() < 0 {
+        if date < Self::MIN.0 {
             return Err(DateOutOfRange(date));
         }
         Ok(Self(date))
@@ -38,6 +38,9 @@ impl TryFrom<Date> for CalendarDate {
 }
 
 impl CalendarDate {
+    pub const MIN: Self = Self(Date::constant(0, 1, 1));
+    pub const MAX: Self = Self(Date::constant(9999, 12, 31));
+
     pub(crate) fn from_date_in_range(date: Date) -> Self {
         Self(date)
     }
@@ -182,7 +185,7 @@ mod tests {
 
     #[test]
     fn try_from_needs_no_upper_bound_because_of_jiff_date_max() {
-        assert_eq!(Date::MAX, date(9999, 12, 31));
+        assert_eq!(Date::MAX, CalendarDate::MAX.get());
     }
 
     #[test]
