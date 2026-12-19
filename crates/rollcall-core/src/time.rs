@@ -2,9 +2,9 @@
 //!
 //! [`OffsetTimestamp`] pairs a timestamp with an offset, and its
 //! [`local_date`](OffsetTimestamp::local_date) is a [`CalendarDate`]. [`ClockReading`] adds an
-//! optional time zone name to that pair.
+//! optional timezone name to that pair.
 //!
-//! Nothing in this module reads the host clock or time zone: every value is built from arguments.
+//! Nothing in this module reads the host clock or timezone: every value is built from arguments.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -25,7 +25,7 @@ pub struct OffsetTimestamp {
     offset: Offset,
 }
 
-/// An [`OffsetTimestamp`] with an optional time zone name.
+/// An [`OffsetTimestamp`] with an optional timezone name.
 ///
 /// The name is stored as given: it can be empty, and it is not checked against the offset of
 /// [`at`](Self::at).
@@ -91,7 +91,7 @@ impl ClockReading {
         self.at
     }
 
-    /// Returns the time zone name, or `None` if the host supplied none.
+    /// Returns the timezone name, or `None` if the host supplied none.
     ///
     /// The name is an IANA identifier.
     #[must_use]

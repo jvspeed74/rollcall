@@ -163,7 +163,7 @@ from the timezone database built into Rollcall.
 **Offset.** The difference between local time and UTC that the timezone rules assign to the captured instant, to the
 second.
 
-**Time zone name.** The identifier of the timezone rules, when the host supplies one.
+**Timezone name.** The identifier of the timezone rules, when the host supplies one.
 
 **Local date.** The calendar date of a captured instant, evaluated at its offset.
 
@@ -465,7 +465,7 @@ Rollcall offers eleven operations in four groups.
 | Operation    | Behavior                                                                                                                                                                                                                                                                               | Result                                                                                                                                                                                                                                       |
 |--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Sample**   | Captures the instant, performs one inspection, classifies the snapshot with the current detection profile, and stores exactly one observation. When the inspection fails, it stores an observation with the inspection failure and an office-not-detected verdict, and then reports the failure. | The verdict, the local date, that date's office and total counts including the new observation, and the date's daily qualification.                                                                                                          |
-| **Diagnose** | Captures the instant, performs one inspection, and classifies the snapshot with the current detection profile. It never reads or writes the store.                                                                                                                                    | The time zone name and captured instant; every active adapter with its suffix candidates, IPv4 addresses, and whether it is excluded; for each candidate, whether it is admitted and whether it matches; and the verdict with its provenance. |
+| **Diagnose** | Captures the instant, performs one inspection, and classifies the snapshot with the current detection profile. It never reads or writes the store.                                                                                                                                     | The timezone name and captured instant; every active adapter with its suffix candidates, IPv4 addresses, and whether it is excluded; for each candidate, whether it is admitted and whether it matches; and the verdict with its provenance. |
 
 ### 5.2 Reports
 
@@ -672,8 +672,8 @@ invocation that captures an instant whose local date lies outside it fails.
 
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
 before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
-sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that
-supplies no time zone name is not a failure, provided its timezone rules yield an offset.
+sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that supplies no timezone
+name is not a failure, provided its timezone rules yield an offset.
 
 Results that depend on the current date, such as the number of days left in a quarter, use the invocation's local date.
 Each backup artifact is named with the captured instant, expressed in UTC to the whole second, and its backup sequence

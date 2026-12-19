@@ -14,7 +14,7 @@ use rollcall_persistence::{BackupError, StoreError};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]
-    UnresolvableTimeZone,
+    UnresolvableTimezone,
     #[error(transparent)]
     LocalDateOutOfRange(#[from] LocalDateOutOfRange),
 }
