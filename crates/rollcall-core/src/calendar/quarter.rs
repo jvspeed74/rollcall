@@ -65,7 +65,7 @@ impl Quarter {
     }
 
     #[must_use]
-    pub fn days_left(self, today: CalendarDate) -> u8 {
+    pub fn days_on_or_after(self, date: CalendarDate) -> u8 {
         todo!()
     }
 }
