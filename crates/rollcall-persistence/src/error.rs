@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use rollcall_backup::BackupSequenceNumber;
 use rollcall_core::calendar::ParseDateError;
-use rollcall_core::time::LocalDateOutOfRange;
+use rollcall_core::time::LocalDateOutOfRangeError;
 use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
@@ -242,7 +242,7 @@ pub enum ValueDefect {
     #[error(transparent)]
     LocalDate(#[from] LocalDateMismatch),
     #[error(transparent)]
-    LocalDateOutOfRange(#[from] LocalDateOutOfRange),
+    LocalDateOutOfRange(#[from] LocalDateOutOfRangeError),
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]
