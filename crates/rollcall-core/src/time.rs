@@ -31,7 +31,7 @@ pub struct OffsetTimestamp {
 /// instant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
-    instant: OffsetTimestamp,
+    at: OffsetTimestamp,
     tz_name: Option<String>,
 }
 
@@ -82,13 +82,13 @@ impl OffsetTimestamp {
 
 impl ClockReading {
     #[must_use]
-    pub fn new(instant: OffsetTimestamp, tz_name: Option<String>) -> Self {
-        Self { instant, tz_name }
+    pub fn new(at: OffsetTimestamp, tz_name: Option<String>) -> Self {
+        Self { at, tz_name }
     }
 
     #[must_use]
-    pub fn instant(&self) -> OffsetTimestamp {
-        self.instant
+    pub fn at(&self) -> OffsetTimestamp {
+        self.at
     }
 
     #[must_use]
