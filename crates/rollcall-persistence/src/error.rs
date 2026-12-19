@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rollcall_backup::BackupSequenceNumber;
-use rollcall_core::time::{InstantOutOfRange, InvalidDate};
+use rollcall_core::time::{InvalidDate, LocalDateOutOfRange};
 use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
@@ -241,7 +241,7 @@ pub enum ValueDefect {
     #[error(transparent)]
     LocalDate(#[from] LocalDateMismatch),
     #[error(transparent)]
-    Instant(#[from] InstantOutOfRange),
+    Instant(#[from] LocalDateOutOfRange),
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]
