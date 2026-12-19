@@ -112,7 +112,7 @@ impl Harness {
             environment,
             clock: FixedClock {
                 calls: Cell::new(0),
-                reading: Err(ClockError::UnresolvableTimeZone),
+                reading: Err(ClockError::UnresolvableTimezone),
             },
             network: FakeNetwork::default(),
         };

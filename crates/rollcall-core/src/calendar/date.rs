@@ -71,7 +71,7 @@ impl CalendarDate {
 /// Parses a date written `YYYY-MM-DD`, such as `2026-12-11`.
 ///
 /// The year is exactly four ASCII digits, from `0000` to `9999`, and the month and the day are
-/// exactly two ASCII digits each. The date must exist, and no sign, space, time, or time zone is
+/// exactly two ASCII digits each. The date must exist, and no sign, space, time, or timezone is
 /// accepted.
 ///
 /// On failure, the [`ParseDateError`] holds `text` unmodified.
