@@ -1,9 +1,4 @@
-#![expect(
-    unused_variables,
-    clippy::needless_pass_by_value,
-    clippy::missing_errors_doc,
-    reason = "scaffold"
-)]
+#![expect(unused_variables, clippy::missing_errors_doc, reason = "scaffold")]
 
 use std::fmt;
 use std::net::Ipv4Addr;
@@ -73,7 +68,7 @@ pub enum Inspection {
 impl OsText {
     #[must_use]
     pub fn new(units: Vec<u16>) -> Self {
-        todo!()
+        Self(units.into_boxed_slice())
     }
 
     #[must_use]
@@ -94,7 +89,7 @@ impl OsText {
 
 impl From<Vec<u16>> for OsText {
     fn from(units: Vec<u16>) -> Self {
-        todo!()
+        Self::new(units)
     }
 }
 
@@ -107,7 +102,7 @@ impl From<&str> for OsText {
 impl Snapshot {
     #[must_use]
     pub fn new(adapters: Vec<Adapter>) -> Self {
-        todo!()
+        Self { adapters }
     }
 
     #[must_use]
@@ -124,7 +119,12 @@ impl Adapter {
         candidates: Vec<SuffixCandidate>,
         ipv4: Vec<Ipv4Addr>,
     ) -> Self {
-        todo!()
+        Self {
+            name,
+            kind,
+            candidates,
+            ipv4,
+        }
     }
 
     #[must_use]
@@ -151,7 +151,7 @@ impl Adapter {
 impl SuffixCandidate {
     #[must_use]
     pub fn new(value: OsText, source: SuffixSource) -> Self {
-        todo!()
+        Self { value, source }
     }
 
     #[must_use]
@@ -168,7 +168,7 @@ impl SuffixCandidate {
 impl InspectionFailure {
     #[must_use]
     pub fn new(step: InspectionStep, os_error: Option<Win32ErrorCode>) -> Self {
-        todo!()
+        Self { step, os_error }
     }
 
     #[must_use]
@@ -213,7 +213,7 @@ impl TryFrom<String> for InspectionStep {
 
 impl Win32ErrorCode {
     pub fn new(code: u32) -> Result<Self, ZeroWin32ErrorCode> {
-        todo!()
+        NonZeroU32::new(code).ok_or(ZeroWin32ErrorCode).map(Self)
     }
 
     #[must_use]
@@ -226,6 +226,28 @@ impl TryFrom<u32> for Win32ErrorCode {
     type Error = ZeroWin32ErrorCode;
 
     fn try_from(code: u32) -> Result<Self, Self::Error> {
-        todo!()
+        Self::new(code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn win32_error_code_rejects_zero() {
+        assert_eq!(Win32ErrorCode::new(0), Err(ZeroWin32ErrorCode));
+        assert_eq!(Win32ErrorCode::try_from(0), Err(ZeroWin32ErrorCode));
+    }
+
+    #[test]
+    fn win32_error_code_keeps_nonzero_code() {
+        for code in [1, 5, u32::MAX] {
+            assert_eq!(Win32ErrorCode::new(code).map(Win32ErrorCode::get), Ok(code));
+            assert_eq!(
+                Win32ErrorCode::try_from(code).map(Win32ErrorCode::get),
+                Ok(code)
+            );
+        }
     }
 }
