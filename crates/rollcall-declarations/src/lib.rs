@@ -39,7 +39,7 @@ pub struct OverrideBounds {
 /// The two bounds that [`OverrideBounds::new`] rejected because `upper` is before `lower`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the range from {lower} to {upper} is inverted")]
-pub struct InvertedBounds {
+pub struct InvertedBoundsError {
     pub lower: CalendarDate,
     pub upper: CalendarDate,
 }
@@ -93,11 +93,11 @@ impl OverrideBounds {
     ///
     /// # Errors
     ///
-    /// Returns [`InvertedBounds`] if both dates are present and `upper` is before `lower`.
+    /// Returns [`InvertedBoundsError`] if both dates are present and `upper` is before `lower`.
     pub fn new(
         lower: Option<CalendarDate>,
         upper: Option<CalendarDate>,
-    ) -> Result<Self, InvertedBounds> {
+    ) -> Result<Self, InvertedBoundsError> {
         todo!()
     }
 

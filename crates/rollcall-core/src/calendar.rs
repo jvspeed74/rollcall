@@ -13,8 +13,8 @@
 mod date;
 mod quarter;
 
-pub use date::{CalendarDate, DateOutOfRange, ParseDateError};
-pub use quarter::{ParseQuarterError, Quarter, QuarterNumber, YearOutOfRange};
+pub use date::{CalendarDate, DateOutOfRangeError, ParseDateError};
+pub use quarter::{ParseQuarterError, Quarter, QuarterNumber, YearOutOfRangeError};
 
 /// A range of consecutive dates, from [`first`](Self::first) through [`last`](Self::last).
 ///
@@ -28,7 +28,7 @@ pub struct DateRange {
 /// The two dates that [`DateRange::new`] rejected because `last` is before `first`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the range from {first} to {last} is inverted")]
-pub struct InvertedRange {
+pub struct InvertedRangeError {
     pub first: CalendarDate,
     pub last: CalendarDate,
 }
@@ -40,8 +40,8 @@ impl DateRange {
     ///
     /// # Errors
     ///
-    /// Returns [`InvertedRange`] if `last` is before `first`.
-    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InvertedRange> {
+    /// Returns [`InvertedRangeError`] if `last` is before `first`.
+    pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InvertedRangeError> {
         todo!()
     }
 
