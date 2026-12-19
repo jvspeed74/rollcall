@@ -307,6 +307,20 @@ mod tests {
     }
 
     #[test]
+    fn recorded_instant_local_date_uses_the_recorded_offset() {
+        let timestamp = "2026-12-11T04:30:00Z".parse().unwrap();
+
+        for (recorded_offset, expected) in [
+            (offset(-5), day(2026, 12, 10)),
+            (offset(9), day(2026, 12, 11)),
+        ] {
+            let instant = RecordedInstant::new(timestamp, recorded_offset).unwrap();
+
+            assert_eq!(instant.local_date(), expected, "offset {recorded_offset}");
+        }
+    }
+
+    #[test]
     fn try_from_needs_no_upper_bound_because_of_jiff_date_max() {
         assert_eq!(Date::MAX, date(9999, 12, 31));
     }
