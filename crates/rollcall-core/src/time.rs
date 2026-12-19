@@ -32,7 +32,7 @@ pub struct OffsetTimestamp {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClockReading {
     at: OffsetTimestamp,
-    time_zone_name: Option<String>,
+    timezone_name: Option<String>,
 }
 
 /// A timestamp and offset whose local date is before 0000-01-01.
@@ -82,8 +82,8 @@ impl OffsetTimestamp {
 
 impl ClockReading {
     #[must_use]
-    pub fn new(at: OffsetTimestamp, time_zone_name: Option<String>) -> Self {
-        Self { at, time_zone_name }
+    pub fn new(at: OffsetTimestamp, timezone_name: Option<String>) -> Self {
+        Self { at, timezone_name }
     }
 
     /// Returns the timestamp read from the clock, with its offset.
@@ -96,8 +96,8 @@ impl ClockReading {
     ///
     /// The name is an IANA identifier.
     #[must_use]
-    pub fn time_zone_name(&self) -> Option<&str> {
-        self.time_zone_name.as_deref()
+    pub fn timezone_name(&self) -> Option<&str> {
+        self.timezone_name.as_deref()
     }
 }
 
