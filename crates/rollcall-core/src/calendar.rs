@@ -33,6 +33,15 @@ impl DateRange {
     pub fn last(self) -> CalendarDate {
         self.last
     }
+
+    pub fn days(self) -> impl Iterator<Item = CalendarDate> {
+        std::iter::from_fn(|| -> Option<CalendarDate> { todo!() })
+    }
+
+    #[must_use]
+    pub fn contains(self, date: CalendarDate) -> bool {
+        todo!()
+    }
 }
 
 #[cfg(test)]
@@ -49,5 +58,29 @@ mod tests {
     fn date_range_rejects_inverted() {
         assert!(DateRange::new(day(2026, 12, 11), day(2026, 12, 9)).is_err());
         assert!(DateRange::new(day(2026, 12, 9), day(2026, 12, 9)).is_ok());
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn days_yields_every_date_ascending_including_the_last_date() {
+        let range = DateRange::new(day(9999, 12, 29), CalendarDate::MAX).unwrap();
+
+        assert_eq!(
+            range.days().collect::<Vec<_>>(),
+            [day(9999, 12, 29), day(9999, 12, 30), CalendarDate::MAX]
+        );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn contains_includes_both_ends() {
+        let range = DateRange::new(day(2026, 12, 9), day(2026, 12, 11)).unwrap();
+
+        for inside in [day(2026, 12, 9), day(2026, 12, 11)] {
+            assert!(range.contains(inside), "{inside}");
+        }
+        for outside in [day(2026, 12, 8), day(2026, 12, 12)] {
+            assert!(!range.contains(outside), "{outside}");
+        }
     }
 }
