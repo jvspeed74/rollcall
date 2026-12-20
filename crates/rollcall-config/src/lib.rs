@@ -331,6 +331,20 @@ backup_directory = 'backup'
 
     #[test]
     #[ignore = "scaffold"]
+    fn parse_and_validate_reports_an_empty_exclusion_with_an_invalid_pattern() {
+        let text = with_line("patterns", r#"patterns = ["a..example"]"#)
+            .replace(r#"{ name = "VPN" }"#, r#"{ name = "" }"#);
+        let settings = violated_settings(&text);
+        for setting in ["detection.patterns", "detection.adapter_exclusions"] {
+            assert!(
+                settings.iter().any(|violated| is_within(violated, setting)),
+                "{setting}: {settings:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
     fn config_rejects_invalid_list_entries() {
         for (key, line) in [
             ("patterns", r#"patterns = ["a..example"]"#),
