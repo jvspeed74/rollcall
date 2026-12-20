@@ -5,13 +5,13 @@ use super::snapshot::{AdapterIndex, CandidateIndex};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Classification {
-    adapters: Vec<AdapterTrace>,
+    traces: Vec<AdapterTrace>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdapterTrace {
     excluded_by: Option<ExclusionIndex>,
-    candidates: Vec<CandidateTrace>,
+    candidate_traces: Vec<CandidateTrace>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,8 +50,8 @@ pub enum OfficeDetectionVerdict {
 
 impl Classification {
     #[must_use]
-    pub fn adapters(&self) -> &[AdapterTrace] {
-        &self.adapters
+    pub fn traces(&self) -> &[AdapterTrace] {
+        &self.traces
     }
 
     /// Returns the first match, or `None` if nothing matched.
@@ -80,8 +80,8 @@ impl AdapterTrace {
     }
 
     #[must_use]
-    pub fn candidates(&self) -> &[CandidateTrace] {
-        &self.candidates
+    pub fn candidate_traces(&self) -> &[CandidateTrace] {
+        &self.candidate_traces
     }
 }
 
