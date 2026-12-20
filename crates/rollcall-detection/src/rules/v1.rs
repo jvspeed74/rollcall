@@ -13,14 +13,26 @@ use crate::profile::{
 };
 use crate::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
-/// A DNS suffix in the form that [`matches()`] compares: a domain name, left after removing one
-/// trailing dot if the suffix has one.
+/// A DNS suffix in the form that [`matches`](Self::matches) compares: a domain name, left after
+/// removing one trailing dot if the suffix has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NormalizedSuffix(String);
 
 impl NormalizedSuffix {
+    /// Returns `suffix` normalized, or `None` if it can match no pattern.
+    ///
+    /// Such a suffix is empty, is not valid UTF-16, or is not a domain name once one trailing dot is
+    /// removed.
+    fn new(suffix: &OsText) -> Option<Self> {
+        todo!()
+    }
+
     pub(super) fn as_str(&self) -> &str {
         &self.0
+    }
+
+    fn matches(&self, pattern: &OfficePattern) -> bool {
+        todo!()
     }
 }
 
@@ -62,18 +74,6 @@ pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Opti
 
 /// Returns the index of the first pattern in `patterns` that matches `suffix`.
 pub(crate) fn pattern_match(patterns: &PatternList, suffix: &OsText) -> Option<PatternIndex> {
-    todo!()
-}
-
-/// Returns `suffix` as a [`NormalizedSuffix`], or `None` if it can match no pattern.
-///
-/// Such a suffix is empty, is not valid UTF-16, or is not a domain name once one trailing dot is
-/// removed.
-pub(crate) fn normalize_suffix(suffix: &OsText) -> Option<NormalizedSuffix> {
-    todo!()
-}
-
-pub(crate) fn matches(pattern: &OfficePattern, suffix: &NormalizedSuffix) -> bool {
     todo!()
 }
 
