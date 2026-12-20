@@ -37,9 +37,9 @@ The statements can be ported from the `constraints` command on the branch `probe
 - `schema_text_matches_constants_after_create_and_vacuum_into`
 - `connection_settings_are_applied`: foreign keys on, trusted schema off, defensive on, double-quoted strings off, WAL,
   `synchronous` 1.
-- `ddl_and_declarations_agree_on_reason_beginning_with_u0000` and `ddl_and_detection_agree_on_pattern_beginning_with_u0000`: blocked
-  until it is decided whether U+0000 is valid. The schema rejects text that begins with it, because SQLite's `length()`
-  stops at the first NUL. Declarations (for a reason) and Detection (for a pattern or an adapter exclusion) accept it.
+- `ddl_and_declarations_agree_on_reason_beginning_with_u0000`: blocked until it is decided whether U+0000 is valid in a
+  reason. The schema rejects a reason that begins with it, because SQLite's `length()` stops at the first NUL, and
+  Declarations accepts it.
 
 ### Opening
 
