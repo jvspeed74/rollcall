@@ -1,9 +1,17 @@
 #![expect(unused_variables, reason = "scaffold")]
 #![deny(clippy::wildcard_enum_match_arm)]
 
+//! The versions of the matching rules.
+//!
+//! A [`DetectionProfile`](super::profile::DetectionProfile) records one [`RulesVersion`] and is
+//! applied under it. [`RulesVersion::CURRENT`] is the version for a new profile. A version number
+//! that was stored converts back with `RulesVersion::try_from`, which returns
+//! [`UnknownRulesVersion`] for a number that names no version.
+
 pub(crate) mod v1;
 
-/// A version of the rules that decide which patterns are valid and what they match.
+/// A version of the *matching rules*, which decide which patterns are valid, what they match, which
+/// suffix sources are admitted, which adapters an exclusion skips, and the order of classification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RulesVersion {
     V1,
@@ -11,8 +19,10 @@ pub enum RulesVersion {
 
 /// The rules that one [`RulesVersion`] uses in each area of matching.
 ///
-/// A variant of an area is named for the version that introduced it. A later version names an
-/// earlier variant for each area whose rules it keeps.
+/// Each field's type is an enum whose variants are named for the version that introduced them. A
+/// later version that keeps an area's rules selects the earlier variant. The order of
+/// classification is also a matching rule, but no field here selects it:
+/// [`classify`](crate::classify::classify) holds it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ruleset {
     /// Pattern syntax, suffix normalization, and comparison.

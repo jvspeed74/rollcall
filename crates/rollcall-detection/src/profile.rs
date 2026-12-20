@@ -1,3 +1,10 @@
+//! The detection profile: the office patterns, the admission policy, and the version of the
+//! matching rules that applies them.
+//!
+//! [`DetectionProfile::parse`] turns [`DetectionSettings`] into a [`DetectionProfile`], or into
+//! [`ProfileErrors`]. An [`ExclusionText`] is checked earlier, when it is built, so a caller that
+//! reports every problem must collect each [`EmptyExclusionError`] itself.
+
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use super::rules::{ExclusionRules, PatternRules, RulesVersion, SourceRules, v1};
@@ -40,17 +47,20 @@ pub enum AdmittedSources {
     Both,
 }
 
-/// The text that an [`AdapterExclusion`] compares against. It is never empty, because empty text
-/// would exclude every adapter whose name or description is empty.
+/// The text that an [`AdapterExclusion`] compares with an adapter's name or description.
+///
+/// It is never empty, because empty text would exclude every adapter whose name or description is
+/// empty.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExclusionText(String);
 
-/// The error returned for an [`ExclusionText`] built from empty text.
+/// The error returned by [`ExclusionText::new`] for empty text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("an adapter exclusion has an empty text")]
 pub struct EmptyExclusionError;
 
-/// Excludes every adapter whose name, or description, is exactly the given text.
+/// A rule that excludes every adapter whose name or description, as the variant selects, is exactly
+/// the variant's text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterExclusion {
     Name(ExclusionText),
@@ -63,6 +73,8 @@ pub struct AdmissionPolicy {
     exclusions: Vec<AdapterExclusion>,
 }
 
+/// The office patterns, the admission policy, and the version of the matching rules under which
+/// both apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectionProfile {
     rules_version: RulesVersion,
@@ -78,6 +90,8 @@ pub struct DetectionSettings {
 }
 
 /// Why a text is not a valid [`OfficePattern`].
+///
+/// A text with several defects is reported with only one of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PatternDefect {
     #[error("the pattern is empty")]
@@ -90,6 +104,8 @@ pub enum PatternDefect {
     /// U+00A0, or U+3000.
     #[error("the pattern contains whitespace")]
     Whitespace,
+    /// The text contains `*` somewhere other than in a leading `*.`. The text `*` alone is such a
+    /// text.
     #[error("`*` is not a whole leftmost label")]
     MisplacedStar,
 }
@@ -186,8 +202,8 @@ impl PatternList {
         }
     }
 
-    /// Returns the patterns in the order [`classify`](crate::classify::classify) tries
-    /// them.
+    /// Returns the patterns in the order of [`DetectionSettings::patterns`], repeats included,
+    /// which is the order [`classify`](crate::classify::classify) tries them.
     #[must_use]
     pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
@@ -227,8 +243,11 @@ impl AdmissionPolicy {
 }
 
 impl DetectionProfile {
-    /// Validates `settings` into a profile whose patterns are checked, and later matched, under
-    /// `rules_version`.
+    /// Validates `settings` into a profile that uses `rules_version` of the matching rules.
+    ///
+    /// Patterns are checked under `rules_version`. The profile records the version, and its
+    /// patterns and admission policy are later applied under it. Exclusions are not checked here,
+    /// because each [`ExclusionText`] is checked when it is built.
     ///
     /// # Errors
     ///
@@ -282,8 +301,8 @@ impl DetectionProfile {
         }
     }
 
-    /// Returns the position of the exclusion that applies to `adapter`, or `None` if the adapter
-    /// is not excluded.
+    /// Returns the position in [`AdmissionPolicy::exclusions`] of an exclusion that applies to
+    /// `adapter`, or `None` if the adapter is not excluded.
     #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
         match self.rules_version.ruleset().exclusions {

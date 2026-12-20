@@ -1,10 +1,16 @@
 #![expect(unused_variables, reason = "scaffold")]
 #![expect(dead_code, reason = "scaffold")]
 
+//! The functions that version 1 of the matching rules introduces.
+//!
+//! Once a release stores observations under version 1, the behavior of these functions must not
+//! change, because a stored verdict is explained by them. Put a changed rule in a new version.
+
 use crate::profile::{AdmissionPolicy, OfficePattern, PatternDefect, PatternList};
 use crate::snapshot::{Adapter, OsText, SuffixSource};
 
-/// A DNS suffix in the form that [`matches()`] compares.
+/// A DNS suffix in the form that [`matches()`] compares: a domain name, left after removing one
+/// trailing dot if the suffix has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NormalizedSuffix(pub(super) String);
 
@@ -40,6 +46,10 @@ pub(crate) fn pattern_match(patterns: &PatternList, suffix: &OsText) -> Option<u
     todo!()
 }
 
+/// Returns `suffix` as a [`NormalizedSuffix`], or `None` if it can match no pattern.
+///
+/// Such a suffix is empty, is not valid UTF-16, or is not a domain name once one trailing dot is
+/// removed.
 pub(crate) fn normalize_suffix(suffix: &OsText) -> Option<NormalizedSuffix> {
     todo!()
 }
