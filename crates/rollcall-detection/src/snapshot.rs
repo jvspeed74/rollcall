@@ -1,17 +1,3 @@
-//! What one inspection of the host produces: a [`Snapshot`] of its network adapters, or an
-//! [`InspectionFailure`].
-//!
-//! An [`Inspection`] holds one or the other. A snapshot lists [`Adapter`] values, and each adapter
-//! lists the [`SuffixCandidate`] values that carry its *DNS suffixes*: the texts the operating
-//! system associates with the adapter for name resolution. A [`SuffixSource`] records the role in
-//! which the operating system reported each suffix. A failure names the [`InspectionStep`] that
-//! failed and may carry a [`Win32ErrorCode`].
-//!
-//! Text is held as [`OsText`], exactly as reported. The constructors of [`Snapshot`], [`Adapter`],
-//! [`SuffixCandidate`], and [`OsText`] check nothing: empty, repeated, and ill-formed values are
-//! kept as given, in the order given. [`InspectionStep`] and [`Win32ErrorCode`] reject input that
-//! is outside their accepted sets.
-
 use std::fmt;
 use std::net::Ipv4Addr;
 use std::num::NonZeroU32;
