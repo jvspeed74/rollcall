@@ -178,8 +178,8 @@ operating system reports its operational status as up.
 **Adapter name.** The name that the operating system shows the user for an adapter. It may be empty, and it need not
 be unique among the adapters of one host.
 
-**Adapter description.** The operating system's text describing an adapter's device. It may be empty, and it need not be
-unique among the adapters of one host.
+**Adapter description.** The text that the operating system shows for the device behind an adapter, such as
+`Microsoft Hyper-V Network Adapter #3`. It may be empty, and it need not be unique among the adapters of one host.
 
 **Domain name** and **label.** A domain name is a sequence of nonempty labels separated by single dots, such as
 `corp.example`, whose labels are `corp` and `example`. A label contains no character with the Unicode `White_Space`
