@@ -59,8 +59,11 @@ pub struct ExclusionText(String);
 #[error("an adapter exclusion has an empty text")]
 pub struct EmptyExclusionError;
 
-/// A rule that excludes every adapter whose name or description, as the variant selects, is exactly
-/// the variant's text.
+/// A rule that excludes every adapter whose name or description, as the variant selects, equals the
+/// variant's text as a whole.
+///
+/// The comparison treats the ASCII letters `A` through `Z` as equal to `a` through `z`, and every
+/// other character as equal only to itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterExclusion {
     Name(ExclusionText),
