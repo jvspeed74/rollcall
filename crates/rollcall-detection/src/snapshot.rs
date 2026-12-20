@@ -1,24 +1,55 @@
-#![expect(clippy::missing_errors_doc, reason = "scaffold")]
+//! What one inspection of the host produces: a [`Snapshot`] of its network adapters, or an
+//! [`InspectionFailure`].
+//!
+//! An [`Inspection`] holds one or the other. A snapshot lists [`Adapter`] values, and each adapter
+//! lists the [`SuffixCandidate`] values that carry its *DNS suffixes*: the texts the operating
+//! system associates with the adapter for name resolution. A [`SuffixSource`] records the role in
+//! which the operating system reported each suffix. A failure names the [`InspectionStep`] that
+//! failed and may carry a [`Win32ErrorCode`].
+//!
+//! Text is held as [`OsText`], exactly as reported. The constructors of [`Snapshot`], [`Adapter`],
+//! [`SuffixCandidate`], and [`OsText`] check nothing: empty, repeated, and ill-formed values are
+//! kept as given, in the order given. [`InspectionStep`] and [`Win32ErrorCode`] reject input that
+//! is outside their accepted sets.
 
 use std::fmt;
 use std::net::Ipv4Addr;
 use std::num::NonZeroU32;
 use std::str::FromStr;
 
+/// The role in which the operating system reports a DNS suffix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SuffixSource {
+    /// The adapter's single connection-specific domain name.
     Primary,
+    /// A domain that the operating system appends to unqualified names during name resolution.
     Search,
 }
 
+/// Text held as UTF-16 code units, exactly as given.
+///
+/// Text is *well formed* if every high surrogate (`0xD800..=0xDBFF`) is immediately followed by a
+/// low surrogate (`0xDC00..=0xDFFF`) and every low surrogate immediately follows a high surrogate;
+/// otherwise it is *ill formed*. An ill-formed value is retained, not repaired. Only well-formed
+/// text converts to a `String`, through [`to_utf8`](Self::to_utf8).
+///
+/// Equality and hashing compare the units, so two ill-formed values that differ in an unpaired
+/// surrogate are distinct.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct OsText(Box<[u16]>);
 
+/// The adapters that one inspection read from the host, in the order the operating system reported
+/// them.
+///
+/// Each adapter was *active*, meaning its operational status was up, when read. A snapshot can hold
+/// no adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
     adapters: Vec<Adapter>,
 }
 
+/// One network adapter with the DNS suffixes and IPv4 addresses that the operating system
+/// associates with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adapter {
     name: OsText,
@@ -27,38 +58,66 @@ pub struct Adapter {
     ipv4: Vec<Ipv4Addr>,
 }
 
+/// One DNS suffix reported for one adapter, with the [`SuffixSource`] in which it was reported.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SuffixCandidate {
     value: OsText,
     source: SuffixSource,
 }
 
+/// An inspection that did not complete: the step that failed and, when the operating system
+/// supplied one, its error code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InspectionFailure {
     step: InspectionStep,
     os_error: Option<Win32ErrorCode>,
 }
 
+/// The name of an inspection step, such as `get_adapters_addresses`.
+///
+/// A name is 1 to 64 bytes long, and every byte is one of `a-z`, `0-9`, `_`, `.`, or `-`. Build
+/// one with [`FromStr`] or [`TryFrom<String>`]; both return [`InvalidInspectionStep`] for a text
+/// outside that set.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InspectionStep(String);
 
+/// The reason a text is not a valid [`InspectionStep`].
+///
+/// Conversion checks the length before the bytes, so a text longer than 64 bytes yields
+/// [`TooLong`](Self::TooLong) even if it also holds a byte outside the accepted set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidInspectionStep {
     #[error("an inspection step is empty")]
     Empty,
-    #[error("an inspection step of {length} bytes exceeds 64 bytes")]
+    /// `length` is the text's length in bytes.
+    #[error(
+        "an inspection step of {length} bytes exceeds {max} bytes",
+        max = InspectionStep::MAX_LENGTH
+    )]
     TooLong { length: usize },
+    /// `index` is the position in bytes, counted from 0, of the first byte outside the accepted
+    /// set, and `byte` is the byte at `index`. For a non-ASCII character, `byte` is the first byte
+    /// of its UTF-8 encoding.
     #[error("byte {byte:#04x} at index {index} is outside [a-z0-9_.-]")]
     InvalidByte { index: usize, byte: u8 },
 }
 
+/// An operating-system error code that identifies a failure.
+///
+/// Any nonzero `u32` is accepted, without a check against known error codes. Zero is `NO_ERROR`,
+/// which is not a failure, so it cannot be represented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Win32ErrorCode(NonZeroU32);
 
+/// The error returned for a [`Win32ErrorCode`] built from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("0 is NO_ERROR, which is not an operating-system failure code")]
 pub struct ZeroWin32ErrorCode;
 
+/// The outcome of one inspection: a [`Snapshot`], or an [`InspectionFailure`].
+///
+/// An inspection that did not finish is `Failed`, even if it had already read some adapters;
+/// `Completed` holds only the snapshot of a finished inspection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Inspection {
     Completed(Snapshot),
@@ -66,21 +125,32 @@ pub enum Inspection {
 }
 
 impl OsText {
+    /// Creates text from `units`, which need not be well formed.
     #[must_use]
     pub fn new(units: Vec<u16>) -> Self {
         Self(units.into_boxed_slice())
     }
 
+    /// Returns the UTF-16 code units exactly as given, including unpaired surrogates.
     #[must_use]
     pub fn units(&self) -> &[u16] {
         &self.0
     }
 
+    /// Returns `true` if the text is well formed; empty text is well formed.
+    ///
+    /// Runs in O(n) time in the number of units and does not allocate.
     #[must_use]
     pub fn is_well_formed(&self) -> bool {
         char::decode_utf16(self.0.iter().copied()).all(|c| c.is_ok())
     }
 
+    /// Returns the text as a `String`, or `None` if the text is ill formed.
+    ///
+    /// Returns `Some` exactly when [`is_well_formed`](Self::is_well_formed) returns `true`. An
+    /// unpaired surrogate is never replaced with `U+FFFD`.
+    ///
+    /// Runs in O(n) time in the number of units and allocates the `String`.
     #[must_use]
     pub fn to_utf8(&self) -> Option<String> {
         String::from_utf16(&self.0).ok()
@@ -93,6 +163,7 @@ impl From<Vec<u16>> for OsText {
     }
 }
 
+/// Encodes the text as UTF-16. The result is always well formed.
 impl From<&str> for OsText {
     fn from(text: &str) -> Self {
         Self::new(text.encode_utf16().collect())
@@ -112,6 +183,9 @@ impl Snapshot {
 }
 
 impl Adapter {
+    /// Creates an adapter whose `name` is the name the operating system shows the user and whose
+    /// `kind` is the operating system's description of the device. Every value is kept as
+    /// given.
     #[must_use]
     pub fn new(
         name: OsText,
@@ -127,21 +201,31 @@ impl Adapter {
         }
     }
 
+    /// Returns the name that the operating system shows the user for the adapter.
+    ///
+    /// The name can be empty, and it need not be unique among the adapters of one snapshot.
     #[must_use]
     pub fn name(&self) -> &OsText {
         &self.name
     }
 
+    /// Returns the adapter's kind: the operating system's description of the adapter's device.
+    ///
+    /// The kind can be empty, and it need not be unique among the adapters of one snapshot.
     #[must_use]
     pub fn kind(&self) -> &OsText {
         &self.kind
     }
 
+    /// Returns the adapter's suffix candidates in the order the operating system reported them.
+    ///
+    /// Empty and repeated values are retained.
     #[must_use]
     pub fn candidates(&self) -> &[SuffixCandidate] {
         &self.candidates
     }
 
+    /// Returns the adapter's unicast IPv4 addresses.
     #[must_use]
     pub fn ipv4(&self) -> &[Ipv4Addr] {
         &self.ipv4
@@ -154,6 +238,9 @@ impl SuffixCandidate {
         Self { value, source }
     }
 
+    /// Returns the suffix as reported, before any normalization.
+    ///
+    /// The suffix can be empty or ill formed.
     #[must_use]
     pub fn value(&self) -> &OsText {
         &self.value
@@ -176,6 +263,8 @@ impl InspectionFailure {
         &self.step
     }
 
+    /// Returns the operating system's error code for the failed step, or `None` if the operating
+    /// system supplied none.
     #[must_use]
     pub fn os_error(&self) -> Option<Win32ErrorCode> {
         self.os_error
@@ -183,6 +272,8 @@ impl InspectionFailure {
 }
 
 impl InspectionStep {
+    const MAX_LENGTH: usize = 64;
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -207,11 +298,13 @@ impl TryFrom<String> for InspectionStep {
     type Error = InvalidInspectionStep;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
+        // Stored step names must pass this check again when read back, so the accepted set may be
+        // widened but never narrowed.
         if text.is_empty() {
             return Err(InvalidInspectionStep::Empty);
         }
 
-        if text.len() > 64 {
+        if text.len() > Self::MAX_LENGTH {
             return Err(InvalidInspectionStep::TooLong { length: text.len() });
         }
 
@@ -231,6 +324,11 @@ impl TryFrom<String> for InspectionStep {
 }
 
 impl Win32ErrorCode {
+    /// Wraps `code` as a [`Win32ErrorCode`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ZeroWin32ErrorCode`] if `code` is 0.
     pub fn new(code: u32) -> Result<Self, ZeroWin32ErrorCode> {
         NonZeroU32::new(code).ok_or(ZeroWin32ErrorCode).map(Self)
     }
@@ -302,6 +400,15 @@ mod tests {
     fn inspection_step_rejects_more_than_64_bytes() {
         assert_eq!(
             "a".repeat(65).parse::<InspectionStep>(),
+            Err(InvalidInspectionStep::TooLong { length: 65 })
+        );
+    }
+
+    #[test]
+    fn inspection_step_checks_length_before_bytes() {
+        let text = format!("A{}", "a".repeat(64));
+        assert_eq!(
+            text.parse::<InspectionStep>(),
             Err(InvalidInspectionStep::TooLong { length: 65 })
         );
     }
