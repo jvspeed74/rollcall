@@ -111,7 +111,7 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 mod tests {
     use super::*;
     use rollcall_detection::profile::DetectionSettings;
-    use rollcall_detection::rules::CURRENT;
+    use rollcall_detection::rules::RulesVersion;
     use rollcall_detection::snapshot::SuffixSource;
     use std::path::Path;
 
@@ -309,7 +309,7 @@ backup_directory = 'backup'
             sources: vec![SuffixSource::Primary, SuffixSource::Search],
             exclusions: Vec::new(),
         };
-        let expected = DetectionProfile::parse(CURRENT, settings).unwrap();
+        let expected = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
         assert_eq!(configuration.detection, expected);
     }
 

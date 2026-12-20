@@ -1,16 +1,30 @@
 #![expect(unused_variables, reason = "scaffold")]
 #![expect(dead_code, reason = "scaffold")]
 
-use super::PatternDefect;
-use crate::profile::{AdapterExclusion, AdmissionPolicy, ProfileError};
+use crate::profile::{AdmissionPolicy, OfficePattern, PatternDefect, PatternList};
 use crate::snapshot::{Adapter, OsText, SuffixSource};
 
-pub(crate) fn check_pattern(text: &str) -> Result<(), PatternDefect> {
-    todo!()
-}
+/// A DNS suffix in the form that [`matches()`] compares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NormalizedSuffix(pub(super) String);
 
-pub(crate) fn check_exclusion(exclusion: &AdapterExclusion) -> Result<(), ProfileError> {
-    todo!()
+/// Returns why `text` is not a valid office pattern, or `None` if it is one.
+///
+/// Reports one defect for a text that has several.
+pub(crate) fn pattern_defect(text: &str) -> Option<PatternDefect> {
+    if text.is_empty() {
+        Some(PatternDefect::Empty)
+    } else if text.chars().any(char::is_whitespace) {
+        Some(PatternDefect::Whitespace)
+    } else if text.ends_with('.') {
+        Some(PatternDefect::TrailingDot)
+    } else if text.split('.').any(str::is_empty) {
+        Some(PatternDefect::EmptyLabel)
+    } else if text.strip_prefix("*.").unwrap_or(text).contains('*') {
+        Some(PatternDefect::MisplacedStar)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn admits(policy: &AdmissionPolicy, source: SuffixSource) -> bool {
@@ -21,11 +35,16 @@ pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Opti
     todo!()
 }
 
-pub(crate) fn normalize_suffix(suffix: &OsText) -> Option<String> {
+/// Returns the position of the first pattern in `patterns` that matches `suffix`.
+pub(crate) fn pattern_match(patterns: &PatternList, suffix: &OsText) -> Option<u32> {
     todo!()
 }
 
-pub(crate) fn pattern_matches(pattern: &str, normalized_suffix: &str) -> bool {
+pub(crate) fn normalize_suffix(suffix: &OsText) -> Option<NormalizedSuffix> {
+    todo!()
+}
+
+pub(crate) fn matches(pattern: &OfficePattern, suffix: &NormalizedSuffix) -> bool {
     todo!()
 }
 
@@ -34,8 +53,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "scaffold"]
-    fn check_pattern_accepts_exact_and_subdomain_forms() {
+    fn pattern_defect_accepts_exact_and_subdomain_forms() {
         for text in [
             "corp.example",
             "*.corp.example",
@@ -44,13 +62,12 @@ mod tests {
             "host1.example",
             "ß.example",
         ] {
-            assert_eq!(check_pattern(text), Ok(()), "input {text:?}");
+            assert_eq!(pattern_defect(text), None, "input {text:?}");
         }
     }
 
     #[test]
-    #[ignore = "scaffold"]
-    fn check_pattern_rejects_invalid_forms() {
+    fn pattern_defect_rejects_invalid_forms() {
         for text in [
             "*corp.example",
             "a.*.example",
@@ -75,7 +92,7 @@ mod tests {
             "*.*.example",
             "",
         ] {
-            assert!(check_pattern(text).is_err(), "input {text:?}");
+            assert!(pattern_defect(text).is_some(), "input {text:?}");
         }
         for (text, defect) in [
             ("", PatternDefect::Empty),
@@ -85,7 +102,7 @@ mod tests {
             ("corp\u{3000}.example", PatternDefect::Whitespace),
             ("*corp.example", PatternDefect::MisplacedStar),
         ] {
-            assert_eq!(check_pattern(text), Err(defect), "input {text:?}");
+            assert_eq!(pattern_defect(text), Some(defect), "input {text:?}");
         }
     }
 }

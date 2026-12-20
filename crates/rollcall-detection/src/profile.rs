@@ -1,7 +1,7 @@
-#![expect(unused_variables, clippy::needless_pass_by_value, reason = "scaffold")]
+#![deny(clippy::wildcard_enum_match_arm)]
 
-use super::rules::{MatchingRulesVersion, PatternDefect};
-use super::snapshot::{OsText, SuffixSource};
+use super::rules::{ExclusionRules, PatternRules, RulesVersion, SourceRules, v1};
+use super::snapshot::{Adapter, OsText, SuffixSource};
 
 /// A domain-name pattern, supplied by the user, that identifies the office network.
 ///
@@ -23,7 +23,7 @@ use super::snapshot::{OsText, SuffixSource};
 /// [`DetectionProfile::parse`] rejects every other pattern text and reports a [`PatternDefect`].
 /// Rejected texts include an empty one and one with an empty label, a trailing dot, a `White_Space`
 /// character, or `*` anywhere but as a whole leftmost label. These are the rules of
-/// [`MatchingRulesVersion::V1`].
+/// [`RulesVersion::V1`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
@@ -40,10 +40,21 @@ pub enum AdmittedSources {
     Both,
 }
 
+/// The text that an [`AdapterExclusion`] compares against. It is never empty, because empty text
+/// would exclude every adapter whose name or description is empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExclusionText(String);
+
+/// The error returned for an [`ExclusionText`] built from empty text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("an adapter exclusion has an empty text")]
+pub struct EmptyExclusionError;
+
+/// Excludes every adapter whose name, or description, is exactly the given text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterExclusion {
-    Name(String),
-    Description(String),
+    Name(ExclusionText),
+    Description(ExclusionText),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,7 +65,7 @@ pub struct AdmissionPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DetectionProfile {
-    rules: MatchingRulesVersion,
+    rules_version: RulesVersion,
     patterns: PatternList,
     admission: AdmissionPolicy,
 }
@@ -64,6 +75,23 @@ pub struct DetectionSettings {
     pub patterns: Vec<String>,
     pub sources: Vec<SuffixSource>,
     pub exclusions: Vec<AdapterExclusion>,
+}
+
+/// Why a text is not a valid [`OfficePattern`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PatternDefect {
+    #[error("the pattern is empty")]
+    Empty,
+    #[error("a label is empty")]
+    EmptyLabel,
+    #[error("the pattern ends in a dot")]
+    TrailingDot,
+    /// The text contains a character with the Unicode `White_Space` property, such as U+0020,
+    /// U+00A0, or U+3000.
+    #[error("the pattern contains whitespace")]
+    Whitespace,
+    #[error("`*` is not a whole leftmost label")]
+    MisplacedStar,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -82,8 +110,6 @@ pub enum ProfileError {
     NoPatterns,
     #[error("no suffix source is admitted")]
     NoSources,
-    #[error("an adapter exclusion has an empty text")]
-    EmptyExclusion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -98,7 +124,39 @@ fn join<T: ToString>(items: &[T]) -> String {
         .join("; ")
 }
 
+impl ExclusionText {
+    /// Wraps `text` as an [`ExclusionText`], keeping it unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EmptyExclusionError`] if `text` is empty. Text that holds only white space is not
+    /// empty.
+    pub fn new(text: String) -> Result<Self, EmptyExclusionError> {
+        if text.is_empty() {
+            Err(EmptyExclusionError)
+        } else {
+            Ok(Self(text))
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 impl OfficePattern {
+    fn parse(rules_version: RulesVersion, text: String) -> Result<Self, InvalidPattern> {
+        let defect = match rules_version.ruleset().patterns {
+            PatternRules::V1 => v1::pattern_defect(&text),
+        };
+
+        match defect {
+            Some(defect) => Err(InvalidPattern { text, defect }),
+            None => Ok(Self(text)),
+        }
+    }
+
     /// Returns the pattern text exactly as the user supplied it.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -107,24 +165,52 @@ impl OfficePattern {
 }
 
 impl PatternList {
-    /// Returns the position of the first pattern in the list that matches `suffix` under `rules`.
-    #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn first_match(&self, rules: MatchingRulesVersion, suffix: &OsText) -> Option<u32> {
-        todo!()
+    fn parse(rules_version: RulesVersion, texts: Vec<String>) -> Result<Self, ProfileError> {
+        if texts.is_empty() {
+            return Err(ProfileError::NoPatterns);
+        }
+
+        let mut patterns = Vec::with_capacity(texts.len());
+        let mut invalid = Vec::new();
+        for text in texts {
+            match OfficePattern::parse(rules_version, text) {
+                Ok(pattern) => patterns.push(pattern),
+                Err(error) => invalid.push(error),
+            }
+        }
+
+        if invalid.is_empty() {
+            Ok(Self { patterns })
+        } else {
+            Err(ProfileError::InvalidPatterns(invalid))
+        }
     }
 
     /// Returns the patterns in the order [`classify`](crate::classify::classify) tries
     /// them.
     #[must_use]
-    pub fn patterns(&self) -> &[OfficePattern] {
+    pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
     }
 }
 
 impl AdmittedSources {
-    #[expect(dead_code, reason = "scaffold")]
     fn from_sources(sources: &[SuffixSource]) -> Result<Self, ProfileError> {
-        todo!()
+        let mut primary = false;
+        let mut search = false;
+        for source in sources {
+            match source {
+                SuffixSource::Primary => primary = true,
+                SuffixSource::Search => search = true,
+            }
+        }
+
+        match (primary, search) {
+            (true, true) => Ok(Self::Both),
+            (true, false) => Ok(Self::PrimaryOnly),
+            (false, true) => Ok(Self::SearchOnly),
+            (false, false) => Err(ProfileError::NoSources),
+        }
     }
 }
 
@@ -141,7 +227,8 @@ impl AdmissionPolicy {
 }
 
 impl DetectionProfile {
-    /// Validates `settings` into a profile that uses version `rules` of the matching rules.
+    /// Validates `settings` into a profile whose patterns are checked, and later matched, under
+    /// `rules_version`.
     ///
     /// # Errors
     ///
@@ -150,17 +237,31 @@ impl DetectionProfile {
     /// - [`ProfileError::InvalidPatterns`] holds each text that is not a valid [`OfficePattern`].
     /// - [`ProfileError::NoPatterns`] means `settings.patterns` is empty.
     /// - [`ProfileError::NoSources`] means `settings.sources` is empty.
-    /// - [`ProfileError::EmptyExclusion`] means an exclusion has an empty name or description.
     pub fn parse(
-        rules: MatchingRulesVersion,
+        rules_version: RulesVersion,
         settings: DetectionSettings,
     ) -> Result<Self, ProfileErrors> {
-        todo!()
+        let patterns = PatternList::parse(rules_version, settings.patterns);
+        let sources = AdmittedSources::from_sources(&settings.sources);
+
+        match (patterns, sources) {
+            (Ok(patterns), Ok(sources)) => Ok(Self {
+                rules_version,
+                patterns,
+                admission: AdmissionPolicy {
+                    sources,
+                    exclusions: settings.exclusions,
+                },
+            }),
+            (patterns, sources) => Err(ProfileErrors(
+                patterns.err().into_iter().chain(sources.err()).collect(),
+            )),
+        }
     }
 
     #[must_use]
-    pub fn rules(&self) -> MatchingRulesVersion {
-        self.rules
+    pub fn rules_version(&self) -> RulesVersion {
+        self.rules_version
     }
 
     #[must_use]
@@ -172,15 +273,42 @@ impl DetectionProfile {
     pub fn admission(&self) -> &AdmissionPolicy {
         &self.admission
     }
+
+    /// Returns `true` if a suffix candidate from `source` may produce a match.
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn admits(&self, source: SuffixSource) -> bool {
+        match self.rules_version.ruleset().sources {
+            SourceRules::V1 => v1::admits(&self.admission, source),
+        }
+    }
+
+    /// Returns the position of the exclusion that applies to `adapter`, or `None` if the adapter
+    /// is not excluded.
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
+        match self.rules_version.ruleset().exclusions {
+            ExclusionRules::V1 => v1::exclusion_for(&self.admission, adapter),
+        }
+    }
+
+    /// Returns the position of the first pattern that matches `suffix`, or `None` if none does.
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<u32> {
+        match self.rules_version.ruleset().patterns {
+            PatternRules::V1 => v1::pattern_match(&self.patterns, suffix),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::CURRENT;
+
+    fn exclusion_text(text: &str) -> ExclusionText {
+        ExclusionText::new(text.to_owned()).unwrap()
+    }
 
     #[test]
-    #[ignore = "scaffold"]
     fn parse_reports_every_invalid_pattern() {
         let settings = |patterns: &[&str]| DetectionSettings {
             patterns: patterns.iter().map(|text| (*text).to_owned()).collect(),
@@ -188,7 +316,10 @@ mod tests {
             exclusions: Vec::new(),
         };
         assert_eq!(
-            DetectionProfile::parse(CURRENT, settings(&["a..example", "corp.example", "*"])),
+            DetectionProfile::parse(
+                RulesVersion::CURRENT,
+                settings(&["a..example", "corp.example", "*"])
+            ),
             Err(ProfileErrors(vec![ProfileError::InvalidPatterns(vec![
                 InvalidPattern {
                     text: "a..example".to_owned(),
@@ -201,9 +332,81 @@ mod tests {
             ])]))
         );
         assert_eq!(
-            DetectionProfile::parse(CURRENT, settings(&[])),
+            DetectionProfile::parse(RulesVersion::CURRENT, settings(&[])),
             Err(ProfileErrors(vec![ProfileError::NoPatterns]))
         );
+    }
+
+    #[test]
+    fn parse_reports_every_kind_of_problem_at_once() {
+        let settings = DetectionSettings {
+            patterns: vec!["*".to_owned()],
+            sources: Vec::new(),
+            exclusions: Vec::new(),
+        };
+        assert_eq!(
+            DetectionProfile::parse(RulesVersion::CURRENT, settings),
+            Err(ProfileErrors(vec![
+                ProfileError::InvalidPatterns(vec![InvalidPattern {
+                    text: "*".to_owned(),
+                    defect: PatternDefect::MisplacedStar,
+                }]),
+                ProfileError::NoSources,
+            ]))
+        );
+    }
+
+    #[test]
+    fn parse_keeps_patterns_and_exclusions_in_order() {
+        let exclusions = vec![
+            AdapterExclusion::Name(exclusion_text("VPN")),
+            AdapterExclusion::Description(exclusion_text("Example Tunnel Adapter")),
+        ];
+        let settings = DetectionSettings {
+            patterns: vec!["corp.example".to_owned(), "*.Corp.Example".to_owned()],
+            sources: vec![SuffixSource::Search],
+            exclusions: exclusions.clone(),
+        };
+
+        let profile = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
+
+        let patterns: Vec<&str> = profile
+            .patterns()
+            .as_slice()
+            .iter()
+            .map(OfficePattern::as_str)
+            .collect();
+        assert_eq!(patterns, ["corp.example", "*.Corp.Example"]);
+        assert_eq!(profile.admission().exclusions(), exclusions);
+        assert_eq!(profile.admission().sources(), AdmittedSources::SearchOnly);
+        assert_eq!(profile.rules_version(), RulesVersion::CURRENT);
+    }
+
+    #[test]
+    fn from_sources_maps_each_selection() {
+        use SuffixSource::{Primary, Search};
+
+        for (sources, expected) in [
+            (vec![Primary], Ok(AdmittedSources::PrimaryOnly)),
+            (vec![Search], Ok(AdmittedSources::SearchOnly)),
+            (vec![Search, Primary], Ok(AdmittedSources::Both)),
+            (vec![Primary, Primary], Ok(AdmittedSources::PrimaryOnly)),
+            (vec![], Err(ProfileError::NoSources)),
+        ] {
+            assert_eq!(
+                AdmittedSources::from_sources(&sources),
+                expected,
+                "{sources:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn exclusion_text_new_rejects_only_empty_text() {
+        assert_eq!(ExclusionText::new(String::new()), Err(EmptyExclusionError));
+        for text in [" ", "VPN"] {
+            assert_eq!(exclusion_text(text).as_str(), text);
+        }
     }
 
     #[test]

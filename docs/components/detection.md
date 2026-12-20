@@ -8,7 +8,7 @@ Detection (`crates/rollcall-detection`) decides whether a network inspection mat
 
 * **`snapshot`**: Defines the `Snapshot` and the inspection failure that an inspection produces.
 * **`profile`**: Defines the `DetectionProfile`: the office patterns and the admission policy.
-* **`rules`**: Holds the versioned matching rules (`rules::v1`).
+* **`rules`**: Defines `RulesVersion` and holds the matching rules of each version (`rules::v1`).
 * **`classify`**: Defines `classify`, which compares a `Snapshot` with a `DetectionProfile`.
 * **`observation`**: Combines a timestamp, detection profile, and network inspection into a storable sample record.
 
@@ -27,11 +27,12 @@ The `classify` function evaluates every adapter and DNS suffix in a `Snapshot`, 
 
 ## Matching Rule Versioning
 
-Matching rules are versioned as submodules under `rules` (starting with `v1`). Each rule module defines valid pattern syntax, suffix normalization and comparison logic, and admission/exclusion semantics.
+Matching rules are versioned as submodules under `rules` (starting with `v1`). A version module holds only the functions that its version introduces. `Ruleset` names the rules that each version uses, so a later version keeps an earlier rule by naming it rather than by repeating it. The order of classification is also a matching rule; `classify` holds it, and `Ruleset` does not name it.
 
-* **Forward validation:** New configuration files are validated against `rules::CURRENT`.
+* **Forward validation:** New configuration files are validated against `RulesVersion::CURRENT`.
 * **Historical fidelity:** Stored profiles are evaluated using the rule version recorded alongside them so historical observations never change meaning across upgrades.
 * **Immutability:** Once a release stores observations under a rule version, that module is frozen. Behavioral changes require a new module with a new version number; old modules remain in the codebase and version numbers are never reused.
+* **Dropped settings:** A version that drops a kind of setting, such as adapter exclusions, rejects that setting instead of ignoring it. An ignored exclusion would record the office as detected on a network that the user excluded, and the verdict is permanent.
 
 ---
 
