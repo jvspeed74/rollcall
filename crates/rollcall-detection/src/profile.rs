@@ -109,7 +109,7 @@ pub enum PatternDefect {
     Whitespace,
     /// The text contains `*` somewhere other than in a leading `*.`. The text `*` alone is such a
     /// text.
-    #[error("`*` is not a whole leftmost label")]
+    #[error("`*` is allowed only in a leading `*.`")]
     MisplacedStar,
 }
 
@@ -449,7 +449,7 @@ mod tests {
         assert_eq!(
             errors.to_string(),
             "invalid detection settings: invalid office patterns: \
-             `a..example`: a label is empty; `*`: `*` is not a whole leftmost label; \
+             `a..example`: a label is empty; `*`: `*` is allowed only in a leading `*.`; \
              no suffix source is admitted"
         );
     }
