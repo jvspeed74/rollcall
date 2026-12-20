@@ -88,9 +88,6 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 ### Detection
 
-- `inspection_step_grammar`: 1 and 64 characters are accepted; 0, 65, and `A` are rejected.
-- `win32_error_code_rejects_zero`.
-
 Matching, as one table:
 
 | Pattern          | Suffix                   | Match | Rule                        |
