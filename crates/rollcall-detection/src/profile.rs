@@ -41,6 +41,10 @@ pub struct PatternList {
     patterns: Vec<OfficePattern>,
 }
 
+/// The position of a pattern in [`PatternList::as_slice`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PatternIndex(u32);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdmittedSources {
     PrimaryOnly,
@@ -76,6 +80,10 @@ pub struct AdmissionPolicy {
     sources: AdmittedSources,
     exclusions: Vec<AdapterExclusion>,
 }
+
+/// The position of an exclusion in [`AdmissionPolicy::exclusions`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExclusionIndex(u32);
 
 /// The office patterns, the admission policy, and the version of the matching rules under which
 /// both apply.
@@ -214,6 +222,30 @@ impl PatternList {
     }
 }
 
+impl PatternIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl ExclusionIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
 impl AdmittedSources {
     fn from_sources(sources: &[SuffixSource]) -> Result<Self, ProfileError> {
         let mut primary = false;
@@ -320,18 +352,18 @@ impl DetectionProfile {
         }
     }
 
-    /// Returns the position in [`AdmissionPolicy::exclusions`] of an exclusion that applies to
-    /// `adapter`, or `None` if the adapter is not excluded.
+    /// Returns the index of an exclusion that applies to `adapter`, or `None` if the adapter is
+    /// not excluded.
     #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
+    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<ExclusionIndex> {
         match self.rules_version.ruleset().exclusions {
             ExclusionRules::V1 => v1::exclusion_for(&self.admission, adapter),
         }
     }
 
-    /// Returns the position of the first pattern that matches `suffix`, or `None` if none does.
+    /// Returns the index of the first pattern that matches `suffix`, or `None` if none does.
     #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<u32> {
+    pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<PatternIndex> {
         match self.rules_version.ruleset().patterns {
             PatternRules::V1 => v1::pattern_match(&self.patterns, suffix),
         }

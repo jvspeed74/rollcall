@@ -1,5 +1,8 @@
 #![expect(unused_variables, reason = "scaffold")]
 
+use super::profile::{ExclusionIndex, PatternIndex};
+use super::snapshot::{AdapterIndex, CandidateIndex};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Classification {
     adapters: Vec<AdapterTrace>,
@@ -7,14 +10,14 @@ pub struct Classification {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdapterTrace {
-    excluded_by: Option<u32>,
+    excluded_by: Option<ExclusionIndex>,
     candidates: Vec<CandidateTrace>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CandidateTrace {
     admitted: bool,
-    pattern_match: Option<u32>,
+    pattern_match: Option<PatternIndex>,
 }
 
 /// The positions of the adapter, suffix candidate, and office pattern that form a match.
@@ -26,9 +29,9 @@ pub struct CandidateTrace {
 /// Excluded adapters and unadmitted candidates keep their places in these lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Provenance {
-    adapter: u32,
-    candidate: u32,
-    pattern: u32,
+    adapter: AdapterIndex,
+    candidate: CandidateIndex,
+    pattern: PatternIndex,
 }
 
 /// The outcome of one inspection: whether it matched an office pattern.
@@ -67,7 +70,7 @@ impl Classification {
 
 impl AdapterTrace {
     #[must_use]
-    pub fn excluded_by(&self) -> Option<u32> {
+    pub fn excluded_by(&self) -> Option<ExclusionIndex> {
         self.excluded_by
     }
 
@@ -89,29 +92,29 @@ impl CandidateTrace {
     }
 
     #[must_use]
-    pub fn pattern_match(self) -> Option<u32> {
+    pub fn pattern_match(self) -> Option<PatternIndex> {
         self.pattern_match
     }
 }
 
 impl Provenance {
     #[must_use]
-    pub fn new(adapter: u32, candidate: u32, pattern: u32) -> Self {
+    pub fn new(adapter: AdapterIndex, candidate: CandidateIndex, pattern: PatternIndex) -> Self {
         todo!()
     }
 
     #[must_use]
-    pub fn adapter(self) -> u32 {
+    pub fn adapter(self) -> AdapterIndex {
         self.adapter
     }
 
     #[must_use]
-    pub fn candidate(self) -> u32 {
+    pub fn candidate(self) -> CandidateIndex {
         self.candidate
     }
 
     #[must_use]
-    pub fn pattern(self) -> u32 {
+    pub fn pattern(self) -> PatternIndex {
         self.pattern
     }
 }

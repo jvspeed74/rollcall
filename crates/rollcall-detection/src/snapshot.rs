@@ -51,6 +51,14 @@ pub struct SuffixCandidate {
     source: SuffixSource,
 }
 
+/// The position of an adapter in [`Snapshot::adapters`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AdapterIndex(u32);
+
+/// The position of a suffix candidate in its adapter's [`Adapter::candidates`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CandidateIndex(u32);
+
 /// An inspection that did not complete: the step that failed and, when the operating system
 /// supplied one, its error code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -235,6 +243,30 @@ impl SuffixCandidate {
     #[must_use]
     pub fn source(&self) -> SuffixSource {
         self.source
+    }
+}
+
+impl AdapterIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl CandidateIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
     }
 }
 

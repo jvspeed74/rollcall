@@ -8,7 +8,8 @@
 
 use crate::classify::Classification;
 use crate::profile::{
-    AdmissionPolicy, DetectionProfile, OfficePattern, PatternDefect, PatternList,
+    AdmissionPolicy, DetectionProfile, ExclusionIndex, OfficePattern, PatternDefect, PatternIndex,
+    PatternList,
 };
 use crate::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
@@ -55,12 +56,12 @@ pub(crate) fn admits(policy: &AdmissionPolicy, source: SuffixSource) -> bool {
     todo!()
 }
 
-pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Option<u32> {
+pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Option<ExclusionIndex> {
     todo!()
 }
 
-/// Returns the position of the first pattern in `patterns` that matches `suffix`.
-pub(crate) fn pattern_match(patterns: &PatternList, suffix: &OsText) -> Option<u32> {
+/// Returns the index of the first pattern in `patterns` that matches `suffix`.
+pub(crate) fn pattern_match(patterns: &PatternList, suffix: &OsText) -> Option<PatternIndex> {
     todo!()
 }
 
