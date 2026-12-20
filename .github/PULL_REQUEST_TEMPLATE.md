@@ -1,6 +1,12 @@
 ## Summary
 <!-- What changed and why. Name units, files, and acceptance criteria. -->
 
+## Decisions Made
+<!-- One row for each choice between real alternatives. -->
+| Chosen | Rejected | Why | Trade-off |
+|--------|----------|-----|-----------|
+|        |          |     |           |
+
 ## Gaps
 <!-- known gaps, follow-up work -->
 
