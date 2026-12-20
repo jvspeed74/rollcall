@@ -114,7 +114,7 @@ pub enum PatternDefect {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("`{text}`: {defect}")]
+#[error("`{}`: {defect}", .text.escape_debug())]
 pub struct InvalidPattern {
     pub text: String,
     pub defect: PatternDefect,
@@ -429,6 +429,18 @@ mod tests {
         for text in [" ", "VPN"] {
             assert_eq!(exclusion_text(text).as_str(), text);
         }
+    }
+
+    #[test]
+    fn to_string_escapes_invisible_characters_in_a_pattern() {
+        let error = InvalidPattern {
+            text: "corp.example\u{a0}\u{1b}\0".to_owned(),
+            defect: PatternDefect::Whitespace,
+        };
+        assert_eq!(
+            error.to_string(),
+            r"`corp.example\u{a0}\u{1b}\0`: the pattern contains whitespace"
+        );
     }
 
     #[test]
