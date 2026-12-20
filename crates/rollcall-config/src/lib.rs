@@ -338,12 +338,12 @@ backup_directory = 'backup'
             ("admitted_sources", r#"admitted_sources = ["primry"]"#),
             (
                 "adapter_exclusions",
-                r#"adapter_exclusions = [{ kind = "" }]"#,
+                r#"adapter_exclusions = [{ description = "" }]"#,
             ),
             ("adapter_exclusions", "adapter_exclusions = [{}]"),
             (
                 "adapter_exclusions",
-                r#"adapter_exclusions = [{ name = "a", kind = "b" }]"#,
+                r#"adapter_exclusions = [{ name = "a", description = "b" }]"#,
             ),
             (
                 "adapter_exclusions",

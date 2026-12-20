@@ -39,7 +39,7 @@ pub struct Snapshot {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adapter {
     name: OsText,
-    kind: OsText,
+    description: OsText,
     candidates: Vec<SuffixCandidate>,
     ipv4: Vec<Ipv4Addr>,
 }
@@ -170,18 +170,18 @@ impl Snapshot {
 
 impl Adapter {
     /// Creates an adapter whose `name` is the name the operating system shows the user and whose
-    /// `kind` is the operating system's description of the device. Every value is kept as
+    /// `description` is the operating system's text describing the device. Every value is kept as
     /// given.
     #[must_use]
     pub fn new(
         name: OsText,
-        kind: OsText,
+        description: OsText,
         candidates: Vec<SuffixCandidate>,
         ipv4: Vec<Ipv4Addr>,
     ) -> Self {
         Self {
             name,
-            kind,
+            description,
             candidates,
             ipv4,
         }
@@ -195,12 +195,12 @@ impl Adapter {
         &self.name
     }
 
-    /// Returns the adapter's kind: the operating system's description of the adapter's device.
+    /// Returns the operating system's text describing the adapter's device.
     ///
-    /// The kind can be empty, and it need not be unique among the adapters of one snapshot.
+    /// The description can be empty, and it need not be unique among the adapters of one snapshot.
     #[must_use]
-    pub fn kind(&self) -> &OsText {
-        &self.kind
+    pub fn description(&self) -> &OsText {
+        &self.description
     }
 
     /// Returns the adapter's suffix candidates in the order the operating system reported them.

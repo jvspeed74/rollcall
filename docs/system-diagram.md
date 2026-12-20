@@ -324,7 +324,7 @@ graph TB
     subgraph DetectionData["Detection"]
         INSP["Inspection<br/>• Snapshot, or<br/>• InspectionFailure: step · OS error code"]
         SNAP["Snapshot<br/>• active adapters, in OS order"]
-        AD["Adapter<br/>• name · kind as UTF-16 OsText<br/>• suffix candidates, in OS order<br/>• IPv4 addresses"]
+        AD["Adapter<br/>• name · description as UTF-16 OsText<br/>• suffix candidates, in OS order<br/>• IPv4 addresses"]
         SC["SuffixCandidate<br/>• value · source: primary or search"]
         PROF["DetectionProfile<br/>• pattern list · admission policy<br/>• matching-rules version"]
         PROV["Provenance<br/>• adapter · candidate · pattern positions"]

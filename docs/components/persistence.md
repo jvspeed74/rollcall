@@ -42,7 +42,7 @@ A snapshot is stored as a single contiguous byte blob:
 | Element | Binary Encoding |
 | :--- | :--- |
 | **Snapshot** | `0x01`, adapter count, followed by each adapter in order |
-| **Adapter** | Name, kind, candidate count, candidates, IPv4 count, IPv4 addresses |
+| **Adapter** | Name, description, candidate count, candidates, IPv4 count, IPv4 addresses |
 | **Candidate** | Source tag (`0x01` = primary, `0x02` = search), followed by text |
 | **IPv4 Address** | 4 bytes, big-endian |
 | **Text** | UTF-16 code unit count, followed by little-endian `u16` code units |
@@ -72,7 +72,7 @@ Each detection profile is deduplicated using a canonical `content_key` containin
 2. Matching rule version number (LEB128)
 3. Source flag (`1` = primary, `2` = search, `3` = both)
 4. Pattern count, followed by each pattern string
-5. Exclusion count, followed by each exclusion (`1` = adapter name, `2` = adapter kind, followed by string)
+5. Exclusion count, followed by each exclusion (`1` = adapter name, `2` = adapter description, followed by string)
 
 Strings encode as LEB128 byte length followed by UTF-8 bytes.
 

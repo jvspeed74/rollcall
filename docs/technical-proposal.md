@@ -178,7 +178,7 @@ operating system reports its operational status as up.
 **Adapter name.** The name that the operating system shows the user for an adapter. It may be empty, and it need not
 be unique among the adapters of one host.
 
-**Adapter kind.** The operating system's description of an adapter's device. It may be empty, and it need not be
+**Adapter description.** The operating system's text describing an adapter's device. It may be empty, and it need not be
 unique among the adapters of one host.
 
 **Domain name** and **label.** A domain name is a sequence of nonempty labels separated by single dots, such as
@@ -197,9 +197,9 @@ UTF-16 or if, after that removal, it is not a domain name. An empty or malformed
 **Suffix candidate.** One DNS suffix reported for one adapter, together with its suffix source.
 
 **Snapshot.** The complete list of active adapters produced by one successful reading of the host, in the order the
-operating system reports them. For each adapter it contains the adapter name, the adapter kind, the adapter's suffix
-candidates in the order the operating system reports them, and the adapter's IPv4 addresses. A snapshot may contain no
-adapters.
+operating system reports them. For each adapter it contains the adapter name, the adapter description, the adapter's
+suffix candidates in the order the operating system reports them, and the adapter's IPv4 addresses. A snapshot may
+contain no adapters.
 
 **Inspection failure.** The outcome of a reading of the host that could not be completed. It identifies the step that
 failed and, when the operating system supplies one, the operating system's error code. A partially completed reading is
@@ -229,9 +229,9 @@ pattern.
 **Admission policy.** The rule that decides which suffix candidates may produce a match. It consists of:
 
 - the set of **admitted suffix sources**; a candidate whose source is not admitted never matches;
-- a list of **adapter exclusions**; each exclusion names either an adapter name or an adapter kind, and excludes every
-  adapter whose name, or respectively kind, is exactly that text. The text must not be empty, because an empty text
-  would exclude every adapter whose name or kind is empty.
+- a list of **adapter exclusions**; each exclusion names either an adapter name or an adapter description, and excludes
+  every adapter whose name, or respectively description, is exactly that text. The text must not be empty, because an
+  empty text would exclude every adapter whose name or description is empty.
 
 **Classification.** The application of a pattern list and an admission policy to a snapshot. Classification examines the
 adapters in snapshot order and skips excluded adapters. Within each remaining adapter it examines the admitted suffix
@@ -559,8 +559,8 @@ flowchart TD
 
 The admission policy exists because a domain name can appear on a host for reasons unrelated to location. Virtual
 private network software can install the office domain on its tunnel adapter, as a primary or search candidate, when the
-user connects from elsewhere (assumption A-3). An adapter exclusion naming the tunnel adapter's name or kind is the
-means of preventing an office-detected verdict from such a candidate.
+user connects from elsewhere (assumption A-3). An adapter exclusion naming the tunnel adapter's name or description is
+the means of preventing an office-detected verdict from such a candidate.
 
 The proposed default admission policy admits both the primary and the search source and contains no adapter exclusions.
 [Section 18](#18-open-questions) records this default as open for confirmation.
@@ -861,7 +861,7 @@ configuration has three parts.
 |                        | Daily threshold         | `reporting.daily_threshold`    | An integer from 1 through 4,294,967,295 | None; required                      |
 | **Detection settings** | Pattern list            | `detection.patterns`           | At least one valid office pattern     | None; required                        |
 |                        | Admitted suffix sources | `detection.admitted_sources`   | At least one suffix source            | Primary and search (provisional, Q-1) |
-|                        | Adapter exclusions      | `detection.adapter_exclusions` | Any number; each a nonempty `name` or `kind` | None                                  |
+|                        | Adapter exclusions      | `detection.adapter_exclusions` | Any number; each a nonempty `name` or `description` | None                    |
 | **Location settings**  | Store directory         | `locations.store_directory`    | A directory                           | None; required                        |
 |                        | Backup directory        | `locations.backup_directory`   | A directory                           | None; required                        |
 
@@ -873,7 +873,7 @@ daily_threshold = 2
 [detection]
 patterns = ["corp.example", "*.corp.example"]
 admitted_sources = ["primary", "search"]
-adapter_exclusions = [{ name = "VPN" }, { kind = "Example Tunnel Adapter" }]
+adapter_exclusions = [{ name = "VPN" }, { description = "Example Tunnel Adapter" }]
 
 [locations]
 store_directory = 'data'
@@ -1034,7 +1034,7 @@ per-interface settings of the operating system's DNS client, which report the se
 |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Active adapters, in order | The adapters that the adapter enumeration reports with operational status up, in the order it reports them.                                 | Verified: 3 adapters on each Windows 11 host and 2 on the Windows Server host, all up, the loopback adapter among them; when every interface was requested, the enumeration also reported adapters that were not present, 20 and 12 adapters in all. That the order follows the route metric is assumed from operating-system documentation. |
 | Adapter name              | The adapter's displayed name.                                                                                                               | Verified: values such as `Ethernet 5` and `Loopback Pseudo-Interface 1`, equal to the names that the operating system's own adapter listing shows.                                                                                                                                                                                           |
-| Adapter kind              | The adapter's device description.                                                                                                           | Verified: values such as `Microsoft Hyper-V Network Adapter #3`, to which the operating system had appended an instance number.                                                                                                                                                                                                              |
+| Adapter description       | The adapter's device description.                                                                                                           | Verified: values such as `Microsoft Hyper-V Network Adapter #3`, to which the operating system had appended an instance number.                                                                                                                                                                                                              |
 | Primary candidate         | The connection-specific suffix.                                                                                                             | Verified: both a suffix assigned by the network's address-assignment service and a suffix configured on the adapter were reported, with letter case and a trailing dot exactly as configured.                                                                                                                                                |
 | Search candidates         | The adapter's own search list from the DNS client, in configured order, followed by the adapter enumeration's suffix list (assumption A-2). | Verified for the first: a configured list of three domains was reported in order, as one text separated by spaces, with letter case, trailing dots, and a repeated value exactly as configured; no other separator was observed. The second was empty in every configuration observed.                                                       |
 | IPv4 addresses            | The adapter's unicast IPv4 addresses.                                                                                                       | Verified: equal to the addresses that the operating system's own configuration listing shows.                                                                                                                                                                                                                                                |
@@ -1107,11 +1107,11 @@ another host. Its records reside only in the store and in the backup destination
 
 ### 15.2 Retained data
 
-Each observation that contains a snapshot retains the adapter name, adapter kind, suffix candidates, and IPv4 addresses
-of every active adapter at the moment of the sample, whether or not the adapter was relevant to the verdict. Over time
-this record forms a detailed history of the networks to which the host was connected, including home, travel, and public
-networks, from which the user's locations can be inferred. Because observations are append-only, no operation removes
-this history, and every backup artifact contains it in full.
+Each observation that contains a snapshot retains the adapter name, adapter description, suffix candidates, and IPv4
+addresses of every active adapter at the moment of the sample, whether or not the adapter was relevant to the verdict.
+Over time this record forms a detailed history of the networks to which the host was connected, including home, travel,
+and public networks, from which the user's locations can be inferred. Because observations are append-only, no operation
+removes this history, and every backup artifact contains it in full.
 
 ### 15.3 Volume
 
@@ -1119,8 +1119,8 @@ At an assumed cadence of one sample every 5 minutes on a host that runs continuo
 observations in a 365-day year. The size of one observation's content is estimated at 74 to 4,666 bytes, on the
 following basis:
 
-- per adapter, an adapter name and an adapter kind of 8 to 64 bytes each, 1 to 5 suffix candidates of 8 to 64 bytes plus
-  1 byte for the source, and 1 to 3 IPv4 addresses of 4 bytes each, giving 29 to 465 bytes;
+- per adapter, an adapter name and an adapter description of 8 to 64 bytes each, 1 to 5 suffix candidates of 8 to 64
+  bytes plus 1 byte for the source, and 1 to 3 IPv4 addresses of 4 bytes each, giving 29 to 465 bytes;
 - 2 to 10 active adapters, giving 58 to 4,650 bytes;
 - 16 bytes for the captured instant and offset.
 
@@ -1134,7 +1134,7 @@ figures are estimates; neither has been measured.
 
 | ID   | Risk                                                                                                                                                                                                                  | Basis                                                                                                                      | Consequence                                                                                                                                                         | Mitigation                                                                                                                                                                                                                                    |
 |------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R-1  | An admission policy that is too broad produces office-detected verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)). | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office-detected verdict permanently.                                                                  | Adapter exclusions, which match an adapter name or kind exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual overrides for affected dates; retained evidence to identify them. |
+| R-1  | An admission policy that is too broad produces office-detected verdicts for connections made from elsewhere, such as through a virtual private network. The proposed default admits such a connection's domain ([Section 6.2](#62-classification-and-admission)). | Assumption A-3.                                                                                                            | Because verdicts are fixed, the affected observations keep an office-detected verdict permanently.                                                                  | Adapter exclusions, which match an adapter name or description exactly, so an instance number that the operating system appends or changes ([Section 13.1](#131-network-sources-and-their-translation)) can defeat one; manual overrides for affected dates; retained evidence to identify them. |
 | R-2  | An admission policy that is too narrow produces office-not-detected verdicts for office connections.                                                                                                                  | The primary and search sources are distinct ([Section 2.4](#24-network-evidence)), and an office network need not assign its domain in both roles. | Office-detected verdicts are under-counted permanently, so affected dates may fail to qualify.                                                                      | The proposed default admits both sources; manual overrides.                                                                                                                                                                                   |
 | R-3  | Retained evidence forms a location history that no operation removes.                                                                                                                                                 | [Section 15.2](#152-retained-data).                                                                                                              | Disclosure of the store or of a backup artifact exposes the user's movements.                                                                                       | Local storage only; the user chooses backup destinations; retention controls are open (Q-3).                                                                                                                                                  |
 | R-4  | A change to the matching rules made without a new version makes the audit record misleading.                                                                                                                          | [Section 6.4](#64-evidence-retained-for-audit) relies on the recorded version identifying the rules that produced each verdict.                               | An audit attributes a verdict to the wrong rules.                                                                                                                   | Every revision of the matching rules receives a distinct version, and every version in the record remains implemented.                                                                                                                        |
