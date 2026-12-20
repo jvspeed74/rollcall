@@ -1,4 +1,4 @@
-#![expect(unused_variables, clippy::missing_errors_doc, reason = "scaffold")]
+#![expect(clippy::missing_errors_doc, reason = "scaffold")]
 
 use std::fmt;
 use std::net::Ipv4Addr;
@@ -78,12 +78,12 @@ impl OsText {
 
     #[must_use]
     pub fn is_well_formed(&self) -> bool {
-        todo!()
+        char::decode_utf16(self.0.iter().copied()).all(|c| c.is_ok())
     }
 
     #[must_use]
     pub fn to_utf8(&self) -> Option<String> {
-        todo!()
+        String::from_utf16(&self.0).ok()
     }
 }
 
@@ -95,7 +95,7 @@ impl From<Vec<u16>> for OsText {
 
 impl From<&str> for OsText {
     fn from(text: &str) -> Self {
-        todo!()
+        Self::new(text.encode_utf16().collect())
     }
 }
 
@@ -252,6 +252,34 @@ impl TryFrom<u32> for Win32ErrorCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn os_text_with_paired_surrogates_is_well_formed_and_converts() {
+        for (units, expected) in [
+            (vec![0x0063, 0x006F], "co"),
+            (vec![0xD83D, 0xDE00], "😀"),
+            (vec![], ""),
+        ] {
+            let text = OsText::new(units);
+            assert!(text.is_well_formed(), "{expected:?}");
+            assert_eq!(text.to_utf8().as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn os_text_with_lone_surrogate_is_ill_formed_and_has_no_utf8() {
+        for units in [vec![0xDE00, 0xD83D], vec![0xD83D, 0x0063]] {
+            let text = OsText::new(units.clone());
+            assert!(!text.is_well_formed(), "{units:04X?}");
+            assert_eq!(text.to_utf8(), None, "{units:04X?}");
+        }
+    }
+
+    #[test]
+    fn os_text_from_str_encodes_utf16_units() {
+        assert_eq!(OsText::from("co").units(), [0x0063, 0x006F]);
+        assert_eq!(OsText::from("😀").units(), [0xD83D, 0xDE00]);
+    }
 
     #[test]
     fn inspection_step_accepts_lengths_1_through_64_of_allowed_bytes() {
