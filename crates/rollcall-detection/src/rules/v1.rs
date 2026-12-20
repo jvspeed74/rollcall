@@ -12,7 +12,13 @@ use crate::snapshot::{Adapter, OsText, SuffixSource};
 /// A DNS suffix in the form that [`matches()`] compares: a domain name, left after removing one
 /// trailing dot if the suffix has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NormalizedSuffix(pub(super) String);
+pub(crate) struct NormalizedSuffix(String);
+
+impl NormalizedSuffix {
+    pub(super) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 
 /// Returns why `text` is not a valid office pattern, or `None` if it is one.
 ///
