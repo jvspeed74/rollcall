@@ -39,7 +39,7 @@ The statements can be ported from the `constraints` command on the branch `probe
   `synchronous` 1.
 - `ddl_and_declarations_agree_on_reason_beginning_with_u0000` and `ddl_and_detection_agree_on_pattern_beginning_with_u0000`: blocked
   until it is decided whether U+0000 is valid. The schema rejects text that begins with it, because SQLite's `length()`
-  stops at the first NUL. Declarations (for a reason) and Detection (for a pattern) accept it.
+  stops at the first NUL. Declarations (for a reason) and Detection (for a pattern or an adapter exclusion) accept it.
 
 ### Opening
 
