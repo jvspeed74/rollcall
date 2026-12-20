@@ -111,7 +111,7 @@ pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration,
 mod tests {
     use super::*;
     use rollcall_detection::profile::DetectionSettings;
-    use rollcall_detection::rules::CURRENT;
+    use rollcall_detection::rules::RulesVersion;
     use rollcall_detection::snapshot::SuffixSource;
     use std::path::Path;
 
@@ -309,7 +309,7 @@ backup_directory = 'backup'
             sources: vec![SuffixSource::Primary, SuffixSource::Search],
             exclusions: Vec::new(),
         };
-        let expected = DetectionProfile::parse(CURRENT, settings).unwrap();
+        let expected = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
         assert_eq!(configuration.detection, expected);
     }
 
@@ -327,6 +327,20 @@ backup_directory = 'backup'
             r#"adapter_exclusions = [{ name = "" }]"#,
             "detection.adapter_exclusions",
         );
+    }
+
+    #[test]
+    #[ignore = "scaffold"]
+    fn parse_and_validate_reports_an_empty_exclusion_with_an_invalid_pattern() {
+        let text = with_line("patterns", r#"patterns = ["a..example"]"#)
+            .replace(r#"{ name = "VPN" }"#, r#"{ name = "" }"#);
+        let settings = violated_settings(&text);
+        for setting in ["detection.patterns", "detection.adapter_exclusions"] {
+            assert!(
+                settings.iter().any(|violated| is_within(violated, setting)),
+                "{setting}: {settings:?}"
+            );
+        }
     }
 
     #[test]

@@ -70,7 +70,7 @@ user did not write.
 
 ### Confirmation
 
-* The test `check_pattern_rejects_invalid_forms` includes U+000B, U+0085, U+00A0, U+2003, U+2028, and U+3000.
+* The test `pattern_defect_rejects_invalid_forms` includes U+000B, U+0085, U+00A0, U+2003, U+2028, and U+3000.
 
 Revisit this decision if a user reports a pattern that never matched because of an invisible character, or if patterns
 are shown on a terminal without escaping.

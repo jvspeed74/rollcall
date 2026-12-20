@@ -24,8 +24,8 @@ pub struct CandidateTrace {
 ///
 /// The adapter position refers to [`Snapshot::adapters`], the candidate position to that
 /// adapter's [`candidates`](super::snapshot::Adapter::candidates), and the pattern position to
-/// the profile's [`patterns`](super::profile::PatternList::patterns). Excluded adapters and
-/// unadmitted candidates keep their places in these lists.
+/// [`PatternList::as_slice`](super::profile::PatternList::as_slice) on the profile's pattern list.
+/// Excluded adapters and unadmitted candidates keep their places in these lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Provenance {
     adapter: u32,

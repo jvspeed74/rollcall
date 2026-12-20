@@ -37,9 +37,9 @@ The statements can be ported from the `constraints` command on the branch `probe
 - `schema_text_matches_constants_after_create_and_vacuum_into`
 - `connection_settings_are_applied`: foreign keys on, trusted schema off, defensive on, double-quoted strings off, WAL,
   `synchronous` 1.
-- `ddl_and_declarations_agree_on_reason_beginning_with_u0000` and `ddl_and_detection_agree_on_pattern_beginning_with_u0000`: blocked
-  until it is decided whether U+0000 is valid. The schema rejects text that begins with it, because SQLite's `length()`
-  stops at the first NUL. Declarations (for a reason) and Detection (for a pattern) accept it.
+- `ddl_and_declarations_agree_on_reason_beginning_with_u0000`: blocked until it is decided whether U+0000 is valid in a
+  reason. The schema rejects a reason that begins with it, because SQLite's `length()` stops at the first NUL, and
+  Declarations accepts it.
 
 ### Opening
 
@@ -105,11 +105,12 @@ Matching, as one table:
 | `corp.example`   | `corp.example` U+3000    | no    | White space is malformed    |
 
 - `classify_first_adapter_wins`, `classify_first_candidate_within_adapter_wins`,
-  `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_exact_name`,
+  `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_name`,
   `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_office_not_detected`,
   `classification_trace_lists_every_adapter_and_candidate`.
-- `classify_exclusion_is_exact_not_prefix`: `Microsoft Hyper-V Network Adapter` does not exclude
+- `classify_exclusion_matches_whole_text_not_prefix`: `Microsoft Hyper-V Network Adapter` does not exclude
   `Microsoft Hyper-V Network Adapter #3`.
+- `classify_exclusion_folds_only_ascii_case`: `vpn` excludes `VPN`, and `ß` does not exclude `SS`.
 - `classify_accepts_4096_unit_candidate`: 4,096 units of `a`, then of 0xD800, against `corp.example`. No panic, and the
   verdict is office not detected. Any network the host joins can supply this text, and a panic would lose the sample.
 
@@ -119,7 +120,7 @@ Matching, as one table:
 admitted, and a pattern that matches, and no earlier combination in adapter, candidate, pattern order matches. With no
 match, no combination matches. The oracle tries every combination. Also: appending adapters or patterns changes nothing,
 and prepending an excluded adapter shifts the adapter position by 1. It must fail when the pattern loop is outermost,
-when exclusion uses a prefix, and when the last match is returned.
+when exclusion uses a prefix or compares case-sensitively, and when the last match is returned.
 
 **Matching rules v1.** Each generated input carries its expected result:
 

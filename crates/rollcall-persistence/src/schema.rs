@@ -4,6 +4,8 @@ pub(crate) const APPLICATION_ID: u32 = 0x524F_4C4C;
 pub(crate) const USER_VERSION: i32 = 1;
 pub(crate) const FILE_NAME: &str = "rollcall.sqlite3";
 
+// Detection text is compared with '' because SQLite's length() stops at the first U+0000, which
+// detection accepts.
 pub(crate) const DDL: &[&str] = &[
     r"CREATE TABLE detection_profile (
     profile_id                INTEGER PRIMARY KEY CHECK (profile_id >= 1),
@@ -15,14 +17,14 @@ pub(crate) const DDL: &[&str] = &[
     r"CREATE TABLE profile_pattern (
     profile_id       INTEGER NOT NULL REFERENCES detection_profile (profile_id),
     pattern_position INTEGER NOT NULL CHECK (pattern_position BETWEEN 0 AND 4294967295),
-    pattern_text     TEXT    NOT NULL CHECK (length(pattern_text) >= 1),
+    pattern_text     TEXT    NOT NULL CHECK (pattern_text <> ''),
     PRIMARY KEY (profile_id, pattern_position)
 ) STRICT, WITHOUT ROWID;",
     r"CREATE TABLE profile_exclusion (
     profile_id         INTEGER NOT NULL REFERENCES detection_profile (profile_id),
     exclusion_position INTEGER NOT NULL CHECK (exclusion_position BETWEEN 0 AND 4294967295),
     target             TEXT    NOT NULL CHECK (target IN ('name', 'description')),
-    exclusion_text     TEXT    NOT NULL CHECK (length(exclusion_text) >= 1),
+    exclusion_text     TEXT    NOT NULL CHECK (exclusion_text <> ''),
     PRIMARY KEY (profile_id, exclusion_position)
 ) STRICT, WITHOUT ROWID;",
     r"CREATE TABLE snapshot (
@@ -120,3 +122,53 @@ BEGIN SELECT RAISE(ABORT, 'rollcall: backup_reservation only increases'); END;",
     r"CREATE TRIGGER backup_reservation_no_delete BEFORE DELETE ON backup_reservation
 BEGIN SELECT RAISE(ABORT, 'rollcall: backup_reservation is never deleted'); END;",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rollcall_detection::profile::{
+        AdapterExclusion, DetectionProfile, DetectionSettings, ExclusionText,
+    };
+    use rollcall_detection::rules::RulesVersion;
+    use rollcall_detection::snapshot::SuffixSource;
+    use rusqlite::Connection;
+
+    #[test]
+    fn ddl_and_detection_agree_on_pattern_beginning_with_u0000() {
+        let text = "\0corp.example";
+        let exclusion = ExclusionText::new(text.to_owned()).unwrap();
+        let settings = DetectionSettings {
+            patterns: vec![text.to_owned()],
+            sources: vec![SuffixSource::Primary],
+            exclusions: vec![AdapterExclusion::Name(exclusion)],
+        };
+        assert!(DetectionProfile::parse(RulesVersion::CURRENT, settings).is_ok());
+
+        let store = Connection::open_in_memory().unwrap();
+        for statement in DDL {
+            store.execute_batch(statement).unwrap();
+        }
+        store
+            .execute(
+                "INSERT INTO detection_profile VALUES (1, 1, 'primary', 1, x'00')",
+                (),
+            )
+            .unwrap();
+        let insert_pattern = |position: u32, text: &str| {
+            store.execute(
+                "INSERT INTO profile_pattern VALUES (1, ?1, ?2)",
+                (position, text),
+            )
+        };
+        let insert_exclusion = |position: u32, text: &str| {
+            store.execute(
+                "INSERT INTO profile_exclusion VALUES (1, ?1, 'name', ?2)",
+                (position, text),
+            )
+        };
+        assert_eq!(insert_pattern(0, text), Ok(1));
+        assert_eq!(insert_exclusion(0, text), Ok(1));
+        assert!(insert_pattern(1, "").is_err());
+        assert!(insert_exclusion(1, "").is_err());
+    }
+}

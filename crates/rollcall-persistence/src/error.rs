@@ -13,7 +13,7 @@ use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
 };
-use rollcall_detection::profile::ProfileErrors;
+use rollcall_detection::profile::{EmptyExclusionError, ProfileErrors};
 use rollcall_detection::rules::UnknownRulesVersion;
 use rollcall_detection::snapshot::InvalidInspectionStep;
 
@@ -239,6 +239,8 @@ pub enum ValueDefect {
     TextOutOfDomain(String),
     #[error(transparent)]
     EmptyReason(#[from] EmptyReason),
+    #[error(transparent)]
+    EmptyExclusion(#[from] EmptyExclusionError),
     #[error(transparent)]
     LocalDate(#[from] LocalDateMismatch),
     #[error(transparent)]

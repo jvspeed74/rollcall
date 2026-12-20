@@ -199,7 +199,7 @@ impl StoredObservation {
 mod tests {
     use super::*;
     use crate::profile::DetectionSettings;
-    use crate::rules::CURRENT;
+    use crate::rules::RulesVersion;
     use crate::snapshot::SuffixSource;
 
     use jiff::Timestamp;
@@ -222,7 +222,7 @@ mod tests {
             sources: vec![SuffixSource::Primary],
             exclusions: Vec::new(),
         };
-        let profile = DetectionProfile::parse(CURRENT, settings).unwrap();
+        let profile = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
         let evidence = Evidence::Completed {
             snapshot: Snapshot::new(Vec::new()),
             matched: None,
