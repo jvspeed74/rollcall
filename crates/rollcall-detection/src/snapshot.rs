@@ -191,7 +191,7 @@ impl InspectionStep {
 
 impl fmt::Display for InspectionStep {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+        formatter.write_str(&self.0)
     }
 }
 
@@ -199,7 +199,7 @@ impl FromStr for InspectionStep {
     type Err = InvalidInspectionStep;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        todo!()
+        Self::try_from(text.to_owned())
     }
 }
 
@@ -207,7 +207,26 @@ impl TryFrom<String> for InspectionStep {
     type Error = InvalidInspectionStep;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        todo!()
+        if text.is_empty() {
+            return Err(InvalidInspectionStep::Empty);
+        }
+
+        if text.len() > 64 {
+            return Err(InvalidInspectionStep::TooLong { length: text.len() });
+        }
+
+        for (index, byte) in text.bytes().enumerate() {
+            if !(byte.is_ascii_lowercase()
+                || byte.is_ascii_digit()
+                || byte == b'-'
+                || byte == b'_'
+                || byte == b'.')
+            {
+                return Err(InvalidInspectionStep::InvalidByte { index, byte });
+            }
+        }
+
+        Ok(InspectionStep(text))
     }
 }
 
@@ -233,6 +252,46 @@ impl TryFrom<u32> for Win32ErrorCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspection_step_accepts_lengths_1_through_64_of_allowed_bytes() {
+        for text in ["a", &"a".repeat(64), "get_adapters_addresses", "a0_.-"] {
+            let step: InspectionStep = text.parse().unwrap();
+            assert_eq!(step.as_str(), text);
+            assert_eq!(step.to_string(), text);
+        }
+    }
+
+    #[test]
+    fn inspection_step_rejects_empty_text() {
+        assert_eq!(
+            "".parse::<InspectionStep>(),
+            Err(InvalidInspectionStep::Empty)
+        );
+    }
+
+    #[test]
+    fn inspection_step_rejects_more_than_64_bytes() {
+        assert_eq!(
+            "a".repeat(65).parse::<InspectionStep>(),
+            Err(InvalidInspectionStep::TooLong { length: 65 })
+        );
+    }
+
+    #[test]
+    fn inspection_step_rejects_first_byte_outside_allowed_set() {
+        for (text, index, byte) in [
+            ("A", 0, b'A'),
+            ("get/adapters", 3, b'/'),
+            ("dns.é", 4, 0xC3),
+        ] {
+            assert_eq!(
+                text.parse::<InspectionStep>(),
+                Err(InvalidInspectionStep::InvalidByte { index, byte }),
+                "{text:?}"
+            );
+        }
+    }
 
     #[test]
     fn win32_error_code_rejects_zero() {
