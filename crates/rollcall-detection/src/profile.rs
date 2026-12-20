@@ -43,7 +43,7 @@ pub enum AdmittedSources {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdapterExclusion {
     Name(String),
-    Kind(String),
+    Description(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,7 +150,7 @@ impl DetectionProfile {
     /// - [`ProfileError::InvalidPatterns`] holds each text that is not a valid [`OfficePattern`].
     /// - [`ProfileError::NoPatterns`] means `settings.patterns` is empty.
     /// - [`ProfileError::NoSources`] means `settings.sources` is empty.
-    /// - [`ProfileError::EmptyExclusion`] means an exclusion has an empty name or kind.
+    /// - [`ProfileError::EmptyExclusion`] means an exclusion has an empty name or description.
     pub fn parse(
         rules: MatchingRulesVersion,
         settings: DetectionSettings,
