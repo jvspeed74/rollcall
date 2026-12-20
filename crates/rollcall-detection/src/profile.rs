@@ -7,8 +7,9 @@
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use super::rules::{ExclusionRules, PatternRules, RulesVersion, SourceRules, v1};
-use super::snapshot::{Adapter, OsText, SuffixSource};
+use super::classify::Classification;
+use super::rules::{ExclusionRules, OrderRules, PatternRules, RulesVersion, SourceRules, v1};
+use super::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
 /// A domain-name pattern, supplied by the user, that identifies the office network.
 ///
@@ -206,7 +207,7 @@ impl PatternList {
     }
 
     /// Returns the patterns in the order of [`DetectionSettings::patterns`], repeats included,
-    /// which is the order [`classify`](crate::classify::classify) tries them.
+    /// which is the order [`DetectionProfile::classify`] tries them.
     #[must_use]
     pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
@@ -294,6 +295,21 @@ impl DetectionProfile {
     #[must_use]
     pub fn admission(&self) -> &AdmissionPolicy {
         &self.admission
+    }
+
+    /// Matches the DNS suffixes in `snapshot` against this profile's office patterns, under its
+    /// version of the matching rules.
+    ///
+    /// Adapters are examined in snapshot order, skipping excluded ones. Within an adapter, admitted
+    /// suffix candidates are examined in order, each against the patterns in list order. The first
+    /// adapter, candidate, and pattern that match form the *match*.
+    ///
+    /// The result lists every adapter and candidate, including excluded and unadmitted ones.
+    #[must_use]
+    pub fn classify(&self, snapshot: &Snapshot) -> Classification {
+        match self.rules_version.ruleset().order {
+            OrderRules::V1 => v1::classify(self, snapshot),
+        }
     }
 
     /// Returns `true` if a suffix candidate from `source` may produce a match.

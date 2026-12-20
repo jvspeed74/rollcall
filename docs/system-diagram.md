@@ -240,7 +240,7 @@ sequenceDiagram
     Shell->>Net: inspect()
     Net-->>Shell: Inspection
     Shell->>Det: NewObservation::new(instant, profile, inspection)
-    Det->>Det: classify(snapshot, profile)
+    Det->>Det: profile.classify(snapshot)
     Det-->>Shell: NewObservation with verdict
     Shell->>Store: open(store directory)
     Shell->>Store: append_observation(observation)

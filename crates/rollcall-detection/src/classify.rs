@@ -1,8 +1,5 @@
 #![expect(unused_variables, reason = "scaffold")]
 
-use super::profile::DetectionProfile;
-use super::snapshot::Snapshot;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Classification {
     adapters: Vec<AdapterTrace>,
@@ -22,8 +19,9 @@ pub struct CandidateTrace {
 
 /// The positions of the adapter, suffix candidate, and office pattern that form a match.
 ///
-/// The adapter position refers to [`Snapshot::adapters`], the candidate position to that
-/// adapter's [`candidates`](super::snapshot::Adapter::candidates), and the pattern position to
+/// The adapter position refers to [`Snapshot::adapters`](super::snapshot::Snapshot::adapters),
+/// the candidate position to that adapter's
+/// [`candidates`](super::snapshot::Adapter::candidates), and the pattern position to
 /// [`PatternList::as_slice`](super::profile::PatternList::as_slice) on the profile's pattern list.
 /// Excluded adapters and unadmitted candidates keep their places in these lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,18 +43,6 @@ pub enum OfficeDetectionVerdict {
     Detected,
     /// No pattern matched, or the inspection failed.
     NotDetected,
-}
-
-/// Matches the DNS suffixes in `snapshot` against the office patterns of `profile`.
-///
-/// Adapters are examined in snapshot order, skipping excluded ones. Within an adapter, admitted
-/// suffix candidates are examined in order, each against the patterns in list order. The first
-/// adapter, candidate, and pattern that match form the *match*.
-///
-/// The result lists every adapter and candidate, including excluded and unadmitted ones.
-#[must_use]
-pub fn classify(snapshot: &Snapshot, profile: &DetectionProfile) -> Classification {
-    todo!()
 }
 
 impl Classification {

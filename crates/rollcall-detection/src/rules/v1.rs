@@ -6,8 +6,11 @@
 //! Once a release stores observations under version 1, the behavior of these functions must not
 //! change, because a stored verdict is explained by them. Put a changed rule in a new version.
 
-use crate::profile::{AdmissionPolicy, OfficePattern, PatternDefect, PatternList};
-use crate::snapshot::{Adapter, OsText, SuffixSource};
+use crate::classify::Classification;
+use crate::profile::{
+    AdmissionPolicy, DetectionProfile, OfficePattern, PatternDefect, PatternList,
+};
+use crate::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
 /// A DNS suffix in the form that [`matches()`] compares: a domain name, left after removing one
 /// trailing dot if the suffix has one.
@@ -37,6 +40,15 @@ pub(crate) fn pattern_defect(text: &str) -> Option<PatternDefect> {
     } else {
         None
     }
+}
+
+/// Classifies `snapshot` in the version 1 order: adapters in snapshot order, then each adapter's
+/// candidates in order, then the patterns in list order.
+///
+/// It applies the other areas of the rules through the methods of `profile`, not through this
+/// module's functions, so that a later version can keep this order and change another area.
+pub(crate) fn classify(profile: &DetectionProfile, snapshot: &Snapshot) -> Classification {
+    todo!()
 }
 
 pub(crate) fn admits(policy: &AdmissionPolicy, source: SuffixSource) -> bool {

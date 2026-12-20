@@ -20,17 +20,22 @@ pub enum RulesVersion {
 /// The rules that one [`RulesVersion`] uses in each area of matching.
 ///
 /// Each field's type is an enum whose variants are named for the version that introduced them. A
-/// later version that keeps an area's rules selects the earlier variant. The order of
-/// classification is also a matching rule, but no field here selects it:
-/// [`classify`](crate::classify::classify) holds it.
+/// later version that keeps an area's rules selects the earlier variant.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ruleset {
+    /// The order in which classification examines adapters, candidates, and patterns.
+    pub(crate) order: OrderRules,
     /// Pattern syntax, suffix normalization, and comparison.
     pub(crate) patterns: PatternRules,
     /// Which suffix sources are admitted.
     pub(crate) sources: SourceRules,
     /// Which adapters an exclusion skips.
     pub(crate) exclusions: ExclusionRules,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum OrderRules {
+    V1,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -55,6 +60,7 @@ impl RulesVersion {
     pub(crate) fn ruleset(self) -> Ruleset {
         match self {
             Self::V1 => Ruleset {
+                order: OrderRules::V1,
                 patterns: PatternRules::V1,
                 sources: SourceRules::V1,
                 exclusions: ExclusionRules::V1,
