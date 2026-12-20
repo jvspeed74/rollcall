@@ -220,6 +220,12 @@ impl PatternList {
     pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
     }
+
+    /// Returns the pattern at `index`, or `None` if `index` is past the last pattern.
+    #[must_use]
+    pub fn get(&self, index: PatternIndex) -> Option<&OfficePattern> {
+        self.patterns.get(usize::try_from(index.get()).ok()?)
+    }
 }
 
 impl PatternIndex {
@@ -275,6 +281,12 @@ impl AdmissionPolicy {
     #[must_use]
     pub fn exclusions(&self) -> &[AdapterExclusion] {
         &self.exclusions
+    }
+
+    /// Returns the exclusion at `index`, or `None` if `index` is past the last exclusion.
+    #[must_use]
+    pub fn exclusion(&self, index: ExclusionIndex) -> Option<&AdapterExclusion> {
+        self.exclusions.get(usize::try_from(index.get()).ok()?)
     }
 }
 

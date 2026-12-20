@@ -174,6 +174,12 @@ impl Snapshot {
     pub fn adapters(&self) -> &[Adapter] {
         &self.adapters
     }
+
+    /// Returns the adapter at `index`, or `None` if `index` is past the last adapter.
+    #[must_use]
+    pub fn adapter(&self, index: AdapterIndex) -> Option<&Adapter> {
+        self.adapters.get(usize::try_from(index.get()).ok()?)
+    }
 }
 
 impl Adapter {
@@ -217,6 +223,12 @@ impl Adapter {
     #[must_use]
     pub fn candidates(&self) -> &[SuffixCandidate] {
         &self.candidates
+    }
+
+    /// Returns the suffix candidate at `index`, or `None` if `index` is past the last candidate.
+    #[must_use]
+    pub fn candidate(&self, index: CandidateIndex) -> Option<&SuffixCandidate> {
+        self.candidates.get(usize::try_from(index.get()).ok()?)
     }
 
     /// Returns the adapter's unicast IPv4 addresses.
