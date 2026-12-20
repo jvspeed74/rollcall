@@ -16,7 +16,7 @@ pub(crate) struct NormalizedSuffix(pub(super) String);
 
 /// Returns why `text` is not a valid office pattern, or `None` if it is one.
 ///
-/// Reports one defect for a text that has several.
+/// Reports one defect for a text that has several; which one is unspecified.
 pub(crate) fn pattern_defect(text: &str) -> Option<PatternDefect> {
     if text.is_empty() {
         Some(PatternDefect::Empty)

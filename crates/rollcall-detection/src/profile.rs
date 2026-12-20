@@ -94,7 +94,7 @@ pub struct DetectionSettings {
 
 /// Why a text is not a valid [`OfficePattern`].
 ///
-/// A text with several defects is reported with only one of them.
+/// A text with several defects is reported with only one of them, and which one is unspecified.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PatternDefect {
     #[error("the pattern is empty")]
