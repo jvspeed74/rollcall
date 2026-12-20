@@ -56,12 +56,12 @@ impl Classification {
 
     /// Returns the first match, or `None` if nothing matched.
     #[must_use]
-    pub fn matched(&self) -> Option<Provenance> {
+    pub fn provenance(&self) -> Option<Provenance> {
         todo!()
     }
 
-    /// Returns [`OfficeDetectionVerdict::Detected`] exactly when [`matched`](Self::matched) returns
-    /// `Some`.
+    /// Returns [`OfficeDetectionVerdict::Detected`] exactly when
+    /// [`provenance`](Self::provenance) returns `Some`.
     #[must_use]
     pub fn verdict(&self) -> OfficeDetectionVerdict {
         todo!()

@@ -28,7 +28,7 @@ pub enum InvalidObservationNumber {
 pub enum Evidence {
     Completed {
         snapshot: Snapshot,
-        matched: Option<Provenance>,
+        provenance: Option<Provenance>,
     },
     Failed(InspectionFailure),
 }
@@ -83,9 +83,9 @@ impl ObservationNumber {
 
 impl Evidence {
     #[must_use]
-    pub fn matched(&self) -> Option<Provenance> {
+    pub fn provenance(&self) -> Option<Provenance> {
         match self {
-            Self::Completed { matched, .. } => *matched,
+            Self::Completed { provenance, .. } => *provenance,
             Self::Failed(_) => None,
         }
     }
@@ -225,7 +225,7 @@ mod tests {
         let profile = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
         let evidence = Evidence::Completed {
             snapshot: Snapshot::new(Vec::new()),
-            matched: None,
+            provenance: None,
         };
         assert_eq!(
             StoredObservation::new(header, profile, evidence),
