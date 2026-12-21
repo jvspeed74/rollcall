@@ -94,16 +94,12 @@ pub struct CandidateDiagnosis<'report> {
     pattern_match: Option<&'report OfficePattern>,
 }
 
-#[must_use]
-pub fn assemble_diagnose(
-    clock: ClockReading,
-    snapshot: Snapshot,
-    profile: DetectionProfile,
-) -> DiagnoseReport {
-    todo!()
-}
-
 impl DiagnoseReport {
+    #[must_use]
+    pub fn assemble(clock: ClockReading, snapshot: Snapshot, profile: DetectionProfile) -> Self {
+        todo!()
+    }
+
     #[must_use]
     pub fn clock(&self) -> &ClockReading {
         &self.clock
@@ -174,16 +170,16 @@ pub struct SampleReport {
     qualification: DailyQualification,
 }
 
-#[must_use]
-pub fn assemble_sample(
-    observation: &NewObservation,
-    counts: DayCounts,
-    threshold: DailyThreshold,
-) -> SampleReport {
-    todo!()
-}
-
 impl SampleReport {
+    #[must_use]
+    pub fn assemble(
+        observation: &NewObservation,
+        counts: DayCounts,
+        threshold: DailyThreshold,
+    ) -> Self {
+        todo!()
+    }
+
     #[must_use]
     pub fn verdict(self) -> OfficeDetectionVerdict {
         self.verdict
@@ -216,21 +212,17 @@ pub struct QuarterSummary {
     weekday_holidays: Vec<CalendarDate>,
 }
 
-/// Summarizes the quarter that `view` spans, counting the days left from `today`.
-///
-/// # Panics
-///
-/// Panics if `view` does not span exactly one calendar quarter.
-#[must_use]
-pub fn assemble_quarter_summary(
-    view: &RecordView,
-    today: CalendarDate,
-    policy: ReportingPolicy,
-) -> QuarterSummary {
-    todo!()
-}
-
 impl QuarterSummary {
+    /// Summarizes the quarter that `view` spans, counting the days left from `today`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `view` does not span exactly one calendar quarter.
+    #[must_use]
+    pub fn assemble(view: &RecordView, today: CalendarDate, policy: ReportingPolicy) -> Self {
+        todo!()
+    }
+
     #[must_use]
     pub fn quarter(&self) -> Quarter {
         self.quarter
@@ -268,7 +260,7 @@ impl QuarterSummary {
     }
 
     /// Returns the number of dates in the quarter on or after the `today` given to
-    /// [`assemble_quarter_summary`], weekends and holidays included.
+    /// [`assemble`](Self::assemble), weekends and holidays included.
     ///
     /// This is the whole quarter if it lies in the future, and 0 if it lies in the past.
     #[must_use]
@@ -297,9 +289,11 @@ pub struct DailyHistory {
     days: Vec<DayEntry>,
 }
 
-#[must_use]
-pub fn assemble_daily_history(view: &RecordView, threshold: DailyThreshold) -> DailyHistory {
-    todo!()
+impl DailyHistory {
+    #[must_use]
+    pub fn assemble(view: &RecordView, threshold: DailyThreshold) -> Self {
+        todo!()
+    }
 }
 
 impl DayEntry {

@@ -114,7 +114,7 @@ graph TB
     end
 
     subgraph Report["Report assembly — rollcall-report"]
-        ASM["assemble_diagnose · assemble_sample<br/>assemble_quarter_summary · assemble_daily_history"]
+        ASM["DiagnoseReport::assemble · SampleReport::assemble<br/>QuarterSummary::assemble · DailyHistory::assemble"]
     end
 
     subgraph Persistence["Persistence — rollcall-persistence"]
@@ -200,7 +200,7 @@ graph LR
     end
 
     subgraph S6["⑥ Assemble"]
-        J["assemble_sample<br/>verdict · counts · qualification"]
+        J["SampleReport::assemble<br/>verdict · counts · qualification"]
     end
 
     subgraph S7["⑦ Present"]
@@ -246,7 +246,7 @@ sequenceDiagram
     Shell->>Store: append_observation(observation)
     Store-->>Shell: ObservationNumber, DayCounts
     alt inspection completed
-        Shell->>Rep: assemble_sample(observation, counts, threshold)
+        Shell->>Rep: SampleReport::assemble(observation, counts, threshold)
         Rep-->>Shell: SampleReport
     else inspection failed
         Shell->>Shell: SampleInspectionFailed with the observation number
@@ -267,20 +267,20 @@ graph LR
     subgraph Diag["Diagnose"]
         G1["Clock::capture<br/>ClockReading"]
         G2["NetworkSource::inspect<br/>Inspection"]
-        G3["assemble_diagnose<br/>runs classify"]
+        G3["DiagnoseReport::assemble<br/>runs classify"]
     end
 
     subgraph Summary["Quarter summary"]
         Q1["Clock::capture<br/>today"]
         Q2["requested Quarter, or the one containing today<br/>Quarter::range"]
         Q3["Store::record_view"]
-        Q4["assemble_quarter_summary<br/>view · today · ReportingPolicy"]
+        Q4["QuarterSummary::assemble<br/>view · today · ReportingPolicy"]
     end
 
     subgraph History["Daily history"]
         H1["DateRange::new"]
         H2["Store::record_view"]
-        H3["assemble_daily_history<br/>view · DailyThreshold"]
+        H3["DailyHistory::assemble<br/>view · DailyThreshold"]
     end
 
     subgraph Decl["Declarations"]
