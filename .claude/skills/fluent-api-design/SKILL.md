@@ -10,10 +10,11 @@ A call is fluent when it reads as a phrase in the problem's words. Chaining is o
 ## Workflow
 
 1. Write each new call, with its `use` lines, as you want to read it.
-2. Run the name audit on the items those calls touch, before writing any signature, even when the task says nothing
+2. Run the `data-model-audit` skill on the types those calls touch, so the names are chosen for the right shapes.
+3. Run the name audit on the items those calls touch, before writing any signature, even when the task says nothing
    about names.
-3. Write the signatures that make the calls compile. Keep the calls to public items as doc examples.
-4. Open your reply with the audit table, before you describe the code.
+4. Write the signatures that make the calls compile. Keep the calls to public items as doc examples.
+5. Open your reply with the audit table, before you describe the code.
 
 ## Name audit
 
