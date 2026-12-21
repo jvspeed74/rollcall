@@ -345,8 +345,8 @@ classification, and the observation.
 **Attendance.** The component that holds the quarterly quota and the daily threshold, daily qualification,
 effective attendance, the record of a range of dates, and timestamp regressions.
 
-**Configuration rules.** The component that parses and validates the configuration document and resolves its
-directories.
+**Configuration rules.** The component that parses and validates the configuration document, resolves its
+directories, and resolves the paths supplied with an invocation.
 
 **Backup rules.** The component that holds the rules for backup sequence numbers and for the names of backup artifacts.
 
@@ -891,11 +891,12 @@ A backup invocation may supply its own destination directory, which applies to t
 2. **Fixed per invocation.** The configuration is read once per invocation and does not change during it.
 3. **Unrecognized settings are rejected** (provisional, Q-4). A setting that Rollcall does not define causes a
    validation failure, so that a misspelled setting cannot silently leave its intended value at a default.
-4. **Directories resolve once.** A directory setting may begin with a reference to the user's profile directory. A
-   relative directory in the configuration document resolves against the directory that holds the document; a
-   relative path supplied with the invocation resolves against the working directory in which the invocation started.
-   Each invocation resolves its directories once and never falls back to a different location if access fails. The
-   following rules apply to both directory settings and to a backup destination supplied with the invocation:
+4. **Directories resolve once.** A directory setting, and a path supplied with the invocation, may begin with a
+   reference to the user's profile directory. A relative directory in the configuration document resolves against the
+   directory that holds the document; a relative path supplied with the invocation, whether a configuration document or
+   a backup destination, resolves against the working directory in which the invocation started. Each invocation
+   resolves its directories once and never falls back to a different location if access fails. The following rules
+   apply to directory settings and to the configuration document and backup destination supplied with the invocation:
    - The reference to the profile directory is `~` or `%USERPROFILE%`, in any letter case, at the start of the text and
      followed by `\` or `/` and a relative path. A reference with no separator and path after it, such as `~` or
      `~user`, is rejected, and so is any reference when no absolute profile directory is known.
@@ -907,6 +908,11 @@ A backup invocation may supply its own destination directory, which applies to t
      reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
+   - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
+     root, such as `C:\` or `\\server\share`, is rejected.
+   - The working directory, the profile directory, and the directory that holds the executable serve as bases only
+     when each is an absolute path with no `.` or `..` segment. An invocation that needs the working directory or the
+     executable's directory fails when it is not; a profile directory that is not counts as unknown.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
@@ -926,7 +932,7 @@ receive every input as a value.
 | **Detection**           | The snapshot and the inspection failure; the detection profile; the matching rules and their versions; classification; and the observation. | Pure. |
 | **Declarations**        | Manual overrides and their reasons, the bounds of a listing of manual overrides, and the holiday status of a date. | Pure. Cannot refer to an observation or a verdict. |
 | **Attendance**          | The reporting policy; daily qualification; effective attendance; the record of a range of dates; and timestamp regressions. | Pure. |
-| **Configuration rules** | Validation of the configuration document and of each setting in it, and the resolution of directories. | Pure. The only component that reads TOML. |
+| **Configuration rules** | Validation of the configuration document and of each setting in it, and the resolution of directories and of the paths supplied with an invocation. | Pure. The only component that reads TOML. |
 | **Backup rules**        | The rules for numbering backup artifacts and for naming them. | Pure. Holds no step of the backup procedure. |
 | **Report assembly**     | The result of every operation, including the quarter summary, the daily history, and the comparison of a quota with the office days of a quarter. | Pure. |
 | **Persistence**         | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, durable reservation, exclusive creation, and copying. | The only component that uses the database engine. |

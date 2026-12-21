@@ -21,7 +21,7 @@ graph TB
         DET["<b>Detection</b> · rollcall-detection<br/>snapshot · inspection failure · office pattern<br/>detection profile · matching rules · verdict<br/>provenance · observation"]
         DECL["<b>Declarations</b> · rollcall-declarations<br/>manual override · declared status<br/>override reason · holiday"]
         ATT["<b>Attendance</b> · rollcall-attendance<br/>daily threshold · quarterly quota<br/>daily qualification · attendance status<br/>effective attendance · timestamp regression"]
-        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · setting violation<br/>store and backup directories"]
+        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · setting violation<br/>written paths · host, store, and backup directories"]
         BACK["<b>Backup rules</b> · rollcall-backup<br/>backup sequence number · artifact name"]
         REP["<b>Report assembly</b> · rollcall-report<br/>the result of each operation"]
         PERS["<b>Persistence</b> · rollcall-persistence<br/>store · live mode · backup artifact"]
@@ -79,9 +79,9 @@ graph TB
     end
 
     subgraph Config["Configuration rules — rollcall-config"]
-        PAV["parse_and_validate<br/>every violation at once"]
+        PAV["Configuration::parse<br/>every violation at once"]
         CONF["Configuration<br/>ReportingPolicy · DetectionProfile · locations"]
-        PATHS["paths<br/>StoreDirectory · BackupDirectory"]
+        PATHS["paths<br/>ArgumentPath · ConfigDocument<br/>StoreDirectory · BackupDirectory"]
     end
 
     subgraph Inspection["Network inspection — rollcall-inspection"]
@@ -130,9 +130,10 @@ graph TB
 
     MAIN -->|"args, HostEnvironment"| RUN
     TOML -->|"text"| PAV
-    RUN -->|"document text"| PAV
+    RUN -->|"document text, document and profile directories"| PAV
     PAV --> CONF
     CONF --> PATHS
+    RUN -->|"command-line paths, host directories"| PATHS
     RUN -->|"OperationRequest"| OPS
     CLOCK --> SRC
     SRC -->|"ClockReading"| OPS
@@ -178,7 +179,7 @@ graph LR
     subgraph S1["① Validate"]
         A["Cli parse"]
         B["TZ guard"]
-        C["parse_and_validate"]
+        C["Configuration::parse"]
         D["into_request"]
     end
 
@@ -233,7 +234,9 @@ sequenceDiagram
     participant Store as Persistence
     participant Rep as Report assembly
 
-    Shell->>Config: parse_and_validate(text, host paths)
+    Shell->>Config: ConfigDocument::resolve(--config) or beside_executable()
+    Config-->>Shell: ConfigDocument
+    Shell->>Config: Configuration::parse(text, document directory, profile directory)
     Config-->>Shell: Configuration
     Shell->>Clock: capture()
     Clock-->>Shell: ClockReading
