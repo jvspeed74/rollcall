@@ -341,14 +341,17 @@ impl DetectionProfile {
         &self.admission
     }
 
-    /// Matches the DNS suffixes in `snapshot` against this profile's office patterns, under its
-    /// version of the matching rules.
+    /// Classifies `snapshot` under this profile's office patterns and its version of the matching
+    /// rules.
     ///
     /// Adapters are examined in snapshot order, skipping excluded ones. Within an adapter, admitted
     /// suffix candidates are examined in order, each against the patterns in list order. The first
-    /// adapter, candidate, and pattern that match form the *match*.
+    /// adapter, candidate, and pattern that match form the match of the returned
+    /// [`Classification`].
     ///
-    /// The result lists every adapter and candidate, including excluded and unadmitted ones.
+    /// The result lists every adapter and candidate, including excluded and unadmitted ones, so
+    /// classification does not stop at the match: every candidate of every adapter is checked
+    /// against the patterns until one pattern matches it.
     #[must_use]
     pub fn classify(&self, snapshot: &Snapshot) -> Classification {
         match self.rules_version.ruleset().order {
@@ -356,7 +359,7 @@ impl DetectionProfile {
         }
     }
 
-    /// Returns `true` if a suffix candidate from `source` may produce a match.
+    /// Returns `true` if the admission policy admits suffix candidates from `source`.
     pub(crate) fn admits(&self, source: SuffixSource) -> bool {
         match self.rules_version.ruleset().sources {
             SourceRules::V1 => v1::admits(&self.admission, source),

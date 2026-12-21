@@ -82,6 +82,8 @@ impl ObservationNumber {
 }
 
 impl Evidence {
+    /// Returns the match recorded for a completed inspection, or `None` if the inspection failed or
+    /// nothing matched.
     #[must_use]
     pub fn provenance(&self) -> Option<Provenance> {
         match self {

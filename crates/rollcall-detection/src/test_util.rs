@@ -1,7 +1,7 @@
 //! Builders and property-test generators for snapshots and detection profiles.
 //!
-//! Every value is built through the public constructors, so a test cannot hold a value that
-//! production code cannot build. Other crates reach this module through the `test-util` feature,
+//! Every value is built through the public constructors, so it is one that production code could
+//! build. Other crates reach this module through the `test-util` feature,
 //! which only their dev-dependencies enable.
 
 use std::net::Ipv4Addr;
@@ -13,8 +13,8 @@ use crate::profile::{AdapterExclusion, DetectionProfile, DetectionSettings, Excl
 use crate::rules::RulesVersion;
 use crate::snapshot::{Adapter, OsText, Snapshot, SuffixCandidate, SuffixSource};
 
-/// The configuration for every detection property: 4 times the proptest default number of cases,
-/// so `PROPTEST_CASES` scales it.
+/// Returns the proptest configuration that every detection property uses: 4 times the default
+/// number of cases, so `PROPTEST_CASES` scales it.
 #[must_use]
 pub fn config() -> ProptestConfig {
     ProptestConfig::with_cases(4 * ProptestConfig::default().cases)
@@ -26,6 +26,7 @@ pub fn adapter(name: &str, description: &str, candidates: Vec<SuffixCandidate>) 
     Adapter::new(name.into(), description.into(), candidates, Vec::new())
 }
 
+/// Builds a suffix candidate.
 #[must_use]
 pub fn candidate(value: &str, source: SuffixSource) -> SuffixCandidate {
     SuffixCandidate::new(value.into(), source)
@@ -45,7 +46,8 @@ pub fn exclusion_text(text: &str) -> ExclusionText {
 ///
 /// # Panics
 ///
-/// Panics if the settings are invalid.
+/// Panics if `patterns` or `sources` is empty, or if a pattern text is not a valid
+/// [`OfficePattern`](crate::profile::OfficePattern).
 #[must_use]
 pub fn profile(
     patterns: &[&str],
@@ -66,8 +68,9 @@ const SPECIAL_UNITS: [u16; 11] = [
     0x0000, 0xD800, 0xDBFF, 0xDC00, 0xDFFF, 0xFFFD, 0xFFFF, 0x212A, 0x017F, 0x0130, 0x0131,
 ];
 
-/// Text of 0 to 8 UTF-16 units: domain-like ASCII, any unit, or a mix with [`SPECIAL_UNITS`] and
-/// U+00DF.
+/// Generates text of 0 to 8 UTF-16 units: domain-like ASCII, any unit, or a mix of ASCII and
+/// units that matching treats specially (U+0000, surrogates, U+FFFD, U+FFFF, U+00DF, and letters
+/// that full Unicode case folding would equate with ASCII letters).
 pub fn os_text() -> impl Strategy<Value = OsText> {
     let ascii = prop::sample::select(units("abcABC-."));
     let special = prop_oneof![
@@ -83,7 +86,7 @@ pub fn os_text() -> impl Strategy<Value = OsText> {
     .prop_map(OsText::new)
 }
 
-/// A valid office pattern: an exact name of 1 to 3 labels, or `*.` followed by one.
+/// Generates a valid office pattern: an exact name of 1 to 3 labels, or `*.` followed by one.
 pub fn pattern_text() -> impl Strategy<Value = String> {
     (
         prop::collection::vec("[a-zA-Z0-9ß-]{1,4}", 1..=3),
@@ -109,7 +112,7 @@ fn adapter_text() -> impl Strategy<Value = OsText> {
     ]
 }
 
-/// The sources of a profile: primary only, search only, or both.
+/// Generates the sources of a profile: primary only, search only, or both.
 pub fn sources() -> impl Strategy<Value = Vec<SuffixSource>> {
     prop::sample::select(vec![
         vec![SuffixSource::Primary],
@@ -129,7 +132,7 @@ fn exclusion() -> impl Strategy<Value = AdapterExclusion> {
     })
 }
 
-/// A profile of 1 to 4 valid patterns, every source setting, and 0 to 2 exclusions.
+/// Generates a profile of 1 to 4 valid patterns, every source setting, and 0 to 2 exclusions.
 ///
 /// # Panics
 ///
@@ -213,8 +216,8 @@ fn derive_suffix(pattern: &str, variant: u8) -> String {
     }
 }
 
-/// A profile and a snapshot of 0 to 4 adapters, each with 0 to 4 candidates and 0 to 2 addresses.
-/// About half of the candidates are derived from one of the profile's patterns.
+/// Generates a profile and a snapshot of 0 to 4 adapters, each with 0 to 4 candidates and 0 to 2
+/// addresses. About half of the candidates are derived from one of the profile's patterns.
 pub fn profile_and_snapshot() -> impl Strategy<Value = (DetectionProfile, Snapshot)> {
     (
         detection_profile(),

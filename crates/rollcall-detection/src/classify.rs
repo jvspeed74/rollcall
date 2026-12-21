@@ -1,8 +1,13 @@
 use super::profile::{ExclusionIndex, PatternIndex};
 use super::snapshot::{AdapterIndex, CandidateIndex};
 
-/// The result of classifying a snapshot: a trace for every adapter, in snapshot order, and the
-/// match, if there is one.
+/// The result of classifying a snapshot: a trace of every adapter, in snapshot order, and the
+/// *match*, if there is one.
+///
+/// The match is the first admitted suffix candidate, of an adapter that is not excluded, that
+/// matches an office pattern, together with the first pattern it matches. [`Provenance`] holds its
+/// indexes. [`DetectionProfile::classify`](super::profile::DetectionProfile::classify) returns
+/// this type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Classification {
     traces: Vec<AdapterTrace>,
@@ -29,11 +34,11 @@ pub struct CandidateTrace {
     pattern_match: Option<PatternIndex>,
 }
 
-/// The positions of the adapter, suffix candidate, and office pattern that form a match.
+/// The indexes of the adapter, suffix candidate, and office pattern that form a match.
 ///
-/// The adapter position refers to [`Snapshot::adapters`](super::snapshot::Snapshot::adapters),
-/// the candidate position to that adapter's
-/// [`candidates`](super::snapshot::Adapter::candidates), and the pattern position to
+/// The adapter index refers to [`Snapshot::adapters`](super::snapshot::Snapshot::adapters),
+/// the candidate index to that adapter's
+/// [`candidates`](super::snapshot::Adapter::candidates), and the pattern index to
 /// [`PatternList::as_slice`](super::profile::PatternList::as_slice) on the profile's pattern list.
 /// Excluded adapters and unadmitted candidates keep their places in these lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,7 +50,7 @@ pub struct Provenance {
 
 /// The outcome of one inspection: whether it matched an office pattern.
 ///
-/// A verdict describes one observation, not a date. An
+/// A verdict describes one observation, not a date. A
 /// [`NotDetected`](Self::NotDetected) verdict does not by itself make its date
 /// `Remote`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +67,7 @@ impl Classification {
         Self { traces, provenance }
     }
 
+    /// Returns one trace per adapter in the snapshot, in snapshot order.
     #[must_use]
     pub fn traces(&self) -> &[AdapterTrace] {
         &self.traces
@@ -121,6 +127,8 @@ impl CandidateTrace {
         }
     }
 
+    /// Returns `true` if the profile admits the candidate's source, whether or not its adapter is
+    /// excluded.
     #[must_use]
     pub fn is_admitted(self) -> bool {
         self.admitted
@@ -472,8 +480,8 @@ mod tests {
                 }
         }
 
-        /// Tries every adapter, candidate, and pattern in order and returns the first that
-        /// match.
+        /// Tries every adapter, candidate, and pattern in order and returns the first adapter,
+        /// candidate, and pattern that match.
         pub(super) fn first_match(
             profile: &DetectionProfile,
             snapshot: &Snapshot,

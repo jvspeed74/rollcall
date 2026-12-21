@@ -3,8 +3,8 @@
 //! The versions of the matching rules.
 //!
 //! A [`DetectionProfile`](super::profile::DetectionProfile) records one [`RulesVersion`] and is
-//! applied under it. [`RulesVersion::CURRENT`] is the version for a new profile. A version number
-//! that was stored converts back with `RulesVersion::try_from`, which returns
+//! applied under it. [`RulesVersion::CURRENT`] is the version for a new profile. `u32::from`
+//! gives a version's number, and `RulesVersion::try_from` converts a number back, returning
 //! [`UnknownRulesVersion`] for a number that names no version.
 
 pub(crate) mod v1;

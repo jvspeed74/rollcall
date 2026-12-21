@@ -10,15 +10,15 @@ use crate::profile::{
 };
 use crate::snapshot::{Adapter, AdapterIndex, CandidateIndex, OsText, Snapshot, SuffixSource};
 
-/// A DNS suffix in the form that [`matches`](Self::matches) compares: a domain name, left after
-/// removing one trailing dot if the suffix has one.
+/// A DNS suffix in the form that [`matches`](Self::matches) compares: a domain name with its one
+/// trailing dot, if it had one, removed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NormalizedSuffix(String);
 
 impl NormalizedSuffix {
     /// Returns `suffix` normalized, or `None` if it can match no pattern.
     ///
-    /// Such a suffix is empty, is not valid UTF-16, or is not a domain name once one trailing dot is
+    /// Such a suffix is empty, is ill formed, or is not a domain name once one trailing dot is
     /// removed.
     fn new(suffix: &OsText) -> Option<Self> {
         let text = suffix.to_utf8()?;
@@ -101,6 +101,7 @@ pub(crate) fn classify(profile: &DetectionProfile, snapshot: &Snapshot) -> Class
                 .map(|(candidate, candidate_index)| {
                     let admitted = profile.admits(candidate.source());
                     let pattern_match = profile.pattern_match(candidate.value());
+                    // Record only the first admissible match; later candidates are still traced.
                     if let (None, true, Some(pattern), None) =
                         (excluded_by, admitted, pattern_match, provenance)
                     {
@@ -127,10 +128,10 @@ pub(crate) fn admits(policy: &AdmissionPolicy, source: SuffixSource) -> bool {
 }
 
 /// Returns the index of the first exclusion in `policy` whose text equals the adapter's whole name
-/// or description, as the exclusion selects, or `None` if none does.
+/// (for `Name`) or description (for `Description`), or `None` if none does.
 ///
 /// The comparison treats the ASCII letters `A` to `Z` as equal to `a` to `z` and every other
-/// character as equal only to itself, so a name that is not valid UTF-16 equals no exclusion.
+/// character as equal only to itself, so an ill-formed name or description equals no exclusion.
 pub(crate) fn exclusion_for(policy: &AdmissionPolicy, adapter: &Adapter) -> Option<ExclusionIndex> {
     policy
         .exclusions()
