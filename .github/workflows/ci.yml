@@ -60,7 +60,7 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked --target ${{ matrix.target }} -- -D warnings
 
       - name: rustdoc
-        run: cargo doc --workspace --no-deps --locked --target ${{ matrix.target }}
+        run: cargo doc --workspace --no-deps --locked --all-features --target ${{ matrix.target }}
         env:
           RUSTDOCFLAGS: -D warnings
 
