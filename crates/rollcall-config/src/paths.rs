@@ -9,31 +9,46 @@
 //! Paths the user writes, the host directories they resolve against, and the directories they
 //! resolve to.
 //!
-//! A written path is an [`UnresolvedPath`]. It resolves against one host directory, chosen by
-//! where the text came from: a setting in the configuration document joins the
-//! [`DocumentDirectory`], and a path given on the command line joins the [`WorkingDirectory`]. A
-//! profile reference (`~` or `%USERPROFILE%`) joins the [`ProfileDirectory`] instead, from either
-//! source. Each result type has its own `resolve` function that takes the one base it allows, so
-//! joining the wrong base does not compile.
+//! Where a path was written decides the directory it resolves against, and the type of the parsed
+//! text records it. A path given on the command line is an [`ArgumentPath`] and joins the
+//! [`WorkingDirectory`]. A directory setting in the configuration document is a crate-private
+//! `ConfiguredPath` and joins the [`DocumentDirectory`]. A profile reference (`~` or
+//! `%USERPROFILE%`) joins the [`ProfileDirectory`] instead, from either source.
+//!
+//! Each `resolve` function takes one kind of text and the one base it allows, so a command-line
+//! path cannot reach a function for settings, and no function accepts the wrong base.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-/// A path as the user wrote it, checked but not yet joined to a base directory.
+/// A path given on the command line, checked but not yet joined to the working directory.
 ///
 /// Parsing rejects an empty text, a root-relative path (`\dir`), a drive-relative path
 /// (`C:dir`), a device path (`\\.\`), any `.` or `..` segment, and any `%…%` token other than a
 /// leading `%USERPROFILE%`. [`Display`](fmt::Display) writes back the text exactly as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnresolvedPath {
+pub struct ArgumentPath(WrittenPath);
+
+/// A directory setting from the configuration document, checked but not yet joined to the
+/// document's directory.
+///
+/// Parsing follows the same rules as [`ArgumentPath`]. [`Display`](fmt::Display) writes back the
+/// text exactly as written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ConfiguredPath(WrittenPath);
+
+/// A path as the user wrote it, from either source: the text that [`ArgumentPath`] and
+/// [`ConfiguredPath`] share, parsed by the rules listed on [`ArgumentPath`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WrittenPath {
     /// The text as written, kept for messages.
     text: String,
     /// What the text is anchored to, classified once while parsing.
     anchor: Anchor,
 }
 
-/// What an [`UnresolvedPath`] is anchored to.
+/// What a [`WrittenPath`] is anchored to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Anchor {
     /// The text names an absolute path, so no base is used.
@@ -130,7 +145,35 @@ pub enum PathError {
     UnusableBase(PathBuf),
 }
 
-impl FromStr for UnresolvedPath {
+impl FromStr for ArgumentPath {
+    type Err = PathError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        text.parse().map(Self)
+    }
+}
+
+impl fmt::Display for ArgumentPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl FromStr for ConfiguredPath {
+    type Err = PathError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        text.parse().map(Self)
+    }
+}
+
+impl fmt::Display for ConfiguredPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl FromStr for WrittenPath {
     type Err = PathError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
@@ -138,13 +181,13 @@ impl FromStr for UnresolvedPath {
     }
 }
 
-impl fmt::Display for UnresolvedPath {
+impl fmt::Display for WrittenPath {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text)
     }
 }
 
-impl UnresolvedPath {
+impl WrittenPath {
     /// Returns the absolute path this text names: its own, `relative_base` joined with it, or
     /// `profile_dir` joined with it, as its anchor decides.
     fn resolve_against(
@@ -193,7 +236,7 @@ impl ConfigDocument {
     /// Resolves a document path given on the command line; a relative `text` joins
     /// `working_dir`.
     pub fn resolve(
-        text: &UnresolvedPath,
+        text: &ArgumentPath,
         working_dir: &WorkingDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
@@ -222,8 +265,8 @@ impl StoreDirectory {
     /// Resolves the store directory setting; a relative `text` joins `document_dir`.
     ///
     /// Rejects a UNC result, including one reached through a UNC base.
-    pub fn resolve(
-        text: &UnresolvedPath,
+    pub(crate) fn resolve(
+        text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
@@ -244,8 +287,8 @@ impl BackupDirectory {
     /// Resolves the backup directory setting; a relative `text` joins `document_dir`.
     ///
     /// Unlike [`StoreDirectory::resolve`], accepts a UNC result.
-    pub fn resolve(
-        text: &UnresolvedPath,
+    pub(crate) fn resolve(
+        text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
@@ -255,9 +298,9 @@ impl BackupDirectory {
     /// Resolves a backup destination given on the command line; a relative `text` joins
     /// `working_dir`.
     ///
-    /// Unlike [`StoreDirectory::resolve`], accepts a UNC result.
+    /// Unlike the store directory, a backup destination may be a UNC path.
     pub fn resolve_destination(
-        text: &UnresolvedPath,
+        text: &ArgumentPath,
         working_dir: &WorkingDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
@@ -284,7 +327,7 @@ mod tests {
 
     /// The directory of the document at `document`, an absolute path.
     fn document_dir_of(document: &str) -> DocumentDirectory {
-        let text: UnresolvedPath = document.parse().unwrap();
+        let text: ArgumentPath = document.parse().unwrap();
         ConfigDocument::resolve(&text, &working_dir(), None)
             .unwrap()
             .directory()
@@ -299,7 +342,7 @@ mod tests {
         profile_dir: Option<&ProfileDirectory>,
         text: &str,
     ) -> Result<StoreDirectory, PathError> {
-        text.parse::<UnresolvedPath>()
+        text.parse::<ConfiguredPath>()
             .and_then(|text| StoreDirectory::resolve(&text, document_dir, profile_dir))
     }
 
@@ -308,7 +351,7 @@ mod tests {
         profile_dir: Option<&ProfileDirectory>,
         text: &str,
     ) -> Result<BackupDirectory, PathError> {
-        text.parse::<UnresolvedPath>()
+        text.parse::<ConfiguredPath>()
             .and_then(|text| BackupDirectory::resolve(&text, document_dir, profile_dir))
     }
 
@@ -320,7 +363,7 @@ mod tests {
         backup_with(&document_dir(), Some(&profile_dir()), text)
     }
 
-    mod unresolved_path {
+    mod written_path {
         use super::*;
 
         #[test]
@@ -341,7 +384,7 @@ mod tests {
                 r"\\server\share\..",
             ] {
                 assert_eq!(
-                    text.parse::<UnresolvedPath>(),
+                    text.parse::<WrittenPath>(),
                     Err(PathError::DotSegment(text.to_owned())),
                     "input {text:?}"
                 );
@@ -352,7 +395,7 @@ mod tests {
         #[ignore = "scaffold"]
         fn from_str_accepts_names_that_merely_contain_dots() {
             for text in [".data", "data.v2", "a..b", r"C:\data\.cache", "~/.config"] {
-                assert!(text.parse::<UnresolvedPath>().is_ok(), "input {text:?}");
+                assert!(text.parse::<WrittenPath>().is_ok(), "input {text:?}");
             }
         }
 
@@ -361,7 +404,7 @@ mod tests {
         fn from_str_classifies_a_device_prefix_as_ambiguous_not_a_dot_segment() {
             let text = r"\\.\C:\data";
             assert_eq!(
-                text.parse::<UnresolvedPath>(),
+                text.parse::<WrittenPath>(),
                 Err(PathError::AmbiguousForm(text.to_owned()))
             );
         }
@@ -411,7 +454,7 @@ mod tests {
         use super::*;
 
         fn config_document(text: &str) -> Result<ConfigDocument, PathError> {
-            text.parse::<UnresolvedPath>().and_then(|text| {
+            text.parse::<ArgumentPath>().and_then(|text| {
                 ConfigDocument::resolve(&text, &working_dir(), Some(&profile_dir()))
             })
         }
@@ -559,7 +602,7 @@ mod tests {
         #[test]
         #[ignore = "scaffold"]
         fn resolve_destination_joins_a_relative_path_to_the_working_directory() {
-            let text: UnresolvedPath = "data".parse().unwrap();
+            let text: ArgumentPath = "data".parse().unwrap();
             let directory =
                 BackupDirectory::resolve_destination(&text, &working_dir(), Some(&profile_dir()))
                     .unwrap();

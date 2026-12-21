@@ -133,7 +133,7 @@ impl Locations {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paths::{ConfigDocument, UnresolvedPath, WorkingDirectory};
+    use crate::paths::{ArgumentPath, ConfigDocument, WorkingDirectory};
     use rollcall_detection::profile::DetectionSettings;
     use rollcall_detection::rules::RulesVersion;
     use rollcall_detection::snapshot::SuffixSource;
@@ -159,7 +159,7 @@ backup_directory = 'backup'
     fn parse(text: &str) -> Result<Configuration, ConfigError> {
         let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\work")).unwrap();
         let profile_dir = ProfileDirectory::new(PathBuf::from(r"C:\Users\me")).unwrap();
-        let document_text: UnresolvedPath = r"C:\config\rollcall.toml".parse().unwrap();
+        let document_text: ArgumentPath = r"C:\config\rollcall.toml".parse().unwrap();
         let document = ConfigDocument::resolve(&document_text, &working_dir, None).unwrap();
         Configuration::parse(text, &document.directory(), Some(&profile_dir))
     }
