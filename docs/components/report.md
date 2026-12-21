@@ -19,7 +19,6 @@ Panics are reserved strictly for internal invariant violations that indicate a b
 
 * `SampleReport::assemble` panics if the daily counts belong to another date or omit the sample being assembled.
 * `QuarterSummary::assemble` panics if the `RecordView` does not span exactly one calendar quarter.
-* `AdapterDiagnosis::excluded_by` and `AdapterDiagnosis::candidates` panic if the classification names an exclusion or a pattern that the profile does not hold. `DiagnoseReport::assemble` classifies with the profile it keeps, so a report it returns never does.
 
 ---
 

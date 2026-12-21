@@ -111,6 +111,11 @@ impl DiagnoseReport {
     /// Classification runs here, once, so every accessor describes the same classification.
     /// [`verdict`](Self::verdict) and [`provenance`](Self::provenance) equal what
     /// [`DetectionProfile::classify`] returns for the same snapshot and profile.
+    ///
+    /// The classification records each exclusion and each pattern as a position in `profile`. The
+    /// report stores that same `profile`. This is the only constructor, and no method replaces the
+    /// profile or the classification, so every recorded position stays valid in the stored
+    /// profile.
     #[must_use]
     pub fn assemble(clock: ClockReading, snapshot: Snapshot, profile: DetectionProfile) -> Self {
         let classification = profile.classify(&snapshot);
@@ -191,8 +196,9 @@ impl<'report> AdapterDiagnosis<'report> {
     ///
     /// # Panics
     ///
-    /// Panics if the classification names an exclusion that the profile does not hold. A report
-    /// from [`DiagnoseReport::assemble`] never does.
+    /// Panics if the profile has no exclusion at the position the classification recorded for
+    /// this adapter. [`DiagnoseReport::assemble`] classifies with the profile it stores, and
+    /// nothing replaces either afterward, so the position always exists.
     #[must_use]
     pub fn excluded_by(self) -> Option<&'report AdapterExclusion> {
         self.trace.excluded_by().map(|index| {
@@ -207,9 +213,10 @@ impl<'report> AdapterDiagnosis<'report> {
     ///
     /// # Panics
     ///
-    /// Panics if the classification names a pattern that the profile does not hold, when the
-    /// iterator reaches the candidate that matches it. A report from [`DiagnoseReport::assemble`]
-    /// never does.
+    /// Panics when the iterator yields a candidate, if the profile has no pattern at the position
+    /// the classification recorded for that candidate. [`DiagnoseReport::assemble`] classifies
+    /// with the profile it stores, and nothing replaces either afterward, so the position always
+    /// exists.
     pub fn candidates(
         self,
     ) -> impl DoubleEndedIterator<Item = CandidateDiagnosis<'report>> + ExactSizeIterator + 'report
