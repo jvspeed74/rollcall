@@ -1,4 +1,4 @@
-#![expect(dead_code, unused_variables, reason = "scaffold")]
+#![expect(unused_variables, reason = "scaffold")]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use rollcall_detection::classify::{
 };
 use rollcall_detection::observation::{NewObservation, ObservationNumber};
 use rollcall_detection::profile::{AdapterExclusion, DetectionProfile, OfficePattern};
-use rollcall_detection::snapshot::{Adapter, Snapshot, SuffixCandidate};
+use rollcall_detection::snapshot::{Adapter, CandidateIndex, Snapshot, SuffixCandidate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideList {
@@ -75,18 +75,24 @@ pub struct DiagnoseReport {
     classification: Classification,
 }
 
+/// One adapter of a [`DiagnoseReport`]: the exclusion that applies to it, if any, and an account of
+/// each of its suffix candidates.
 #[derive(Debug, Clone, Copy)]
 pub struct AdapterDiagnosis<'report> {
     adapter: &'report Adapter,
     trace: &'report AdapterTrace,
     profile: &'report DetectionProfile,
+    matched_candidate: Option<CandidateIndex>,
 }
 
+/// One suffix candidate of an [`AdapterDiagnosis`]: whether the profile admitted its source, the
+/// pattern it matches, and whether it is the candidate that decided the verdict.
 #[derive(Debug, Clone, Copy)]
 pub struct CandidateDiagnosis<'report> {
     candidate: &'report SuffixCandidate,
     admitted: bool,
-    pattern_match: Option<&'report OfficePattern>,
+    matching_pattern: Option<&'report OfficePattern>,
+    is_match: bool,
 }
 
 impl DiagnoseReport {
@@ -135,46 +141,114 @@ impl DiagnoseReport {
         self.classification.provenance()
     }
 
+    /// Returns every adapter of the snapshot, including excluded ones, in snapshot order.
     pub fn adapters(&self) -> impl ExactSizeIterator<Item = AdapterDiagnosis<'_>> + '_ {
-        // Placeholder that yields nothing until this method is implemented. A lone `todo!()` does
-        // not compile as an `impl ExactSizeIterator` body, so the `todo!()` count omits this.
-        std::iter::empty()
+        let provenance = self.classification.provenance();
+        self.snapshot
+            .adapters()
+            .iter()
+            .zip(self.classification.traces())
+            .enumerate()
+            .map(move |(position, (adapter, trace))| AdapterDiagnosis {
+                adapter,
+                trace,
+                profile: &self.profile,
+                matched_candidate: provenance
+                    .filter(|provenance| {
+                        usize::try_from(provenance.adapter().get()) == Ok(position)
+                    })
+                    .map(Provenance::candidate),
+            })
     }
 }
 
 impl<'report> AdapterDiagnosis<'report> {
+    /// Returns the adapter as the snapshot holds it.
     #[must_use]
     pub fn adapter(self) -> &'report Adapter {
         self.adapter
     }
 
+    /// Returns the exclusion that applies to the adapter, or `None` if it is not excluded.
+    ///
+    /// An excluded adapter cannot form the match, though its candidates are still reported.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the classification names an exclusion that the profile does not hold. A report
+    /// from [`DiagnoseReport::assemble`] never does.
     #[must_use]
     pub fn excluded_by(self) -> Option<&'report AdapterExclusion> {
-        todo!()
+        self.trace.excluded_by().map(|index| {
+            self.profile
+                .admission()
+                .exclusion(index)
+                .expect("a classification names exclusions of its own profile")
+        })
     }
 
+    /// Returns every suffix candidate of the adapter, in the adapter's order.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the classification names a pattern that the profile does not hold, when the
+    /// iterator reaches the candidate that matches it. A report from [`DiagnoseReport::assemble`]
+    /// never does.
     pub fn candidates(
         self,
     ) -> impl ExactSizeIterator<Item = CandidateDiagnosis<'report>> + 'report {
-        // Placeholder, as in `DiagnoseReport::adapters`.
-        std::iter::empty()
+        self.adapter
+            .candidates()
+            .iter()
+            .zip(self.trace.candidate_traces())
+            .enumerate()
+            .map(move |(position, (candidate, trace))| CandidateDiagnosis {
+                candidate,
+                admitted: trace.is_admitted(),
+                matching_pattern: trace.pattern_match().map(|index| {
+                    self.profile
+                        .patterns()
+                        .get(index)
+                        .expect("a classification names patterns of its own profile")
+                }),
+                is_match: self
+                    .matched_candidate
+                    .is_some_and(|matched| usize::try_from(matched.get()) == Ok(position)),
+            })
     }
 }
 
 impl<'report> CandidateDiagnosis<'report> {
+    /// Returns the candidate as the adapter holds it.
     #[must_use]
     pub fn candidate(self) -> &'report SuffixCandidate {
         self.candidate
     }
 
+    /// Returns `true` if the profile admits candidates from this candidate's source.
     #[must_use]
     pub fn is_admitted(self) -> bool {
         self.admitted
     }
 
+    /// Returns the first office pattern, in the profile's order, that the candidate matches, or
+    /// `None` if it matches none.
+    ///
+    /// The pattern is reported even when the candidate is not admitted or its adapter is excluded,
+    /// so a would-be match shows. Only [`is_match`](Self::is_match) says whether the candidate
+    /// decided the verdict.
     #[must_use]
-    pub fn pattern_match(self) -> Option<&'report OfficePattern> {
-        self.pattern_match
+    pub fn matching_pattern(self) -> Option<&'report OfficePattern> {
+        self.matching_pattern
+    }
+
+    /// Returns `true` for the one candidate that decided the verdict: the first admitted
+    /// candidate of an adapter that is not excluded that matches a pattern.
+    ///
+    /// No candidate is the match when [`DiagnoseReport::provenance`] is `None`.
+    #[must_use]
+    pub fn is_match(self) -> bool {
+        self.is_match
     }
 }
 
