@@ -1,9 +1,4 @@
-#![expect(
-    dead_code,
-    unused_variables,
-    clippy::needless_pass_by_value,
-    reason = "scaffold"
-)]
+#![expect(dead_code, unused_variables, reason = "scaffold")]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -95,9 +90,21 @@ pub struct CandidateDiagnosis<'report> {
 }
 
 impl DiagnoseReport {
+    /// Classifies `snapshot` under `profile` and keeps all three beside the result.
+    ///
+    /// Classification runs here, once, so every accessor describes the same classification. For
+    /// the same snapshot and profile, [`verdict`](Self::verdict) and
+    /// [`provenance`](Self::provenance) equal what [`DetectionProfile::classify`] returns for
+    /// them.
     #[must_use]
     pub fn assemble(clock: ClockReading, snapshot: Snapshot, profile: DetectionProfile) -> Self {
-        todo!()
+        let classification = profile.classify(&snapshot);
+        Self {
+            clock,
+            snapshot,
+            profile,
+            classification,
+        }
     }
 
     #[must_use]
@@ -110,14 +117,22 @@ impl DiagnoseReport {
         &self.profile
     }
 
+    /// Returns [`Detected`](OfficeDetectionVerdict::Detected) exactly when
+    /// [`provenance`](Self::provenance) returns `Some`.
     #[must_use]
     pub fn verdict(&self) -> OfficeDetectionVerdict {
-        todo!()
+        self.classification.verdict()
     }
 
+    /// Returns the indexes of the adapter, suffix candidate, and office pattern that form the
+    /// match, or `None` if nothing matched.
+    ///
+    /// The adapter index refers to the position among the [`adapters`](Self::adapters) of this
+    /// report, and the other two to the positions among that adapter's candidates and this
+    /// report's [`profile`](Self::profile) patterns.
     #[must_use]
     pub fn provenance(&self) -> Option<Provenance> {
-        todo!()
+        self.classification.provenance()
     }
 
     pub fn adapters(&self) -> impl ExactSizeIterator<Item = AdapterDiagnosis<'_>> + '_ {
