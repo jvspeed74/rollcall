@@ -606,6 +606,7 @@ name = "rollcall-detection"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "proptest",
  "rollcall-core",
  "strum",
  "thiserror",

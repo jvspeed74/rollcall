@@ -9,10 +9,16 @@ rollcall-core = {
     path = "../rollcall-core"
 }
 thiserror.workspace = true
+proptest = { workspace = true, optional = true }
 
 [dev-dependencies]
 jiff.workspace = true
+proptest.workspace = true
 strum.workspace = true
+
+[features]
+# Builders and property-test generators for other crates' tests. Only dev-dependencies enable it.
+test-util = ["dep:proptest"]
 
 [lints]
 workspace = true

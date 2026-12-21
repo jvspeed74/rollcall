@@ -337,4 +337,179 @@ mod tests {
             assert_eq!(pattern_defect(text), Some(defect), "input {text:?}");
         }
     }
+
+    mod matching_rules_v1 {
+        use super::*;
+        use crate::test_util;
+        use proptest::prelude::*;
+        use proptest::sample::Index;
+
+        /// A generated input with its expected result, decided by how it was built.
+        #[derive(Debug, Clone)]
+        enum Case {
+            Matches(String, Vec<u16>),
+            Misses(String, Vec<u16>),
+            Invalid(String),
+        }
+
+        fn units(text: &str) -> Vec<u16> {
+            text.encode_utf16().collect()
+        }
+
+        fn labels() -> impl Strategy<Value = Vec<String>> {
+            prop::collection::vec("[a-z0-9-]{1,4}", 1..=3)
+        }
+
+        fn label() -> impl Strategy<Value = String> {
+            "[a-z0-9-]{1,4}".prop_map(String::from)
+        }
+
+        /// Flips the case of the ASCII letters whose bit is set in `mask`.
+        fn flip(text: &str, mask: u64) -> String {
+            text.chars()
+                .enumerate()
+                .map(|(i, c)| {
+                    if mask >> (i % 64) & 1 == 1 && c.is_ascii_alphabetic() {
+                        if c.is_ascii_lowercase() {
+                            c.to_ascii_uppercase()
+                        } else {
+                            c.to_ascii_lowercase()
+                        }
+                    } else {
+                        c
+                    }
+                })
+                .collect()
+        }
+
+        fn insert(mut units: Vec<u16>, at: Index, unit: u16) -> Vec<u16> {
+            let at = at.index(units.len() + 1);
+            units.insert(at, unit);
+            units
+        }
+
+        fn matching() -> impl Strategy<Value = Case> {
+            prop_oneof![
+                (labels(), any::<u64>(), any::<bool>()).prop_map(|(name, mask, dot)| {
+                    let pattern = name.join(".");
+                    let suffix = flip(&pattern, mask) + if dot { "." } else { "" };
+                    Case::Matches(pattern, units(&suffix))
+                }),
+                (labels(), labels(), any::<u64>(), any::<bool>()).prop_map(
+                    |(base, front, mask, dot)| {
+                        let base = base.join(".");
+                        let suffix = format!("{}.{base}", front.join("."));
+                        let suffix = flip(&suffix, mask) + if dot { "." } else { "" };
+                        Case::Matches(format!("*.{base}"), units(&suffix))
+                    }
+                ),
+            ]
+        }
+
+        fn missing() -> impl Strategy<Value = Case> {
+            let confusable = prop::sample::select(vec![
+                ('k', '\u{212A}'),
+                ('K', '\u{212A}'),
+                ('s', '\u{17F}'),
+                ('S', '\u{17F}'),
+                ('i', '\u{131}'),
+            ]);
+            prop_oneof![
+                // The base name alone.
+                labels().prop_map(|base| {
+                    let base = base.join(".");
+                    Case::Misses(format!("*.{base}"), units(&base))
+                }),
+                // Text joined to the base without a dot.
+                (labels(), label()).prop_map(|(base, front)| {
+                    let base = base.join(".");
+                    Case::Misses(format!("*.{base}"), units(&format!("{front}{base}")))
+                }),
+                // Two trailing dots.
+                labels().prop_map(|name| {
+                    let pattern = name.join(".");
+                    let suffix = format!("{pattern}..");
+                    Case::Misses(pattern, units(&suffix))
+                }),
+                // An empty label.
+                labels().prop_map(|name| {
+                    let pattern = name.join(".");
+                    let suffix = format!(".{pattern}");
+                    Case::Misses(pattern, units(&suffix))
+                }),
+                // A label in front of an exact pattern.
+                (labels(), label()).prop_map(|(name, front)| {
+                    let pattern = name.join(".");
+                    let suffix = format!("{front}.{pattern}");
+                    Case::Misses(pattern, units(&suffix))
+                }),
+                // A letter that full Unicode case folding equates with an ASCII letter.
+                (label(), label(), confusable).prop_map(|(before, after, (ascii, other))| {
+                    let pattern = format!("{before}{ascii}{after}.example");
+                    let suffix = format!("{before}{other}{after}.example");
+                    Case::Misses(pattern, units(&suffix))
+                }),
+                // A lone surrogate inserted anywhere.
+                (labels(), any::<Index>()).prop_map(|(name, at)| {
+                    let pattern = name.join(".");
+                    let suffix = insert(units(&pattern), at, 0xD800);
+                    Case::Misses(pattern, suffix)
+                }),
+                // A lone surrogate in place of U+FFFD, which lossy decoding would produce.
+                (label(), label()).prop_map(|(before, after)| {
+                    let pattern = format!("{before}\u{FFFD}{after}");
+                    let suffix = units(&pattern)
+                        .into_iter()
+                        .map(|unit| if unit == 0xFFFD { 0xDC00 } else { unit })
+                        .collect();
+                    Case::Misses(pattern, suffix)
+                }),
+            ]
+        }
+
+        fn invalid() -> impl Strategy<Value = Case> {
+            let white_space = prop::sample::select(vec!['\t', '\n', '\u{C}', '\r', ' ']);
+            prop_oneof![
+                (labels(), 0..3_u8).prop_map(|(name, at)| {
+                    let name = name.join(".");
+                    Case::Invalid(match at {
+                        0 => format!("*{name}"),
+                        1 => format!("{name}*"),
+                        _ => format!("{name}.*"),
+                    })
+                }),
+                (labels(), label()).prop_map(|(name, next)| {
+                    Case::Invalid(format!("{}..{next}", name.join(".")))
+                }),
+                labels().prop_map(|name| Case::Invalid(format!("{}.", name.join(".")))),
+                (labels(), white_space, any::<Index>()).prop_map(|(name, space, at)| {
+                    let mut text = name.join(".");
+                    let at = at.index(text.len() + 1);
+                    text.insert(at, space);
+                    Case::Invalid(text)
+                }),
+            ]
+        }
+
+        proptest! {
+            #![proptest_config(test_util::config())]
+
+            #[test]
+            fn pattern_match_follows_matching_rules_v1(
+                case in prop_oneof![matching(), missing(), invalid()]
+            ) {
+                match case {
+                    Case::Matches(pattern, suffix) => prop_assert_eq!(
+                        pattern_match(&patterns(&[&pattern]), &OsText::new(suffix)),
+                        Some(PatternIndex::new(0))
+                    ),
+                    Case::Misses(pattern, suffix) => prop_assert_eq!(
+                        pattern_match(&patterns(&[&pattern]), &OsText::new(suffix)),
+                        None
+                    ),
+                    Case::Invalid(text) => prop_assert!(pattern_defect(&text).is_some(), "{text:?}"),
+                }
+            }
+        }
+    }
 }
