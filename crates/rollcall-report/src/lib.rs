@@ -67,6 +67,12 @@ impl HolidayList {
     }
 }
 
+/// The result of one diagnose operation: a [`Snapshot`] of network adapters, classified under a
+/// [`DetectionProfile`], and a [`ClockReading`].
+///
+/// [`assemble`](Self::assemble) is the only constructor. [`adapters`](Self::adapters) walks the
+/// snapshot's adapters and their suffix candidates with the classification applied, and
+/// [`provenance`](Self::provenance) names the match, if any, by index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagnoseReport {
     clock: ClockReading,
@@ -96,12 +102,12 @@ pub struct CandidateDiagnosis<'report> {
 }
 
 impl DiagnoseReport {
-    /// Classifies `snapshot` under `profile` and keeps all three beside the result.
+    /// Classifies `snapshot` under `profile` and keeps `clock`, `snapshot`, and `profile` beside
+    /// the result.
     ///
-    /// Classification runs here, once, so every accessor describes the same classification. For
-    /// the same snapshot and profile, [`verdict`](Self::verdict) and
-    /// [`provenance`](Self::provenance) equal what [`DetectionProfile::classify`] returns for
-    /// them.
+    /// Classification runs here, once, so every accessor describes the same classification.
+    /// [`verdict`](Self::verdict) and [`provenance`](Self::provenance) equal what
+    /// [`DetectionProfile::classify`] returns for the same snapshot and profile.
     #[must_use]
     pub fn assemble(clock: ClockReading, snapshot: Snapshot, profile: DetectionProfile) -> Self {
         let classification = profile.classify(&snapshot);
@@ -113,11 +119,13 @@ impl DiagnoseReport {
         }
     }
 
+    /// Returns the clock reading given to [`assemble`](Self::assemble).
     #[must_use]
     pub fn clock(&self) -> &ClockReading {
         &self.clock
     }
 
+    /// Returns the profile the snapshot was classified under.
     #[must_use]
     pub fn profile(&self) -> &DetectionProfile {
         &self.profile
@@ -133,9 +141,11 @@ impl DiagnoseReport {
     /// Returns the indexes of the adapter, suffix candidate, and office pattern that form the
     /// match, or `None` if nothing matched.
     ///
-    /// The adapter index refers to the position among the [`adapters`](Self::adapters) of this
-    /// report, and the other two to the positions among that adapter's candidates and this
-    /// report's [`profile`](Self::profile) patterns.
+    /// The adapter index is a position among [`adapters`](Self::adapters), the candidate index a
+    /// position among that adapter's [`candidates`](AdapterDiagnosis::candidates), and the pattern
+    /// index a position among the patterns of [`profile`](Self::profile). To find the matching
+    /// candidate without indexing, look for the one whose
+    /// [`is_match`](CandidateDiagnosis::is_match) returns `true`.
     #[must_use]
     pub fn provenance(&self) -> Option<Provenance> {
         self.classification.provenance()
@@ -169,7 +179,8 @@ impl<'report> AdapterDiagnosis<'report> {
         self.adapter
     }
 
-    /// Returns the exclusion that applies to the adapter, or `None` if it is not excluded.
+    /// Returns the first exclusion, in the profile's order, that applies to the adapter, or `None`
+    /// if it is not excluded.
     ///
     /// An excluded adapter cannot form the match, though its candidates are still reported.
     ///
@@ -225,7 +236,8 @@ impl<'report> CandidateDiagnosis<'report> {
         self.candidate
     }
 
-    /// Returns `true` if the profile admits candidates from this candidate's source.
+    /// Returns `true` if the profile admits the candidate's source, whether or not its adapter is
+    /// excluded.
     #[must_use]
     pub fn is_admitted(self) -> bool {
         self.admitted
@@ -235,17 +247,19 @@ impl<'report> CandidateDiagnosis<'report> {
     /// `None` if it matches none.
     ///
     /// The pattern is reported even when the candidate is not admitted or its adapter is excluded,
-    /// so a would-be match shows. Only [`is_match`](Self::is_match) says whether the candidate
-    /// decided the verdict.
+    /// so that a candidate which would have matched is visible. Only
+    /// [`is_match`](Self::is_match) says whether the candidate decided the verdict.
     #[must_use]
     pub fn matching_pattern(self) -> Option<&'report OfficePattern> {
         self.matching_pattern
     }
 
-    /// Returns `true` for the one candidate that decided the verdict: the first admitted
-    /// candidate of an adapter that is not excluded that matches a pattern.
+    /// Returns `true` for the candidate that decided the verdict: the first one, in adapter order
+    /// and then candidate order, that is admitted, belongs to an adapter that is not excluded, and
+    /// matches a pattern.
     ///
-    /// No candidate is the match when [`DiagnoseReport::provenance`] is `None`.
+    /// Across a report, exactly one candidate returns `true` if [`DiagnoseReport::provenance`] is
+    /// `Some`, and none does if it is `None`.
     #[must_use]
     pub fn is_match(self) -> bool {
         self.is_match
