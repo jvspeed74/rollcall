@@ -6,10 +6,10 @@ Report assembly (`crates/rollcall-report`) builds the result of every operation 
 
 ## Assembly Functions
 
-* **`assemble_diagnose`**: Builds the per-adapter, per-candidate account of one classification.
-* **`assemble_sample`**: Builds the verdict, counts, and daily qualification of one sample.
-* **`assemble_quarter_summary`**: Builds the quarter summary, including the days still required and the days left from the invocation's local date.
-* **`assemble_daily_history`**: Builds one entry for every date of a range, including dates without observations.
+* **`DiagnoseReport::assemble`**: Builds the per-adapter, per-candidate account of one classification.
+* **`SampleReport::assemble`**: Builds the verdict, counts, and daily qualification of one sample.
+* **`QuarterSummary::assemble`**: Builds the quarter summary, including the days still required and the days left from the invocation's local date.
+* **`DailyHistory::assemble`**: Builds one entry for every date of a range, including dates without observations.
 
 ---
 
@@ -17,8 +17,8 @@ Report assembly (`crates/rollcall-report`) builds the result of every operation 
 
 Panics are reserved strictly for internal invariant violations that indicate a bug in Rollcall:
 
-* `assemble_sample` panics if the daily counts belong to another date or omit the sample being assembled.
-* `assemble_quarter_summary` panics if the `RecordView` does not span exactly one calendar quarter.
+* `SampleReport::assemble` panics if the daily counts belong to another date or omit the sample being assembled.
+* `QuarterSummary::assemble` panics if the `RecordView` does not span exactly one calendar quarter.
 
 ---
 
