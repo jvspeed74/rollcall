@@ -155,7 +155,9 @@ impl DiagnoseReport {
     }
 
     /// Returns every adapter of the snapshot, including excluded ones, in snapshot order.
-    pub fn adapters(&self) -> impl ExactSizeIterator<Item = AdapterDiagnosis<'_>> + '_ {
+    pub fn adapters(
+        &self,
+    ) -> impl DoubleEndedIterator<Item = AdapterDiagnosis<'_>> + ExactSizeIterator + '_ {
         let provenance = self.classification.provenance();
         self.snapshot
             .adapters()
@@ -210,7 +212,8 @@ impl<'report> AdapterDiagnosis<'report> {
     /// never does.
     pub fn candidates(
         self,
-    ) -> impl ExactSizeIterator<Item = CandidateDiagnosis<'report>> + 'report {
+    ) -> impl DoubleEndedIterator<Item = CandidateDiagnosis<'report>> + ExactSizeIterator + 'report
+    {
         self.adapter
             .candidates()
             .iter()
@@ -692,6 +695,55 @@ mod tests {
         assert_eq!(report.adapters().len(), 0);
         assert_eq!(report.provenance(), None);
         assert_eq!(report.verdict(), OfficeDetectionVerdict::NotDetected);
+    }
+
+    #[test]
+    fn adapters_reversed_gives_the_forward_order_backwards() {
+        let profile = profile(&["corp.example"], &[Primary, Search], vec![]);
+        let snapshot = Snapshot::new(vec![
+            adapter(
+                "Ethernet",
+                "Intel Ethernet",
+                vec![
+                    candidate("x.example", Primary),
+                    candidate("corp.example", Primary),
+                    candidate("corp.example", Search),
+                ],
+            ),
+            adapter(
+                "Wi-Fi",
+                "Intel Wireless",
+                vec![candidate("corp.example", Primary)],
+            ),
+        ]);
+        let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+        let forward: Vec<Vec<bool>> = report
+            .adapters()
+            .map(|adapter| {
+                adapter
+                    .candidates()
+                    .map(CandidateDiagnosis::is_match)
+                    .collect()
+            })
+            .collect();
+        let mut backward: Vec<Vec<bool>> = report
+            .adapters()
+            .rev()
+            .map(|adapter| {
+                let mut flags: Vec<bool> = adapter
+                    .candidates()
+                    .rev()
+                    .map(CandidateDiagnosis::is_match)
+                    .collect();
+                flags.reverse();
+                flags
+            })
+            .collect();
+        backward.reverse();
+
+        assert_eq!(forward, vec![vec![false, true, false], vec![false]]);
+        assert_eq!(backward, forward);
     }
 
     proptest! {
