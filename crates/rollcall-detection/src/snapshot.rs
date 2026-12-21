@@ -51,11 +51,15 @@ pub struct SuffixCandidate {
     source: SuffixSource,
 }
 
-/// The position of an adapter in [`Snapshot::adapters`], counted from 0.
+/// The index of an adapter in [`Snapshot::adapters`], counted from 0.
+///
+/// Classification indexes at most 2³² adapters of a snapshot, and stops tracing after that many.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AdapterIndex(u32);
 
-/// The position of a suffix candidate in its adapter's [`Adapter::candidates`], counted from 0.
+/// The index of a suffix candidate in its adapter's [`Adapter::candidates`], counted from 0.
+///
+/// Classification indexes at most 2³² candidates of an adapter, and stops tracing after that many.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CandidateIndex(u32);
 

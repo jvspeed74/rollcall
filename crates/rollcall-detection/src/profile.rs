@@ -41,7 +41,7 @@ pub struct PatternList {
     patterns: Vec<OfficePattern>,
 }
 
-/// The position of a pattern in [`PatternList::as_slice`], counted from 0.
+/// The index of a pattern in [`PatternList::as_slice`], counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PatternIndex(u32);
 
@@ -81,7 +81,7 @@ pub struct AdmissionPolicy {
     exclusions: Vec<AdapterExclusion>,
 }
 
-/// The position of an exclusion in [`AdmissionPolicy::exclusions`], counted from 0.
+/// The index of an exclusion in [`AdmissionPolicy::exclusions`], counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ExclusionIndex(u32);
 

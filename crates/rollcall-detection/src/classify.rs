@@ -41,6 +41,9 @@ pub struct CandidateTrace {
 /// [`candidates`](super::snapshot::Adapter::candidates), and the pattern index to
 /// [`PatternList::as_slice`](super::profile::PatternList::as_slice) on the profile's pattern list.
 /// Excluded adapters and unadmitted candidates keep their places in these lists.
+///
+/// [`Provenance::new`] accepts any indexes. Whether they refer to an adapter, candidate, and pattern
+/// is known only beside a particular snapshot and profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Provenance {
     adapter: AdapterIndex,
