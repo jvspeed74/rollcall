@@ -26,14 +26,8 @@ impl NormalizedSuffix {
         is_domain_name(name).then(|| Self(name.to_owned()))
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "for a later version that keeps this normalization"
-        )
-    )]
-    pub(super) fn as_str(&self) -> &str {
+    #[cfg(test)]
+    fn as_str(&self) -> &str {
         &self.0
     }
 
@@ -101,11 +95,11 @@ pub(crate) fn classify(profile: &DetectionProfile, snapshot: &Snapshot) -> Class
                 .map(|(candidate, candidate_index)| {
                     let admitted = profile.admits(candidate.source());
                     let pattern_match = profile.pattern_match(candidate.value());
-                    // Record only the first admissible match; later candidates are still traced.
-                    if let (None, true, Some(pattern), None) =
-                        (excluded_by, admitted, pattern_match, provenance)
-                    {
-                        provenance = Some(Provenance::new(adapter_index, candidate_index, pattern));
+                    let counts = excluded_by.is_none() && admitted;
+                    if counts && provenance.is_none() {
+                        provenance = pattern_match.map(|pattern| {
+                            Provenance::new(adapter_index, candidate_index, pattern)
+                        });
                     }
                     CandidateTrace::new(admitted, pattern_match)
                 })
