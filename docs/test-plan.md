@@ -86,64 +86,6 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 ## Diagnose
 
-### Detection
-
-Matching, as one table:
-
-| Pattern          | Suffix                   | Match | Rule                        |
-|------------------|--------------------------|-------|-----------------------------|
-| `corp.example`   | `CORP.Example`           | yes   | ASCII letters fold          |
-| `corp.example`   | `corp.example.`          | yes   | One trailing dot is removed |
-| `corp.example`   | `corp.example..`         | no    | Malformed after removal     |
-| `*.corp.example` | `a.b.corp.example`       | yes   | One or more labels          |
-| `*.corp.example` | `corp.example`           | no    | The base name is excluded   |
-| `*.corp.example` | `evil-corp.example`      | no    | Label boundary              |
-| `corp.example`   | (empty)                  | no    | Empty matches nothing       |
-| `corp.example`   | A lone surrogate, 0xD800 | no    | Ill-formed text is malformed |
-| `ß.example`      | `SS.example`             | no    | Only A–Z fold               |
-| `*.corp.example` | `a b.corp.example`       | no    | White space is malformed    |
-| `corp.example`   | `corp.example` U+3000    | no    | White space is malformed    |
-
-- `classify_first_adapter_wins`, `classify_first_candidate_within_adapter_wins`,
-  `classify_first_pattern_in_list_order_wins`, `classify_skips_excluded_adapter_by_name`,
-  `classify_ignores_unadmitted_source` (each source alone), `classify_empty_snapshot_is_office_not_detected`,
-  `classification_trace_lists_every_adapter_and_candidate`.
-- `classify_exclusion_matches_whole_text_not_prefix`: `Microsoft Hyper-V Network Adapter` does not exclude
-  `Microsoft Hyper-V Network Adapter #3`.
-- `classify_exclusion_folds_only_ascii_case`: `vpn` excludes `VPN`, and `ß` does not exclude `SS`.
-- `classify_accepts_4096_unit_candidate`: 4,096 units of `a`, then of 0xD800, against `corp.example`. No panic, and the
-  verdict is office not detected. Any network the host joins can supply this text, and a panic would lose the sample.
-
-### Detection properties
-
-**`classification_is_first_admissible_match`.** A returned match is on an adapter that is not excluded, a source that is
-admitted, and a pattern that matches, and no earlier combination in adapter, candidate, pattern order matches. With no
-match, no combination matches. The oracle tries every combination. Also: appending adapters or patterns changes nothing,
-and prepending an excluded adapter shifts the adapter position by 1. It must fail when the pattern loop is outermost,
-when exclusion uses a prefix or compares case-sensitively, and when the last match is returned.
-
-**Matching rules v1.** Each generated input carries its expected result:
-
-- *Match:* the pattern's own text, with ASCII case flipped, or with one trailing dot; for `*.b`, any labels in front of
-  `b`.
-- *No match:* the base name alone; text joined to the base without a dot; two trailing dots; an empty label; a label in
-  front of an exact pattern; `k` or `K` replaced by U+212A, `s` or `S` by U+017F, `i` by U+0131; a lone surrogate
-  inserted anywhere, or in place of U+FFFD.
-- *Invalid pattern:* one change to a valid one: a misplaced `*`, `..`, a trailing dot, or one of U+0009, U+000A, U+000C,
-  U+000D, U+0020.
-
-It must fail under full Unicode case folding, a suffix check without a label boundary, removal of every trailing dot,
-and lossy UTF-16 decoding.
-
-**Generators,** shared with persistence. Snapshots: 0–4 adapters, 0–4 candidates, 0–2 addresses; text of 0–8 units from
-ASCII letters, `-`, and `.`, from any `u16`, and from a mix with U+0000, surrogates, U+FFFD, U+FFFF, U+212A, U+017F,
-U+0130, U+0131, and U+00DF; for the codec also 127–129 units, where the length grows to two bytes. Half of the
-candidates derive from a pattern. Profiles: 1–4 valid patterns, every source setting, 0–2 exclusions. Choose a dependent
-value by index rather than with `prop_flat_map`, so that each part shrinks on its own. Run 4 times the default number of
-cases.
-
-Add `**/proptest-regressions/** text eol=lf` to `.gitattributes` with the first property.
-
 ### Inspection
 
 Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-Interface 1`,
@@ -176,6 +118,7 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
   office observations never lower the result, and a higher threshold never raises it.
 - Codec property: decoding an encoded snapshot or profile returns the original (`snapshot_codec_round_trips`,
   `content_key_round_trips`). It must fail when a text's length is written in bytes or a source byte is dropped.
+  Generate with Detection's `test-util` generators, and add text of 127–129 units, where the length grows to two bytes.
 - `snapshot_encoding_matches_golden_bytes` and `content_key_matches_golden_bytes`: expected bytes written by hand from
   the format. A round trip cannot detect a changed format, because both directions change together. Use 2 adapters, one
   with an empty primary candidate and one with a lone surrogate and an address; and 2 patterns with 1 exclusion.

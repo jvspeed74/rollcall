@@ -120,7 +120,7 @@ impl DiagnoseReport {
     }
 
     #[must_use]
-    pub fn matched(&self) -> Option<Provenance> {
+    pub fn provenance(&self) -> Option<Provenance> {
         todo!()
     }
 

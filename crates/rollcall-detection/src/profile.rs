@@ -7,8 +7,9 @@
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use super::rules::{ExclusionRules, PatternRules, RulesVersion, SourceRules, v1};
-use super::snapshot::{Adapter, OsText, SuffixSource};
+use super::classify::Classification;
+use super::rules::{ExclusionRules, OrderRules, PatternRules, RulesVersion, SourceRules, v1};
+use super::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
 /// A domain-name pattern, supplied by the user, that identifies the office network.
 ///
@@ -39,6 +40,10 @@ pub struct OfficePattern(String);
 pub struct PatternList {
     patterns: Vec<OfficePattern>,
 }
+
+/// The index of a pattern in [`PatternList::as_slice`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PatternIndex(u32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdmittedSources {
@@ -75,6 +80,10 @@ pub struct AdmissionPolicy {
     sources: AdmittedSources,
     exclusions: Vec<AdapterExclusion>,
 }
+
+/// The index of an exclusion in [`AdmissionPolicy::exclusions`], counted from 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExclusionIndex(u32);
 
 /// The office patterns, the admission policy, and the version of the matching rules under which
 /// both apply.
@@ -206,10 +215,40 @@ impl PatternList {
     }
 
     /// Returns the patterns in the order of [`DetectionSettings::patterns`], repeats included,
-    /// which is the order [`classify`](crate::classify::classify) tries them.
+    /// which is the order [`DetectionProfile::classify`] tries them.
     #[must_use]
     pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
+    }
+
+    /// Returns the pattern at `index`, or `None` if `index` is past the last pattern.
+    #[must_use]
+    pub fn get(&self, index: PatternIndex) -> Option<&OfficePattern> {
+        self.patterns.get(usize::try_from(index.get()).ok()?)
+    }
+}
+
+impl PatternIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl ExclusionIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
     }
 }
 
@@ -242,6 +281,12 @@ impl AdmissionPolicy {
     #[must_use]
     pub fn exclusions(&self) -> &[AdapterExclusion] {
         &self.exclusions
+    }
+
+    /// Returns the exclusion at `index`, or `None` if `index` is past the last exclusion.
+    #[must_use]
+    pub fn exclusion(&self, index: ExclusionIndex) -> Option<&AdapterExclusion> {
+        self.exclusions.get(usize::try_from(index.get()).ok()?)
     }
 }
 
@@ -296,26 +341,41 @@ impl DetectionProfile {
         &self.admission
     }
 
-    /// Returns `true` if a suffix candidate from `source` may produce a match.
-    #[expect(dead_code, reason = "scaffold")]
+    /// Classifies `snapshot` under this profile's office patterns and its version of the matching
+    /// rules.
+    ///
+    /// Adapters are examined in snapshot order, skipping excluded ones. Within an adapter, admitted
+    /// suffix candidates are examined in order, each against the patterns in list order. The first
+    /// adapter, candidate, and pattern that match form the match of the returned
+    /// [`Classification`].
+    ///
+    /// The result lists every adapter and candidate, including excluded and unadmitted ones, so
+    /// classification does not stop at the match: every candidate of every adapter is checked
+    /// against the patterns until one pattern matches it.
+    #[must_use]
+    pub fn classify(&self, snapshot: &Snapshot) -> Classification {
+        match self.rules_version.ruleset().order {
+            OrderRules::V1 => v1::classify(self, snapshot),
+        }
+    }
+
+    /// Returns `true` if the admission policy admits suffix candidates from `source`.
     pub(crate) fn admits(&self, source: SuffixSource) -> bool {
         match self.rules_version.ruleset().sources {
             SourceRules::V1 => v1::admits(&self.admission, source),
         }
     }
 
-    /// Returns the position in [`AdmissionPolicy::exclusions`] of an exclusion that applies to
-    /// `adapter`, or `None` if the adapter is not excluded.
-    #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<u32> {
+    /// Returns the index of an exclusion that applies to `adapter`, or `None` if the adapter is
+    /// not excluded.
+    pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<ExclusionIndex> {
         match self.rules_version.ruleset().exclusions {
             ExclusionRules::V1 => v1::exclusion_for(&self.admission, adapter),
         }
     }
 
-    /// Returns the position of the first pattern that matches `suffix`, or `None` if none does.
-    #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<u32> {
+    /// Returns the index of the first pattern that matches `suffix`, or `None` if none does.
+    pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<PatternIndex> {
         match self.rules_version.ruleset().patterns {
             PatternRules::V1 => v1::pattern_match(&self.patterns, suffix),
         }

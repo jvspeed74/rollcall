@@ -51,6 +51,18 @@ pub struct SuffixCandidate {
     source: SuffixSource,
 }
 
+/// The index of an adapter in [`Snapshot::adapters`], counted from 0.
+///
+/// Classification indexes at most 2³² adapters of a snapshot, and stops tracing after that many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct AdapterIndex(u32);
+
+/// The index of a suffix candidate in its adapter's [`Adapter::candidates`], counted from 0.
+///
+/// Classification indexes at most 2³² candidates of an adapter, and stops tracing after that many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CandidateIndex(u32);
+
 /// An inspection that did not complete: the step that failed and, when the operating system
 /// supplied one, its error code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,6 +178,12 @@ impl Snapshot {
     pub fn adapters(&self) -> &[Adapter] {
         &self.adapters
     }
+
+    /// Returns the adapter at `index`, or `None` if `index` is past the last adapter.
+    #[must_use]
+    pub fn adapter(&self, index: AdapterIndex) -> Option<&Adapter> {
+        self.adapters.get(usize::try_from(index.get()).ok()?)
+    }
 }
 
 impl Adapter {
@@ -211,6 +229,12 @@ impl Adapter {
         &self.candidates
     }
 
+    /// Returns the suffix candidate at `index`, or `None` if `index` is past the last candidate.
+    #[must_use]
+    pub fn candidate(&self, index: CandidateIndex) -> Option<&SuffixCandidate> {
+        self.candidates.get(usize::try_from(index.get()).ok()?)
+    }
+
     /// Returns the adapter's unicast IPv4 addresses.
     #[must_use]
     pub fn ipv4(&self) -> &[Ipv4Addr] {
@@ -235,6 +259,30 @@ impl SuffixCandidate {
     #[must_use]
     pub fn source(&self) -> SuffixSource {
         self.source
+    }
+}
+
+impl AdapterIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
+impl CandidateIndex {
+    #[must_use]
+    pub fn new(index: u32) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub fn get(self) -> u32 {
+        self.0
     }
 }
 
