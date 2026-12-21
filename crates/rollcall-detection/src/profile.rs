@@ -357,7 +357,6 @@ impl DetectionProfile {
     }
 
     /// Returns `true` if a suffix candidate from `source` may produce a match.
-    #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn admits(&self, source: SuffixSource) -> bool {
         match self.rules_version.ruleset().sources {
             SourceRules::V1 => v1::admits(&self.admission, source),
@@ -366,7 +365,6 @@ impl DetectionProfile {
 
     /// Returns the index of an exclusion that applies to `adapter`, or `None` if the adapter is
     /// not excluded.
-    #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn exclusion_for(&self, adapter: &Adapter) -> Option<ExclusionIndex> {
         match self.rules_version.ruleset().exclusions {
             ExclusionRules::V1 => v1::exclusion_for(&self.admission, adapter),
@@ -374,7 +372,6 @@ impl DetectionProfile {
     }
 
     /// Returns the index of the first pattern that matches `suffix`, or `None` if none does.
-    #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn pattern_match(&self, suffix: &OsText) -> Option<PatternIndex> {
         match self.rules_version.ruleset().patterns {
             PatternRules::V1 => v1::pattern_match(&self.patterns, suffix),

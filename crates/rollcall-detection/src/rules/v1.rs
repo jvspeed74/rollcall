@@ -1,17 +1,14 @@
-#![expect(unused_variables, reason = "scaffold")]
-#![cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
-
 //! The functions that version 1 of the matching rules introduces.
 //!
 //! Once a release stores observations under version 1, the behavior of these functions must not
 //! change, because a stored verdict is explained by them. Put a changed rule in a new version.
 
-use crate::classify::Classification;
+use crate::classify::{AdapterTrace, CandidateTrace, Classification, Provenance};
 use crate::profile::{
     AdapterExclusion, AdmissionPolicy, AdmittedSources, DetectionProfile, ExclusionIndex,
     ExclusionText, OfficePattern, PatternDefect, PatternIndex, PatternList,
 };
-use crate::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
+use crate::snapshot::{Adapter, AdapterIndex, CandidateIndex, OsText, Snapshot, SuffixSource};
 
 /// A DNS suffix in the form that [`matches`](Self::matches) compares: a domain name, left after
 /// removing one trailing dot if the suffix has one.
@@ -29,6 +26,13 @@ impl NormalizedSuffix {
         is_domain_name(name).then(|| Self(name.to_owned()))
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "for a later version that keeps this normalization"
+        )
+    )]
     pub(super) fn as_str(&self) -> &str {
         &self.0
     }
@@ -83,7 +87,32 @@ pub(crate) fn pattern_defect(text: &str) -> Option<PatternDefect> {
 /// It applies the other areas of the rules through the methods of `profile`, not through this
 /// module's functions, so that a later version can keep this order and change another area.
 pub(crate) fn classify(profile: &DetectionProfile, snapshot: &Snapshot) -> Classification {
-    todo!()
+    let mut provenance = None;
+    let traces = snapshot
+        .adapters()
+        .iter()
+        .zip((0..=u32::MAX).map(AdapterIndex::new))
+        .map(|(adapter, adapter_index)| {
+            let excluded_by = profile.exclusion_for(adapter);
+            let candidate_traces = adapter
+                .candidates()
+                .iter()
+                .zip((0..=u32::MAX).map(CandidateIndex::new))
+                .map(|(candidate, candidate_index)| {
+                    let admitted = profile.admits(candidate.source());
+                    let pattern_match = profile.pattern_match(candidate.value());
+                    if let (None, true, Some(pattern), None) =
+                        (excluded_by, admitted, pattern_match, provenance)
+                    {
+                        provenance = Some(Provenance::new(adapter_index, candidate_index, pattern));
+                    }
+                    CandidateTrace::new(admitted, pattern_match)
+                })
+                .collect();
+            AdapterTrace::new(excluded_by, candidate_traces)
+        })
+        .collect();
+    Classification::new(traces, provenance)
 }
 
 /// Returns `true` if `policy` admits suffix candidates from `source`.
