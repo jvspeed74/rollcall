@@ -74,8 +74,8 @@ impl HolidayList {
 /// snapshot's adapters and their suffix candidates with the classification applied, and
 /// [`provenance`](Self::provenance) names the match, if any, by index.
 ///
-/// The clock reading is the instant captured for the diagnosis, with the timezone name if the host
-/// supplied one.
+/// The clock reading is the instant the diagnose operation captured from the host clock, with the
+/// timezone name if the host supplies one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagnoseReport {
     clock: ClockReading,
@@ -84,8 +84,8 @@ pub struct DiagnoseReport {
     classification: Classification,
 }
 
-/// One adapter of a [`DiagnoseReport`]: the exclusion that applies to it, if any, and an account of
-/// each of its suffix candidates.
+/// One network adapter in a [`DiagnoseReport`], with the exclusion that applies to it, if any, and
+/// its suffix candidates.
 #[derive(Debug, Clone, Copy)]
 pub struct AdapterDiagnosis<'report> {
     adapter: &'report Adapter,
@@ -94,8 +94,8 @@ pub struct AdapterDiagnosis<'report> {
     matched_candidate: Option<CandidateIndex>,
 }
 
-/// One suffix candidate of an [`AdapterDiagnosis`]: whether the profile admitted its source, the
-/// pattern it matches, and whether it is the candidate that decided the verdict.
+/// One suffix candidate of an [`AdapterDiagnosis`], with whether the profile admits its source, the
+/// office pattern it matches, if any, and whether it decided the verdict.
 #[derive(Debug, Clone, Copy)]
 pub struct CandidateDiagnosis<'report> {
     candidate: &'report SuffixCandidate,
@@ -139,15 +139,17 @@ impl DiagnoseReport {
         &self.profile
     }
 
-    /// Returns [`Detected`](OfficeDetectionVerdict::Detected) exactly when
-    /// [`provenance`](Self::provenance) returns `Some`.
+    /// Returns [`Detected`](OfficeDetectionVerdict::Detected) if [`provenance`](Self::provenance)
+    /// returns `Some`, and [`NotDetected`](OfficeDetectionVerdict::NotDetected) if it returns
+    /// `None`.
     #[must_use]
     pub fn verdict(&self) -> OfficeDetectionVerdict {
         self.classification.verdict()
     }
 
-    /// Returns the indexes of the adapter, suffix candidate, and office pattern that form the
-    /// match, or `None` if nothing matched.
+    /// Returns the indexes of the adapter, suffix candidate, and office pattern that decided the
+    /// verdict, or `None` if the verdict is
+    /// [`NotDetected`](OfficeDetectionVerdict::NotDetected).
     ///
     /// The adapter index is a position among [`adapters`](Self::adapters), the candidate index a
     /// position among that adapter's [`candidates`](AdapterDiagnosis::candidates), and the pattern
@@ -159,7 +161,8 @@ impl DiagnoseReport {
         self.classification.provenance()
     }
 
-    /// Returns every adapter of the snapshot, including excluded ones, in snapshot order.
+    /// Returns one [`AdapterDiagnosis`] for each adapter in the snapshot, excluded adapters
+    /// included, in snapshot order.
     pub fn adapters(
         &self,
     ) -> impl DoubleEndedIterator<Item = AdapterDiagnosis<'_>> + ExactSizeIterator + '_ {
@@ -183,7 +186,7 @@ impl DiagnoseReport {
 }
 
 impl<'report> AdapterDiagnosis<'report> {
-    /// Returns the adapter as the snapshot holds it.
+    /// Returns the adapter this diagnosis describes, borrowed from the report's snapshot.
     #[must_use]
     pub fn adapter(self) -> &'report Adapter {
         self.adapter
@@ -192,7 +195,8 @@ impl<'report> AdapterDiagnosis<'report> {
     /// Returns the first exclusion, in the profile's order, that applies to the adapter, or `None`
     /// if it is not excluded.
     ///
-    /// An excluded adapter cannot form the match, though its candidates are still reported.
+    /// An excluded adapter's candidates are still listed by [`candidates`](Self::candidates), but
+    /// none of them decides the verdict.
     ///
     /// # Panics
     ///
@@ -209,7 +213,8 @@ impl<'report> AdapterDiagnosis<'report> {
         })
     }
 
-    /// Returns every suffix candidate of the adapter, in the adapter's order.
+    /// Returns one [`CandidateDiagnosis`] for each suffix candidate of the adapter, in the
+    /// adapter's order.
     ///
     /// # Panics
     ///
@@ -243,7 +248,7 @@ impl<'report> AdapterDiagnosis<'report> {
 }
 
 impl<'report> CandidateDiagnosis<'report> {
-    /// Returns the candidate as the adapter holds it.
+    /// Returns the suffix candidate this diagnosis describes, borrowed from the report's snapshot.
     #[must_use]
     pub fn candidate(self) -> &'report SuffixCandidate {
         self.candidate
@@ -256,8 +261,8 @@ impl<'report> CandidateDiagnosis<'report> {
         self.admitted
     }
 
-    /// Returns the first office pattern, in the profile's order, that the candidate matches, or
-    /// `None` if it matches none.
+    /// Returns the first of the profile's office patterns that matches the candidate, or `None` if
+    /// none does.
     ///
     /// The pattern is reported even when the candidate is not admitted or its adapter is excluded,
     /// so that a candidate which would have matched is visible. Only
@@ -496,7 +501,8 @@ mod tests {
         )
     }
 
-    /// Reads every candidate of the report as its admission, matching pattern text, and match flag.
+    /// Lists each candidate's `is_admitted`, `matching_pattern` text, and `is_match` as a tuple,
+    /// grouped by adapter.
     fn read_candidates(report: &DiagnoseReport) -> Vec<Vec<(bool, Option<&str>, bool)>> {
         report
             .adapters()
