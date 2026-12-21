@@ -407,6 +407,56 @@ mod tests {
         }
     }
 
+    mod config_document {
+        use super::*;
+
+        fn config_document(text: &str) -> Result<ConfigDocument, PathError> {
+            text.parse::<UnresolvedPath>().and_then(|text| {
+                ConfigDocument::resolve(&text, &working_dir(), Some(&profile_dir()))
+            })
+        }
+
+        #[test]
+        #[ignore = "scaffold"]
+        fn resolve_joins_a_profile_reference_to_the_profile_directory() {
+            for text in [r"~\rollcall.toml", "%USERPROFILE%/rollcall.toml"] {
+                let document = config_document(text).unwrap();
+                assert_eq!(
+                    document.as_path(),
+                    Path::new(r"C:\Users\me\rollcall.toml"),
+                    "input {text:?}"
+                );
+            }
+        }
+
+        #[test]
+        #[ignore = "scaffold"]
+        fn resolve_rejects_dot_segments_and_drive_relative_paths() {
+            let text = r"..\cfg\rollcall.toml";
+            assert_eq!(
+                config_document(text),
+                Err(PathError::DotSegment(text.to_owned()))
+            );
+            let text = "C:rollcall.toml";
+            assert_eq!(
+                config_document(text),
+                Err(PathError::AmbiguousForm(text.to_owned()))
+            );
+        }
+
+        #[test]
+        #[ignore = "scaffold"]
+        fn resolve_rejects_a_path_without_a_file_name() {
+            for text in [r"C:\", r"\\server\share"] {
+                assert_eq!(
+                    config_document(text),
+                    Err(PathError::NoFileName(text.to_owned())),
+                    "input {text:?}"
+                );
+            }
+        }
+    }
+
     mod store_directory {
         use super::*;
 
