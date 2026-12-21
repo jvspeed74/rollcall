@@ -440,3 +440,290 @@ impl BackupReport {
         self.sequence
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use SuffixSource::{Primary, Search};
+    use jiff::Timestamp;
+    use jiff::tz::Offset;
+    use proptest::prelude::*;
+    use rollcall_core::time::OffsetTimestamp;
+    use rollcall_detection::profile::PatternIndex;
+    use rollcall_detection::snapshot::{AdapterIndex, SuffixSource};
+    use rollcall_detection::test_util::{
+        self, adapter, candidate, exclusion_text, profile, profile_and_snapshot,
+    };
+
+    use super::*;
+
+    fn clock() -> ClockReading {
+        let at = OffsetTimestamp::new(Timestamp::UNIX_EPOCH, Offset::UTC).unwrap();
+        ClockReading::new(at, Some("UTC".to_owned()))
+    }
+
+    fn provenance(adapter: u32, candidate: u32, pattern: u32) -> Provenance {
+        Provenance::new(
+            AdapterIndex::new(adapter),
+            CandidateIndex::new(candidate),
+            PatternIndex::new(pattern),
+        )
+    }
+
+    /// Reads every candidate of the report as its admission, matching pattern text, and match flag.
+    fn read_candidates(report: &DiagnoseReport) -> Vec<Vec<(bool, Option<&str>, bool)>> {
+        report
+            .adapters()
+            .map(|adapter| {
+                adapter
+                    .candidates()
+                    .map(|candidate| {
+                        (
+                            candidate.is_admitted(),
+                            candidate.matching_pattern().map(OfficePattern::as_str),
+                            candidate.is_match(),
+                        )
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn assemble_reports_exclusion_by_name_and_by_description() {
+        let profile = profile(
+            &["corp.example"],
+            &[Primary],
+            vec![
+                AdapterExclusion::Name(exclusion_text("vethernet (wsl)")),
+                AdapterExclusion::Description(exclusion_text("Hyper-V Virtual Switch")),
+            ],
+        );
+        let snapshot = Snapshot::new(vec![
+            adapter("Ethernet", "Intel Ethernet", vec![]),
+            adapter(
+                "vEthernet (WSL)",
+                "Hyper-V Virtual Ethernet Adapter",
+                vec![],
+            ),
+            adapter("Ethernet 2", "Hyper-V Virtual Switch", vec![]),
+        ]);
+
+        let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+        let excluded: Vec<_> = report
+            .adapters()
+            .map(|adapter| adapter.excluded_by().cloned())
+            .collect();
+        assert_eq!(
+            excluded,
+            vec![
+                None,
+                Some(AdapterExclusion::Name(exclusion_text("vethernet (wsl)"))),
+                Some(AdapterExclusion::Description(exclusion_text(
+                    "Hyper-V Virtual Switch"
+                ))),
+            ]
+        );
+    }
+
+    #[test]
+    fn assemble_reports_admission_per_candidate() {
+        let profile = profile(&["corp.example"], &[Primary], vec![]);
+        let snapshot = Snapshot::new(vec![adapter(
+            "Ethernet",
+            "Intel Ethernet",
+            vec![
+                candidate("a.example", Primary),
+                candidate("b.example", Search),
+                candidate("c.example", Primary),
+            ],
+        )]);
+
+        let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+        let admitted: Vec<_> = report
+            .adapters()
+            .flat_map(AdapterDiagnosis::candidates)
+            .map(CandidateDiagnosis::is_admitted)
+            .collect();
+        assert_eq!(admitted, [true, false, true]);
+    }
+
+    #[test]
+    fn assemble_reports_matching_pattern_of_unadmitted_candidate() {
+        let profile = profile(
+            &["corp.example"],
+            &[Primary],
+            vec![AdapterExclusion::Name(exclusion_text("Lab"))],
+        );
+        let snapshot = Snapshot::new(vec![
+            adapter(
+                "Ethernet",
+                "Intel Ethernet",
+                vec![
+                    candidate("lab.example", Primary),
+                    candidate("corp.example", Search),
+                ],
+            ),
+            adapter(
+                "Lab",
+                "Intel Ethernet #2",
+                vec![candidate("corp.example", Primary)],
+            ),
+        ]);
+
+        let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+        assert_eq!(
+            read_candidates(&report),
+            vec![
+                vec![(true, None, false), (false, Some("corp.example"), false)],
+                vec![(true, Some("corp.example"), false)],
+            ]
+        );
+        assert_eq!(report.provenance(), None);
+        assert_eq!(report.verdict(), OfficeDetectionVerdict::NotDetected);
+    }
+
+    #[test]
+    fn assemble_marks_first_match_only() {
+        let profile = profile(&["corp.example"], &[Primary, Search], vec![]);
+        let snapshot = Snapshot::new(vec![
+            adapter(
+                "Ethernet",
+                "Intel Ethernet",
+                vec![
+                    candidate("x.example", Primary),
+                    candidate("corp.example", Primary),
+                    candidate("corp.example", Search),
+                ],
+            ),
+            adapter(
+                "Wi-Fi",
+                "Intel Wireless",
+                vec![candidate("corp.example", Primary)],
+            ),
+        ]);
+
+        let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+        assert_eq!(
+            read_candidates(&report),
+            vec![
+                vec![
+                    (true, None, false),
+                    (true, Some("corp.example"), true),
+                    (true, Some("corp.example"), false),
+                ],
+                vec![(true, Some("corp.example"), false)],
+            ]
+        );
+        assert_eq!(report.provenance(), Some(provenance(0, 1, 0)));
+        assert_eq!(report.verdict(), OfficeDetectionVerdict::Detected);
+    }
+
+    #[test]
+    fn assemble_keeps_snapshot_order_of_adapters_and_candidates() {
+        let snapshot = Snapshot::new(vec![
+            adapter(
+                "Wi-Fi",
+                "Intel Wireless",
+                vec![
+                    candidate("b.example", Search),
+                    candidate("a.example", Primary),
+                ],
+            ),
+            adapter("Ethernet", "Intel Ethernet", vec![]),
+            adapter(
+                "Ethernet 2",
+                "Intel Ethernet #2",
+                vec![candidate("c.example", Primary)],
+            ),
+        ]);
+        let profile = profile(&["corp.example"], &[Primary, Search], vec![]);
+
+        let report = DiagnoseReport::assemble(clock(), snapshot.clone(), profile);
+
+        let adapters = report.adapters();
+        assert_eq!(adapters.len(), snapshot.adapters().len());
+        for (diagnosis, expected) in adapters.zip(snapshot.adapters()) {
+            assert_eq!(diagnosis.adapter(), expected);
+            let candidates = diagnosis.candidates();
+            assert_eq!(candidates.len(), expected.candidates().len());
+            for (candidate, expected) in candidates.zip(expected.candidates()) {
+                assert_eq!(candidate.candidate(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn assemble_keeps_clock_reading() {
+        let profile = profile(&["corp.example"], &[Primary], vec![]);
+
+        let report = DiagnoseReport::assemble(clock(), Snapshot::new(vec![]), profile);
+
+        assert_eq!(report.clock(), &clock());
+        assert_eq!(report.clock().timezone_name(), Some("UTC"));
+    }
+
+    #[test]
+    fn assemble_of_empty_snapshot_reports_no_adapters() {
+        let profile = profile(&["corp.example"], &[Primary], vec![]);
+
+        let report = DiagnoseReport::assemble(clock(), Snapshot::new(vec![]), profile);
+
+        assert_eq!(report.adapters().len(), 0);
+        assert_eq!(report.provenance(), None);
+        assert_eq!(report.verdict(), OfficeDetectionVerdict::NotDetected);
+    }
+
+    proptest! {
+        #![proptest_config(test_util::config())]
+
+        #[test]
+        fn assemble_agrees_with_classify_on_verdict_and_provenance(
+            (profile, snapshot) in profile_and_snapshot()
+        ) {
+            let classification = profile.classify(&snapshot);
+
+            let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+
+            prop_assert_eq!(report.verdict(), classification.verdict());
+            prop_assert_eq!(report.provenance(), classification.provenance());
+        }
+
+        #[test]
+        fn assemble_marks_exactly_the_candidate_that_provenance_names(
+            (profile, snapshot) in profile_and_snapshot()
+        ) {
+            let report = DiagnoseReport::assemble(clock(), snapshot, profile);
+            let provenance = report.provenance();
+
+            let mut marked = Vec::new();
+            for (adapter_position, adapter) in report.adapters().enumerate() {
+                for (candidate_position, candidate) in adapter.candidates().enumerate() {
+                    if candidate.is_match() {
+                        prop_assert!(adapter.excluded_by().is_none());
+                        prop_assert!(candidate.is_admitted());
+                        prop_assert_eq!(
+                            candidate.matching_pattern(),
+                            provenance.and_then(|found| report.profile().patterns().get(found.pattern()))
+                        );
+                        marked.push((adapter_position, candidate_position));
+                    }
+                }
+            }
+
+            let named: Vec<_> = provenance
+                .into_iter()
+                .map(|found| {
+                    (
+                        usize::try_from(found.adapter().get()).unwrap(),
+                        usize::try_from(found.candidate().get()).unwrap(),
+                    )
+                })
+                .collect();
+            prop_assert_eq!(marked, named);
+        }
+    }
+}

@@ -21,5 +21,13 @@ rollcall-detection = {
     path = "../rollcall-detection"
 }
 
+[dev-dependencies]
+jiff.workspace = true
+proptest.workspace = true
+rollcall-detection = {
+    path = "../rollcall-detection",
+    features = ["test-util"]
+}
+
 [lints]
 workspace = true
