@@ -73,6 +73,9 @@ impl HolidayList {
 /// [`assemble`](Self::assemble) is the only constructor. [`adapters`](Self::adapters) walks the
 /// snapshot's adapters and their suffix candidates with the classification applied, and
 /// [`provenance`](Self::provenance) names the match, if any, by index.
+///
+/// The clock reading is the instant captured for the diagnosis, with the timezone name if the host
+/// supplied one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiagnoseReport {
     clock: ClockReading,
