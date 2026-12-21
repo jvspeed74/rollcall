@@ -168,6 +168,9 @@ mod tests {
     use crate::snapshot::{Adapter, OsText, Snapshot, SuffixCandidate, SuffixSource};
     use crate::test_util::{self, adapter, candidate, exclusion_text, profile};
     use SuffixSource::{Primary, Search};
+
+    /// A candidate trace read through its accessors: admitted, and the pattern it matches.
+    type CandidateRead = (bool, Option<PatternIndex>);
     use proptest::prelude::*;
 
     fn provenance(adapter: u32, candidate: u32, pattern: u32) -> Provenance {
@@ -250,6 +253,7 @@ mod tests {
         let classification = profile.classify(&snapshot);
 
         assert_eq!(classification.provenance(), Some(provenance(1, 0, 0)));
+        assert!(classification.traces()[0].is_excluded());
         assert_eq!(
             classification.traces()[0].excluded_by(),
             Some(ExclusionIndex::new(0))
@@ -336,6 +340,28 @@ mod tests {
             )
         );
         assert_eq!(classification.verdict(), OfficeDetectionVerdict::Detected);
+
+        // The same trace, read through the public accessors.
+        let read: Vec<(bool, Vec<CandidateRead>)> = classification
+            .traces()
+            .iter()
+            .map(|trace| {
+                let candidates = trace
+                    .candidate_traces()
+                    .iter()
+                    .map(|candidate| (candidate.is_admitted(), candidate.pattern_match()))
+                    .collect();
+                (trace.is_excluded(), candidates)
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (true, vec![(true, matched)]),
+                (false, Vec::new()),
+                (false, vec![(false, matched), (true, None), (true, matched)]),
+            ]
+        );
     }
 
     #[test]
