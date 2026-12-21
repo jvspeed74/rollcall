@@ -5,9 +5,9 @@
     reason = "scaffold"
 )]
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use rollcall_config::paths::HostPaths;
+use rollcall_config::paths::{ExecutableDirectory, PathError, ProfileDirectory, WorkingDirectory};
 
 use crate::error::InvocationError;
 
@@ -34,8 +34,22 @@ impl HostEnvironment {
         todo!()
     }
 
+    /// Returns the working directory as the base of a relative command-line path.
     #[expect(dead_code, reason = "scaffold")]
-    pub(crate) fn host_paths(&self, config_dir: &Path) -> HostPaths {
+    pub(crate) fn working_directory(&self) -> Result<WorkingDirectory, PathError> {
+        todo!()
+    }
+
+    /// Returns the profile directory, or `None` when the host reports none or reports one that
+    /// is not absolute.
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn profile_directory(&self) -> Option<ProfileDirectory> {
+        todo!()
+    }
+
+    /// Returns the directory of the executable, where the default configuration document is.
+    #[expect(dead_code, reason = "scaffold")]
+    pub(crate) fn executable_directory(&self) -> Result<ExecutableDirectory, PathError> {
         todo!()
     }
 }

@@ -1,6 +1,6 @@
 //! The settings that drive an invocation, and the validation that produces them.
 //!
-//! [`parse_and_validate`] turns the text of a configuration document into a [`Configuration`],
+//! [`Configuration::parse`] turns the text of a configuration document into a [`Configuration`],
 //! or into a [`ConfigError`] that reports every rejected setting. A [`Configuration`] holds
 //! the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
 //! and the resolved store and backup directories.
@@ -17,28 +17,26 @@
 mod document;
 pub mod paths;
 
-use crate::paths::{BackupDirectory, HostPaths, StoreDirectory};
+use crate::paths::{BackupDirectory, DocumentDirectory, ProfileDirectory, StoreDirectory};
 use rollcall_attendance::policy::ReportingPolicy;
 use rollcall_detection::profile::DetectionProfile;
 
-/// The store and backup directories after resolution against the host directories.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
+/// The directories set by the `locations` table.
 #[derive(Debug)]
-pub struct ResolvedLocations {
-    store: StoreDirectory,
-    backup: BackupDirectory,
+pub struct Locations {
+    store_directory: StoreDirectory,
+    backup_directory: BackupDirectory,
 }
 
 /// A configuration document that passed validation.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold"))]
 #[derive(Debug)]
 pub struct Configuration {
     policy: ReportingPolicy,
     detection: DetectionProfile,
-    locations: ResolvedLocations,
+    locations: Locations,
 }
 
-/// A setting that [`parse_and_validate`] found missing, unrecognized, or invalid.
+/// A setting that [`Configuration::parse`] found missing, unrecognized, or invalid.
 ///
 /// The `setting` field takes one of three forms:
 ///
@@ -64,7 +62,7 @@ pub struct SettingViolation {
     pub reason: String,
 }
 
-/// The reason [`parse_and_validate`] rejected a configuration document.
+/// The reason [`Configuration::parse`] rejected a configuration document.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ConfigError {
     /// The text is not valid TOML.
@@ -88,32 +86,58 @@ impl Configuration {
     pub fn detection(&self) -> &DetectionProfile {
         &self.detection
     }
+
+    /// Returns the directories set by the `locations` table.
+    #[must_use]
+    pub fn locations(&self) -> &Locations {
+        &self.locations
+    }
+
+    /// Parses `text` as a configuration document and validates every setting in it, including
+    /// the settings that the caller's operation does not use.
+    ///
+    /// Every setting is required except `detection.admitted_sources` and
+    /// `detection.adapter_exclusions`. A table or key that the configuration does not define is
+    /// a violation. A relative directory setting resolves against `document_dir`, and one that
+    /// begins with a profile reference resolves against `profile_dir`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConfigError::Malformed`] if `text` is not valid TOML. Otherwise, returns
+    /// [`ConfigError::Invalid`] if any setting is missing, unrecognized, or rejected; the error
+    /// lists every violation, not only the first.
+    #[expect(unused_variables, reason = "scaffold")]
+    pub fn parse(
+        text: &str,
+        document_dir: &DocumentDirectory,
+        profile_dir: Option<&ProfileDirectory>,
+    ) -> Result<Self, ConfigError> {
+        todo!()
+    }
 }
 
-/// Parses `text` as a configuration document and validates every setting in it, including the
-/// settings that the caller's operation does not use.
-///
-/// Every setting is required except `detection.admitted_sources` and
-/// `detection.adapter_exclusions`. A table or key that the configuration does not define is a
-/// violation. `host` supplies the directories that the directory settings resolve against.
-///
-/// # Errors
-///
-/// Returns [`ConfigError::Malformed`] if `text` is not valid TOML. Otherwise, returns
-/// [`ConfigError::Invalid`] if any setting is missing, unrecognized, or rejected; the error lists
-/// every violation, not only the first.
-#[expect(unused_variables, reason = "scaffold")]
-pub fn parse_and_validate(text: &str, host: &HostPaths) -> Result<Configuration, ConfigError> {
-    todo!()
+impl Locations {
+    /// Returns the directory that holds the store, set by `locations.store_directory`.
+    #[must_use]
+    pub fn store_directory(&self) -> &StoreDirectory {
+        &self.store_directory
+    }
+
+    /// Returns the directory that backups are written to, set by `locations.backup_directory`.
+    #[must_use]
+    pub fn backup_directory(&self) -> &BackupDirectory {
+        &self.backup_directory
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::paths::{ConfigDocument, UnresolvedPath, WorkingDirectory};
     use rollcall_detection::profile::DetectionSettings;
     use rollcall_detection::rules::RulesVersion;
     use rollcall_detection::snapshot::SuffixSource;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     const VALID: &str = r#"
 [reporting]
@@ -130,12 +154,14 @@ store_directory = 'data'
 backup_directory = 'backup'
 "#;
 
-    fn host() -> HostPaths {
-        HostPaths {
-            config_dir: r"C:\config".into(),
-            working_dir: r"C:\work".into(),
-            profile_dir: Some(r"C:\Users\me".into()),
-        }
+    /// Parses `text` as the document `C:\config\rollcall.toml`, with the profile directory
+    /// `C:\Users\me`.
+    fn parse(text: &str) -> Result<Configuration, ConfigError> {
+        let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\work")).unwrap();
+        let profile_dir = ProfileDirectory::new(PathBuf::from(r"C:\Users\me")).unwrap();
+        let document_text: UnresolvedPath = r"C:\config\rollcall.toml".parse().unwrap();
+        let document = ConfigDocument::resolve(&document_text, &working_dir, None).unwrap();
+        Configuration::parse(text, &document.directory(), Some(&profile_dir))
     }
 
     /// `VALID` with each line that starts with `key` replaced by `line`.
@@ -154,17 +180,13 @@ backup_directory = 'backup'
     }
 
     /// The names of the violated settings, sorted because the order of violations is unspecified.
-    fn violated_settings_for(text: &str, host: &HostPaths) -> Vec<String> {
-        let Err(ConfigError::Invalid(violations)) = parse_and_validate(text, host) else {
+    fn violated_settings(text: &str) -> Vec<String> {
+        let Err(ConfigError::Invalid(violations)) = parse(text) else {
             panic!("expected invalid settings for {text}");
         };
         let mut settings: Vec<String> = violations.into_iter().map(|v| v.setting).collect();
         settings.sort();
         settings
-    }
-
-    fn violated_settings(text: &str) -> Vec<String> {
-        violated_settings_for(text, &host())
     }
 
     fn assert_violates(key: &str, line: &str, setting: &str) {
@@ -250,7 +272,7 @@ backup_directory = 'backup'
     fn config_accepts_the_quota_bounds() {
         for line in ["quarterly_quota = 0", "quarterly_quota = 92"] {
             let text = with_line("quarterly_quota", line);
-            assert!(parse_and_validate(&text, &host()).is_ok(), "{line}");
+            assert!(parse(&text).is_ok(), "{line}");
         }
     }
 
@@ -303,7 +325,7 @@ backup_directory = 'backup'
             })
             .collect::<Vec<_>>()
             .join("\n");
-        let configuration = parse_and_validate(&text, &host()).unwrap();
+        let configuration = parse(&text).unwrap();
         let settings = DetectionSettings {
             patterns: vec!["corp.example".to_owned()],
             sources: vec![SuffixSource::Primary, SuffixSource::Search],
@@ -331,7 +353,7 @@ backup_directory = 'backup'
 
     #[test]
     #[ignore = "scaffold"]
-    fn parse_and_validate_reports_an_empty_exclusion_with_an_invalid_pattern() {
+    fn parse_reports_an_empty_exclusion_with_an_invalid_pattern() {
         let text = with_line("patterns", r#"patterns = ["a..example"]"#)
             .replace(r#"{ name = "VPN" }"#, r#"{ name = "" }"#);
         let settings = violated_settings(&text);
@@ -371,13 +393,13 @@ backup_directory = 'backup'
     #[test]
     #[ignore = "scaffold"]
     fn config_resolves_directories_against_the_document_directory() {
-        let configuration = parse_and_validate(VALID, &host()).unwrap();
+        let configuration = parse(VALID).unwrap();
         assert_eq!(
-            configuration.locations.store.as_path(),
+            configuration.locations().store_directory().as_path(),
             Path::new(r"C:\config\data")
         );
         assert_eq!(
-            configuration.locations.backup.as_path(),
+            configuration.locations().backup_directory().as_path(),
             Path::new(r"C:\config\backup")
         );
     }
@@ -394,7 +416,7 @@ backup_directory = 'backup'
             "backup_directory",
             r"backup_directory = '\\server\share\data'",
         );
-        assert!(parse_and_validate(&text, &host()).is_ok());
+        assert!(parse(&text).is_ok());
     }
 
     #[test]
@@ -446,7 +468,7 @@ backup_directory = 'backup'
     #[ignore = "scaffold"]
     fn config_reports_a_malformed_document() {
         assert!(matches!(
-            parse_and_validate("[reporting", &host()),
+            parse("[reporting"),
             Err(ConfigError::Malformed { .. })
         ));
     }

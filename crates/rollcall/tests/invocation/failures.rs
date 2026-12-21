@@ -30,7 +30,7 @@ fn invalid_input_touches_nothing() {
                 outcome.result,
                 Err(InvocationError::Usage(_)
                     | InvocationError::Input(_)
-                    | InvocationError::Directory(_))
+                    | InvocationError::Path(_))
             ),
             "{operation:?}: {outcome:?}"
         );
@@ -72,7 +72,7 @@ fn backup_destination_needing_a_profile_directory_fails_in_stage_1() {
     harness.environment.profile_dir = None;
     let outcome = harness.run(&["backup", "--destination", r"~\data"]);
     assert!(
-        matches!(outcome.result, Err(InvocationError::Directory(_))),
+        matches!(outcome.result, Err(InvocationError::Path(_))),
         "{outcome:?}"
     );
     harness.assert_untouched();
