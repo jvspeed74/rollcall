@@ -41,7 +41,7 @@ impl HostEnvironment {
     }
 
     /// Returns the profile directory, or `None` when the host reports none or reports one that
-    /// is not absolute.
+    /// is not absolute. // FIXME: docstring not accurate on `None` path
     #[expect(dead_code, reason = "scaffold")]
     pub(crate) fn profile_directory(&self) -> Option<ProfileDirectory> {
         todo!()
