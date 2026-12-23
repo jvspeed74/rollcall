@@ -900,9 +900,9 @@ A backup invocation may supply its own destination directory, which applies to t
    - The reference to the profile directory is `~` or `%USERPROFILE%`, in any letter case, at the start of the text and
      followed by `\` or `/` and a relative path. A reference with no separator and path after it, such as `~` or
      `~user`, is rejected, and so is any reference when no absolute profile directory is known.
-   - No other variable is expanded. A text that contains any other `%…%` token is rejected, and the failure names the two
-     recognized references. A token is two or more `%` in one segment, once a reference at the start is removed, so
-     `100%` is an ordinary name.
+   - No other variable is expanded. A text with two or more `%` in one segment, once a reference at the start is
+     removed, is rejected, and the failure names the two recognized references. A single `%` is accepted, so `100%` is
+     an ordinary name.
    - `/` and `\` separate segments alike, except in a path that begins with `\\?\`. After the drive or share, repeated
      separators count as one and trailing separators are ignored.
    - An empty text, a root-relative path (`\dir`), a drive-relative path (`C:dir`), and a device path (beginning with
@@ -916,9 +916,9 @@ A backup invocation may supply its own destination directory, which applies to t
    - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
      root, such as `C:\` or `\\server\share`, or that ends in a separator is rejected.
    - The working directory, the profile directory, and the directory that holds the executable serve as bases only
-     when each is valid Unicode and an absolute path on a drive or share with no `.` or `..` segment. A `%…%` token in
-     one of them is an ordinary name. An invocation that needs the working directory or the executable's directory fails
-     when it is not; a profile directory that is not counts as unknown.
+     when each is valid Unicode and an absolute path on a drive or share with no `.` or `..` segment. Two or more `%` in
+     one segment of such a directory are ordinary characters. An invocation that needs the working directory or the
+     executable's directory fails when it is not; a profile directory that is not counts as unknown.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
