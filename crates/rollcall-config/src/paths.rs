@@ -1,48 +1,63 @@
-#![expect(
-    dead_code,
-    unused_variables,
-    clippy::missing_errors_doc,
-    clippy::needless_pass_by_value,
-    reason = "scaffold"
-)]
-
 //! Paths the user writes, the host directories they resolve against, and the directories they
 //! resolve to.
 //!
-//! Where a path was written decides the directory it resolves against, and the type of the parsed
-//! text records it. A path given on the command line is an [`ArgumentPath`] and joins the
-//! [`WorkingDirectory`]. A directory setting in the configuration document is a crate-private
-//! `ConfiguredPath` and joins the [`DocumentDirectory`]. A profile reference (`~` or
-//! `%USERPROFILE%`) joins the [`ProfileDirectory`] instead, from either source.
+//! Paths follow Windows syntax on every host. `\` and `/` both separate the *segments* of a path,
+//! except that a path beginning with `\\?\` cannot contain `/`. An *absolute path* starts at a
+//! drive (`C:\`) or a share (`\\server\share`), written plainly or as `\\?\C:\` or
+//! `\\?\UNC\server\share`. A resolved path is written with `\` separators: repeated separators
+//! after the drive or share collapse to one, and trailing ones are dropped.
+//!
+//! Where a path was written decides the directory a relative path resolves against, and the type of
+//! the parsed text records it. A path given on the command line is an [`ArgumentPath`], and a
+//! relative one joins the [`WorkingDirectory`]. A directory setting in the configuration document
+//! is a crate-private `ConfiguredPath`, and a relative one joins the [`DocumentDirectory`]. A
+//! profile reference (`~` or `%USERPROFILE%`) joins the [`ProfileDirectory`] instead, from either
+//! source.
 //!
 //! Each `resolve` function takes one kind of text and the one base it allows, so a command-line
 //! path cannot reach a function for settings, and no function accepts the wrong base.
+//!
+//! Nothing here reads the file system or the environment. The caller supplies the host directories,
+//! and resolving a path does not check that it exists.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-/// A path given on the command line, checked but not yet joined to the working directory.
+/// A path given on the command line, checked but not yet resolved.
 ///
-/// Parsing rejects an empty text, a root-relative path (`\dir`), a drive-relative path
-/// (`C:dir`), a device path (`\\.\`), any `.` or `..` segment, and any `%…%` token other than a
-/// leading `%USERPROFILE%`. [`Display`](fmt::Display) writes back the text exactly as written.
+/// The text takes one of three forms:
+///
+/// - An absolute path.
+/// - A *profile reference*, `~` or `%USERPROFILE%` in any letter case, followed by a separator and
+///   a relative path.
+/// - A relative path, which does not begin with a separator, a drive letter and `:`, `~`, or
+///   `%USERPROFILE%`.
+///
+/// [`Display`](fmt::Display) writes back the text exactly as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArgumentPath(WrittenPath);
 
-/// A directory setting from the configuration document, checked but not yet joined to the
-/// document's directory.
+/// A directory setting from the configuration document, checked but not yet resolved.
 ///
 /// Parsing follows the same rules as [`ArgumentPath`]. [`Display`](fmt::Display) writes back the
 /// text exactly as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "`Configuration::parse` does not resolve settings yet"
+    )
+)]
 pub(crate) struct ConfiguredPath(WrittenPath);
 
 /// A path as the user wrote it, from either source: the text that [`ArgumentPath`] and
-/// [`ConfiguredPath`] share, parsed by the rules listed on [`ArgumentPath`].
+/// [`ConfiguredPath`] share, parsed by the rules of [`ArgumentPath`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WrittenPath {
-    /// The text as written, kept for messages.
+    /// The text as written, kept for messages and for its trailing separator, which `anchor`
+    /// drops.
     text: String,
     /// What the text is anchored to, classified once while parsing.
     anchor: Anchor,
@@ -78,16 +93,16 @@ enum Root {
     /// `\\?\C:\`
     VerbatimDrive(char),
     /// `\\server\share`
-    Unc { server: String, share: String },
+    Unc { server: Segment, share: Segment },
     /// `\\?\UNC\server\share`
-    VerbatimUnc { server: String, share: String },
+    VerbatimUnc { server: Segment, share: Segment },
 }
 
 /// One or more [`Segment`]s.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RelativePath(Vec<Segment>);
 
-/// One path component: nonempty, never `.` or `..`, with no separator and no `%…%` token.
+/// One path component: nonempty, never `.` or `..`, with no separator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Segment(String);
 
@@ -106,16 +121,22 @@ pub struct ExecutableDirectory(AbsolutePath);
 
 /// The directory that holds the configuration document, the base of a relative setting.
 ///
-/// Only [`ConfigDocument::directory`] builds one, so it is always the parent of a resolved
-/// document.
+/// Code outside this module gets one only from [`ConfigDocument::directory`], so it is always the
+/// parent of a document's path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentDirectory(AbsolutePath);
 
 /// The location of the configuration document.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConfigDocument(AbsolutePath);
+pub struct ConfigDocument {
+    path: AbsolutePath,
+    /// The parent of `path`, found at construction so that reading it cannot fail.
+    directory: DocumentDirectory,
+}
 
-/// The directory that holds the store. Never a network path.
+/// The directory that holds the store. Never a UNC path.
+///
+/// A drive letter is accepted without checking whether it is mapped to a network share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreDirectory(AbsolutePath);
 
@@ -123,24 +144,49 @@ pub struct StoreDirectory(AbsolutePath);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackupDirectory(AbsolutePath);
 
+/// Why a path was rejected.
+///
+/// Parsing a written path reports [`Empty`](Self::Empty),
+/// [`AmbiguousForm`](Self::AmbiguousForm), [`DotSegment`](Self::DotSegment),
+/// [`IncompleteProfileReference`](Self::IncompleteProfileReference), or
+/// [`UnknownToken`](Self::UnknownToken). Resolving one reports
+/// [`NoProfileDirectory`](Self::NoProfileDirectory), [`UncStore`](Self::UncStore) (store directory
+/// only), or [`NoFileName`](Self::NoFileName) (configuration document only). Checking a host
+/// directory reports [`UnusableBase`](Self::UnusableBase).
+///
+/// A `String` in a variant is the text as written, except in [`UncStore`](Self::UncStore).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PathError {
     #[error("path is empty")]
     Empty,
-    #[error("`{0}` is root-relative, drive-relative, or a device path")]
+    /// The text begins with a separator, or with a drive letter and `:`, but is not an absolute
+    /// path, such as `\dir`, `C:dir`, `\\.\pipe`, or `\\server`.
+    #[error("`{0}` is neither a relative path nor an absolute path on a drive or share")]
     AmbiguousForm(String),
+    /// A segment is exactly `.` or `..`.
     #[error("`{0}` has a `.` or `..` segment")]
     DotSegment(String),
+    /// No separator and path follow `~` or `%USERPROFILE%`, as in `~`, `~\`, or `~user`.
     #[error("`{0}` has a profile reference without a separator and a path after it")]
     IncompleteProfileReference(String),
-    #[error("`{0}` has a `%...%` token; only `~` and `%USERPROFILE%` are recognized")]
+    /// A segment holds a `%…%` *token*: two or more `%`, adjacent or not. A leading profile
+    /// reference does not count, and a single `%`, as in `100%`, is an ordinary character.
+    #[error(
+        "`{0}` has a `%...%` token; only `~` and `%USERPROFILE%` are recognized, and only at the start"
+    )]
     UnknownToken(String),
     #[error("`{0}` refers to the profile directory, and no absolute profile directory is known")]
     NoProfileDirectory(String),
+    /// Holds the resolved path, with `\` separators, not the text as written. Its UNC root may
+    /// come from the base directory.
     #[error("`{0}` is a UNC path, which the store directory does not accept")]
     UncStore(String),
+    /// The text for a configuration document names only a drive or share root, or ends in a
+    /// separator.
     #[error("`{0}` names a directory, not a file")]
     NoFileName(String),
+    /// Holds a host directory that is not valid Unicode, or is not an absolute path free of `.`
+    /// and `..` segments.
     #[error("`{}` cannot serve as a base directory", .0.display())]
     UnusableBase(PathBuf),
 }
@@ -148,6 +194,23 @@ pub enum PathError {
 impl FromStr for ArgumentPath {
     type Err = PathError;
 
+    /// Parses `text` as one of the forms listed on [`ArgumentPath`], without resolving it.
+    ///
+    /// # Errors
+    ///
+    /// Returns one of these variants of [`PathError`]:
+    ///
+    /// - [`Empty`](PathError::Empty) if `text` is empty.
+    /// - [`AmbiguousForm`](PathError::AmbiguousForm) if `text` begins with a separator, or with a
+    ///   drive letter and `:`, but is not an absolute path.
+    /// - [`IncompleteProfileReference`](PathError::IncompleteProfileReference) if no separator and
+    ///   path follow a leading `~` or `%USERPROFILE%`.
+    /// - [`DotSegment`](PathError::DotSegment) if a segment is `.` or `..`.
+    /// - [`UnknownToken`](PathError::UnknownToken) if a segment after any leading profile reference
+    ///   holds a `%…%` token.
+    ///
+    /// A text that breaks several rules is reported for its form first, then for a `.` or `..`
+    /// segment, then for a token.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         text.parse().map(Self)
     }
@@ -177,7 +240,31 @@ impl FromStr for WrittenPath {
     type Err = PathError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        todo!()
+        if text.is_empty() {
+            return Err(PathError::Empty);
+        }
+        let dot_segment = || PathError::DotSegment(text.to_owned());
+
+        let (anchor, after_reference) = if text.starts_with(is_separator) || has_drive(text) {
+            (Anchor::Absolute(AbsolutePath::parse(text)?), text)
+        } else if let Some(rest) = strip_profile_reference(text) {
+            if !rest.starts_with(is_separator) || rest.chars().all(is_separator) {
+                return Err(PathError::IncompleteProfileReference(text.to_owned()));
+            }
+            let segments = segments_in(rest).ok_or_else(dot_segment)?;
+            (Anchor::Profile(RelativePath(segments)), rest)
+        } else {
+            let segments = segments_in(text).ok_or_else(dot_segment)?;
+            (Anchor::Relative(RelativePath(segments)), text)
+        };
+
+        if after_reference.split(is_separator).any(has_token) {
+            return Err(PathError::UnknownToken(text.to_owned()));
+        }
+        Ok(Self {
+            text: text.to_owned(),
+            anchor,
+        })
     }
 }
 
@@ -190,91 +277,311 @@ impl fmt::Display for WrittenPath {
 impl WrittenPath {
     /// Returns the absolute path this text names: its own, `relative_base` joined with it, or
     /// `profile_dir` joined with it, as its anchor decides.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::NoProfileDirectory`] if the text begins with a profile reference and
+    /// `profile_dir` is `None`.
     fn resolve_against(
         &self,
         relative_base: &AbsolutePath,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<AbsolutePath, PathError> {
-        todo!()
+        match &self.anchor {
+            Anchor::Absolute(path) => Ok(path.clone()),
+            Anchor::Profile(relative) => profile_dir
+                .map(|profile_dir| profile_dir.0.join(relative))
+                .ok_or_else(|| PathError::NoProfileDirectory(self.text.clone())),
+            Anchor::Relative(relative) => Ok(relative_base.join(relative)),
+        }
+    }
+
+    fn ends_in_separator(&self) -> bool {
+        self.text.ends_with(is_separator)
     }
 }
 
 impl AbsolutePath {
+    fn new(root: Root, segments: Vec<Segment>) -> Self {
+        let mut path = root.to_string();
+        for Segment(name) in &segments {
+            // A drive root already ends in `\`, and a share root does not.
+            if !path.ends_with('\\') {
+                path.push('\\');
+            }
+            path.push_str(name);
+        }
+        Self {
+            root,
+            segments,
+            path: PathBuf::from(path),
+        }
+    }
+
+    /// Parses `text` as an absolute path. It does not look for `%…%` tokens, which are ordinary
+    /// names in a directory the host reports.
+    fn parse(text: &str) -> Result<Self, PathError> {
+        let (root, rest) = Root::split(text)?;
+        let segments = segments_in(rest).ok_or_else(|| PathError::DotSegment(text.to_owned()))?;
+        Ok(Self::new(root, segments))
+    }
+
     /// Classifies a directory the host reported.
     fn from_host(path: PathBuf) -> Result<Self, PathError> {
-        todo!()
+        let parsed = path.to_str().and_then(|text| Self::parse(text).ok());
+        parsed.ok_or(PathError::UnusableBase(path))
     }
 
     fn join(&self, relative: &RelativePath) -> Self {
-        todo!()
+        let segments = self.segments.iter().chain(&relative.0).cloned().collect();
+        Self::new(self.root.clone(), segments)
+    }
+
+    fn parent(&self) -> Option<Self> {
+        let (_, parent) = self.segments.split_last()?;
+        Some(Self::new(self.root.clone(), parent.to_vec()))
     }
 
     fn is_unc(&self) -> bool {
-        todo!()
+        matches!(self.root, Root::Unc { .. } | Root::VerbatimUnc { .. })
     }
 }
 
+impl Root {
+    fn split(text: &str) -> Result<(Self, &str), PathError> {
+        let ambiguous = || PathError::AmbiguousForm(text.to_owned());
+        let segment =
+            |name| Segment::new(name).ok_or_else(|| PathError::DotSegment(text.to_owned()));
+
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            if rest.contains('/') {
+                return Err(ambiguous());
+            }
+            if let Some((drive, rest)) = split_drive(rest) {
+                return Ok((Self::VerbatimDrive(drive), rest));
+            }
+            let (server, share, rest) = strip_prefix_ignoring_case(rest, r"UNC\")
+                .and_then(split_share)
+                .ok_or_else(ambiguous)?;
+            let (server, share) = (segment(server)?, segment(share)?);
+            return Ok((Self::VerbatimUnc { server, share }, rest));
+        }
+
+        if let Some(rest) = text
+            .strip_prefix(is_separator)
+            .and_then(|rest| rest.strip_prefix(is_separator))
+        {
+            // Neither is a server: `\\.\` begins a device path, and `?` here begins a `\\?\`
+            // prefix written with `/`.
+            let (server, share, rest) = split_share(rest)
+                .filter(|(server, ..)| !matches!(*server, "." | "?"))
+                .ok_or_else(ambiguous)?;
+            let (server, share) = (segment(server)?, segment(share)?);
+            return Ok((Self::Unc { server, share }, rest));
+        }
+
+        let (drive, rest) = split_drive(text).ok_or_else(ambiguous)?;
+        Ok((Self::Drive(drive), rest))
+    }
+}
+
+impl fmt::Display for Root {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Drive(drive) => write!(f, r"{drive}:\"),
+            Self::VerbatimDrive(drive) => write!(f, r"\\?\{drive}:\"),
+            Self::Unc { server, share } => write!(f, r"\\{}\{}", server.0, share.0),
+            Self::VerbatimUnc { server, share } => {
+                write!(f, r"\\?\UNC\{}\{}", server.0, share.0)
+            }
+        }
+    }
+}
+
+impl Segment {
+    fn new(name: &str) -> Option<Self> {
+        let is_valid = !matches!(name, "" | "." | "..") && !name.contains(is_separator);
+        is_valid.then(|| Self(name.to_owned()))
+    }
+}
+
+fn is_separator(c: char) -> bool {
+    matches!(c, '\\' | '/')
+}
+
+/// Reports whether `text` begins with a drive letter and `:`, whatever follows. So `C:dir` is
+/// parsed, and rejected, as an absolute path instead of being joined to a base as a name.
+fn has_drive(text: &str) -> bool {
+    matches!(text.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
+}
+
+/// Splits `C:\dir` into `C` and `\dir`. Returns `None` unless a separator follows the `:`.
+fn split_drive(text: &str) -> Option<(char, &str)> {
+    let (drive, rest) = text.split_once(':')?;
+    let drive = drive.parse().ok().filter(char::is_ascii_alphabetic)?;
+    rest.starts_with(is_separator).then_some((drive, rest))
+}
+
+/// Splits `server\share\rest` into its three parts. `rest` may be empty; an empty server or share
+/// gives `None`.
+fn split_share(text: &str) -> Option<(&str, &str, &str)> {
+    let (server, rest) = text.split_once(is_separator)?;
+    let (share, rest) = rest.split_once(is_separator).unwrap_or((rest, ""));
+    (!server.is_empty() && !share.is_empty()).then_some((server, share, rest))
+}
+
+/// Returns the text after a leading `~` or `%USERPROFILE%`, without checking what follows.
+fn strip_profile_reference(text: &str) -> Option<&str> {
+    text.strip_prefix('~')
+        .or_else(|| strip_prefix_ignoring_case(text, "%USERPROFILE%"))
+}
+
+/// Like [`str::strip_prefix`], but ignores ASCII case.
+fn strip_prefix_ignoring_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    let (head, rest) = text.split_at_checked(prefix.len())?;
+    head.eq_ignore_ascii_case(prefix).then_some(rest)
+}
+
+/// Splits `text` at separators, skipping empty pieces. Returns `None` if a piece is `.` or `..`.
+fn segments_in(text: &str) -> Option<Vec<Segment>> {
+    text.split(is_separator)
+        .filter(|name| !name.is_empty())
+        .map(Segment::new)
+        .collect()
+}
+
+/// Reports whether `name` holds two or more `%`, adjacent or not.
+fn has_token(name: &str) -> bool {
+    name.matches('%').count() >= 2
+}
+
 impl WorkingDirectory {
+    /// Checks the working directory the host reports, for use as a base.
+    ///
+    /// A `%` in `path` is an ordinary character.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// path free of `.` and `..` segments.
     pub fn new(path: PathBuf) -> Result<Self, PathError> {
-        todo!()
+        AbsolutePath::from_host(path).map(Self)
     }
 }
 
 impl ProfileDirectory {
+    /// Checks the profile directory the host reports, for use as a base.
+    ///
+    /// A `%` in `path` is an ordinary character.
+    ///
+    /// After an error, treat the profile directory as unknown and pass `None` where one is taken.
+    /// Only a text with a profile reference needs it, and resolving one then reports
+    /// [`PathError::NoProfileDirectory`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// path free of `.` and `..` segments.
     pub fn new(path: PathBuf) -> Result<Self, PathError> {
-        todo!()
+        AbsolutePath::from_host(path).map(Self)
     }
 }
 
 impl ExecutableDirectory {
+    /// Checks the executable's directory the host reports, for use as a base.
+    ///
+    /// A `%` in `path` is an ordinary character.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// path free of `.` and `..` segments.
     pub fn new(path: PathBuf) -> Result<Self, PathError> {
-        todo!()
+        AbsolutePath::from_host(path).map(Self)
     }
 }
 
 impl ConfigDocument {
     /// Resolves a document path given on the command line; a relative `text` joins
     /// `working_dir`.
+    ///
+    /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
+    /// one uses neither directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
+    /// `profile_dir` is `None`, and [`PathError::NoFileName`] if `text` names only a drive or share
+    /// root or ends in a separator.
     pub fn resolve(
         text: &ArgumentPath,
         working_dir: &WorkingDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
-        todo!()
+        let path = text.0.resolve_against(&working_dir.0, profile_dir)?;
+        match path.parent() {
+            Some(directory) if !text.0.ends_in_separator() => Ok(Self {
+                path,
+                directory: DocumentDirectory(directory),
+            }),
+            _ => Err(PathError::NoFileName(text.to_string())),
+        }
     }
 
     /// The default document, `rollcall.toml` in `executable_dir`.
     #[must_use]
     pub fn beside_executable(executable_dir: &ExecutableDirectory) -> Self {
-        todo!()
+        let file_name = RelativePath(vec![Segment("rollcall.toml".to_owned())]);
+        Self {
+            path: executable_dir.0.join(&file_name),
+            directory: DocumentDirectory(executable_dir.0.clone()),
+        }
     }
 
     /// The directory that holds the document.
     #[must_use]
     pub fn directory(&self) -> DocumentDirectory {
-        todo!()
+        self.directory.clone()
     }
 
     #[must_use]
     pub fn as_path(&self) -> &Path {
-        &self.0.path
+        &self.path.path
     }
 }
 
 impl StoreDirectory {
     /// Resolves the store directory setting; a relative `text` joins `document_dir`.
     ///
-    /// Rejects a UNC result, including one reached through a UNC base.
+    /// A `text` that begins with a profile reference joins `profile_dir` instead.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
+    /// `profile_dir` is `None`, and [`PathError::UncStore`] if the result is a UNC path, including
+    /// one reached through a UNC base.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "`Configuration::parse` does not resolve settings yet"
+        )
+    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
-        todo!()
+        text.0
+            .resolve_against(&document_dir.0, profile_dir)
+            .and_then(Self::new)
     }
 
     fn new(path: AbsolutePath) -> Result<Self, PathError> {
-        todo!()
+        if path.is_unc() {
+            return Err(PathError::UncStore(path.path.display().to_string()));
+        }
+        Ok(Self(path))
     }
 
     #[must_use]
@@ -286,25 +593,48 @@ impl StoreDirectory {
 impl BackupDirectory {
     /// Resolves the backup directory setting; a relative `text` joins `document_dir`.
     ///
-    /// Unlike [`StoreDirectory::resolve`], accepts a UNC result.
+    /// A `text` that begins with a profile reference joins `profile_dir` instead. Unlike
+    /// [`StoreDirectory::resolve`], accepts a UNC result.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
+    /// `profile_dir` is `None`.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "`Configuration::parse` does not resolve settings yet"
+        )
+    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
-        todo!()
+        text.0
+            .resolve_against(&document_dir.0, profile_dir)
+            .map(Self)
     }
 
     /// Resolves a backup destination given on the command line; a relative `text` joins
     /// `working_dir`.
     ///
-    /// Unlike the store directory, a backup destination may be a UNC path.
+    /// A `text` that begins with a profile reference joins `profile_dir` instead. Unlike the store
+    /// directory, a backup destination may be a UNC path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
+    /// `profile_dir` is `None`.
     pub fn resolve_destination(
         text: &ArgumentPath,
         working_dir: &WorkingDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
-        todo!()
+        text.0
+            .resolve_against(&working_dir.0, profile_dir)
+            .map(Self)
     }
 
     #[must_use]
@@ -363,90 +693,211 @@ mod tests {
         backup_with(&document_dir(), Some(&profile_dir()), text)
     }
 
+    fn assert_rejects(texts: &[&str], error: fn(String) -> PathError) {
+        for &text in texts {
+            assert_eq!(
+                text.parse::<WrittenPath>(),
+                Err(error(text.to_owned())),
+                "input {text:?}"
+            );
+        }
+    }
+
     mod written_path {
         use super::*;
 
         #[test]
-        #[ignore = "scaffold"]
-        fn from_str_rejects_dot_segments() {
-            for text in [
-                ".",
-                "..",
-                "./data",
-                r"..\data",
-                "data/..",
-                r"data\.\x",
-                r"data\..\x",
-                r"C:\data\..\x",
-                r"~\..\x",
-                "%USERPROFILE%/../x",
-                r"\\?\C:\data\..\x",
-                r"\\server\share\..",
-            ] {
-                assert_eq!(
-                    text.parse::<WrittenPath>(),
-                    Err(PathError::DotSegment(text.to_owned())),
-                    "input {text:?}"
-                );
-            }
+        fn from_str_rejects_an_empty_text() {
+            assert_eq!("".parse::<WrittenPath>(), Err(PathError::Empty));
         }
 
         #[test]
-        #[ignore = "scaffold"]
+        fn from_str_rejects_ambiguous_forms() {
+            assert_rejects(
+                &[
+                    r"\data",
+                    "/data",
+                    "C:",
+                    "C:data",
+                    r"\\server",
+                    r"\\server\",
+                    r"\\server\\share",
+                    r"\\\server\share",
+                    r"\\?\C:",
+                    r"\\?\C:data",
+                    r"\\?\C:/data",
+                    r"\\?\C:\data/x",
+                    r"\\?\UNC\server",
+                    r"\\?\Volume{0}\data",
+                    "//?/C:/data",
+                ],
+                PathError::AmbiguousForm,
+            );
+        }
+
+        #[test]
+        fn from_str_classifies_a_device_prefix_as_ambiguous_not_a_dot_segment() {
+            assert_rejects(
+                &[r"\\.\C:\data", "//./C:/data", r"\\.\pipe\x"],
+                PathError::AmbiguousForm,
+            );
+        }
+
+        #[test]
+        fn from_str_rejects_incomplete_profile_references() {
+            assert_rejects(
+                &[
+                    "~",
+                    r"~\",
+                    "~//",
+                    r"~user\data",
+                    "~data",
+                    "%USERPROFILE%",
+                    "%userprofile%/",
+                    "%USERPROFILE%data",
+                ],
+                PathError::IncompleteProfileReference,
+            );
+        }
+
+        #[test]
+        fn from_str_rejects_dot_segments() {
+            assert_rejects(
+                &[
+                    ".",
+                    "..",
+                    "./data",
+                    r"..\data",
+                    "data/..",
+                    r"data\.\x",
+                    r"data\..\x",
+                    r"C:\data\..\x",
+                    r"~\..\x",
+                    "%USERPROFILE%/../x",
+                    r"\\?\C:\data\..\x",
+                    r"\\server\share\..",
+                    r"\\server\..\x",
+                    r"\\..\share",
+                ],
+                PathError::DotSegment,
+            );
+        }
+
+        #[test]
+        fn from_str_rejects_unknown_tokens() {
+            assert_rejects(
+                &[
+                    r"%APPDATA%\data",
+                    r"data\%APPDATA%",
+                    r"data\%USERPROFILE%",
+                    r"C:\%APPDATA%",
+                    r"~\%APPDATA%",
+                    r"%USERPROFILE%\%APPDATA%",
+                    r"\\%SERVER%\share",
+                    r"\\?\UNC\server\%SHARE%",
+                    "x%y%z",
+                    "%%",
+                ],
+                PathError::UnknownToken,
+            );
+        }
+
+        #[test]
+        fn from_str_reports_the_form_then_dot_segments_then_tokens() {
+            assert_rejects(&[r"C:..\%X%", r"\..\%X%"], PathError::AmbiguousForm);
+            assert_rejects(&[r"~x\..\%X%"], PathError::IncompleteProfileReference);
+            assert_rejects(&[r"%X%\..", r"C:\%X%\.."], PathError::DotSegment);
+        }
+
+        #[test]
         fn from_str_accepts_names_that_merely_contain_dots() {
-            for text in [".data", "data.v2", "a..b", r"C:\data\.cache", "~/.config"] {
+            for text in [
+                ".data",
+                "data.v2",
+                "a..b",
+                r"C:\data\.cache",
+                "~/.config",
+                "...",
+                "data.",
+            ] {
                 assert!(text.parse::<WrittenPath>().is_ok(), "input {text:?}");
             }
         }
 
         #[test]
-        #[ignore = "scaffold"]
-        fn from_str_classifies_a_device_prefix_as_ambiguous_not_a_dot_segment() {
-            let text = r"\\.\C:\data";
-            assert_eq!(
-                text.parse::<WrittenPath>(),
-                Err(PathError::AmbiguousForm(text.to_owned()))
-            );
+        fn from_str_accepts_unusual_names() {
+            for text in [
+                "100%",
+                r"a%b\c%d",
+                "%USERPROFILE",
+                "data ",
+                "é:data",
+                "ééééééé",
+                r"\\?\UNC\é\é",
+            ] {
+                assert!(text.parse::<WrittenPath>().is_ok(), "input {text:?}");
+            }
+        }
+
+        #[test]
+        fn display_writes_back_the_text() {
+            for text in ["data//x/", "%userprofile%/data", "//server/share"] {
+                let argument: ArgumentPath = text.parse().unwrap();
+                let configured: ConfiguredPath = text.parse().unwrap();
+                assert_eq!(argument.to_string(), text);
+                assert_eq!(configured.to_string(), text);
+            }
         }
     }
 
     mod base_directories {
         use super::*;
 
-        /// Host paths that cannot serve as a base: empty, relative, and drive-relative.
-        const NOT_ABSOLUTE: [&str; 3] = ["", "config", "C:"];
+        /// Host paths that cannot serve as a base.
+        const UNUSABLE: [&str; 7] = [
+            "",
+            "config",
+            "C:",
+            r"\config",
+            r"C:\config\..\x",
+            r"C:\config\.",
+            r"\\?\Volume{0}\config",
+        ];
 
-        #[test]
-        #[ignore = "scaffold"]
-        fn working_directory_new_rejects_a_path_that_is_not_absolute() {
-            for path in NOT_ABSOLUTE {
-                assert!(
-                    WorkingDirectory::new(PathBuf::from(path)).is_err(),
+        fn assert_rejects_unusable<T: fmt::Debug + PartialEq>(
+            new: fn(PathBuf) -> Result<T, PathError>,
+        ) {
+            for path in UNUSABLE {
+                assert_eq!(
+                    new(PathBuf::from(path)),
+                    Err(PathError::UnusableBase(PathBuf::from(path))),
                     "path {path:?}"
                 );
             }
         }
 
         #[test]
-        #[ignore = "scaffold"]
-        fn profile_directory_new_rejects_a_path_that_is_not_absolute() {
-            for path in NOT_ABSOLUTE {
-                assert!(
-                    ProfileDirectory::new(PathBuf::from(path)).is_err(),
-                    "path {path:?}"
-                );
-            }
+        fn working_directory_new_rejects_an_unusable_path() {
+            assert_rejects_unusable(WorkingDirectory::new);
         }
 
         #[test]
-        #[ignore = "scaffold"]
-        fn executable_directory_new_rejects_a_path_that_is_not_absolute() {
-            for path in NOT_ABSOLUTE {
-                assert!(
-                    ExecutableDirectory::new(PathBuf::from(path)).is_err(),
-                    "path {path:?}"
-                );
-            }
+        fn profile_directory_new_rejects_an_unusable_path() {
+            assert_rejects_unusable(ProfileDirectory::new);
+        }
+
+        #[test]
+        fn executable_directory_new_rejects_an_unusable_path() {
+            assert_rejects_unusable(ExecutableDirectory::new);
+        }
+
+        #[test]
+        fn working_directory_new_accepts_percent_tokens() {
+            let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\%x%\work")).unwrap();
+            let text: ArgumentPath = "data".parse().unwrap();
+            let directory =
+                BackupDirectory::resolve_destination(&text, &working_dir, None).unwrap();
+            assert_eq!(directory.as_path(), Path::new(r"C:\%x%\work\data"));
         }
     }
 
@@ -460,7 +911,12 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "scaffold"]
+        fn resolve_joins_a_relative_path_to_the_working_directory() {
+            let document = config_document("cfg/rollcall.toml").unwrap();
+            assert_eq!(document.as_path(), Path::new(r"C:\work\cfg\rollcall.toml"));
+        }
+
+        #[test]
         fn resolve_joins_a_profile_reference_to_the_profile_directory() {
             for text in [r"~\rollcall.toml", "%USERPROFILE%/rollcall.toml"] {
                 let document = config_document(text).unwrap();
@@ -473,7 +929,6 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_rejects_dot_segments_and_drive_relative_paths() {
             let text = r"..\cfg\rollcall.toml";
             assert_eq!(
@@ -488,15 +943,23 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_rejects_a_path_without_a_file_name() {
-            for text in [r"C:\", r"\\server\share"] {
+            for text in [r"C:\", r"\\server\share", r"C:\cfg\", "cfg/", r"~\cfg\"] {
                 assert_eq!(
                     config_document(text),
                     Err(PathError::NoFileName(text.to_owned())),
                     "input {text:?}"
                 );
             }
+        }
+
+        #[test]
+        fn beside_executable_names_rollcall_toml() {
+            let executable_dir = ExecutableDirectory::new(PathBuf::from(r"C:\bin")).unwrap();
+            let document = ConfigDocument::beside_executable(&executable_dir);
+            assert_eq!(document.as_path(), Path::new(r"C:\bin\rollcall.toml"));
+            let store = store_with(&document.directory(), None, "data").unwrap();
+            assert_eq!(store.as_path(), Path::new(r"C:\bin\data"));
         }
     }
 
@@ -505,20 +968,28 @@ mod tests {
 
         fn assert_resolves(text: &str, expected: &str) {
             let directory = store(text).unwrap();
-            assert_eq!(directory.as_path(), Path::new(expected), "input {text:?}");
+            assert_eq!(
+                directory.as_path().to_str(),
+                Some(expected),
+                "input {text:?}"
+            );
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_keeps_absolute_forms() {
-            for text in [r"C:\data", r"\\?\C:\data"] {
+            for text in [r"C:\", r"C:\data", r"\\?\C:\data"] {
                 assert_resolves(text, text);
             }
-            assert!(backup(r"\\server\share\data").is_ok());
         }
 
         #[test]
-        #[ignore = "scaffold"]
+        fn resolve_normalizes_separators() {
+            assert_resolves("C:/data//x/", r"C:\data\x");
+            assert_resolves(r"data\\x\", r"C:\config\data\x");
+            assert_resolves(r"~\\data", r"C:\Users\me\data");
+        }
+
+        #[test]
         fn resolve_joins_a_relative_setting_to_the_document_directory() {
             assert_resolves("data", r"C:\config\data");
             assert_resolves(r"data\~\x", r"C:\config\data\~\x");
@@ -527,7 +998,6 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_joins_a_profile_reference_to_the_profile_directory() {
             for text in [
                 r"~\data",
@@ -540,56 +1010,54 @@ mod tests {
         }
 
         #[test]
-        #[ignore = "scaffold"]
-        fn resolve_rejects_ambiguous_forms() {
-            for text in [
-                "",
-                r"\data",
-                "/data",
-                "C:data",
-                r"\\.\C:\data",
-                "~",
-                "%USERPROFILE%",
-                r"~user\data",
-                "~data",
-                "%USERPROFILE%data",
-                r"data\%APPDATA%",
-            ] {
-                assert!(store(text).is_err(), "input {text:?}");
-            }
-        }
-
-        #[test]
-        #[ignore = "scaffold"]
         fn resolve_fails_without_a_profile_directory() {
-            assert!(store_with(&document_dir(), None, r"~\data").is_err());
+            let text = r"~\data";
+            assert_eq!(
+                store_with(&document_dir(), None, text),
+                Err(PathError::NoProfileDirectory(text.to_owned()))
+            );
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_rejects_a_unc_path_that_backup_accepts() {
-            for text in [
-                r"\\server\share\data",
-                "//server/share/data",
-                r"\\?\UNC\server\share\data",
+            for (text, resolved) in [
+                (r"\\server\share\data", r"\\server\share\data"),
+                ("//server/share/data", r"\\server\share\data"),
+                (r"\\server\share", r"\\server\share"),
+                (r"\\?\UNC\server\share\data", r"\\?\UNC\server\share\data"),
+                (r"\\?\unc\server\share\data", r"\\?\UNC\server\share\data"),
             ] {
-                assert!(store(text).is_err(), "input {text:?}");
-                assert!(backup(text).is_ok(), "input {text:?}");
+                assert_eq!(
+                    store(text),
+                    Err(PathError::UncStore(resolved.to_owned())),
+                    "input {text:?}"
+                );
+                assert_eq!(
+                    backup(text).unwrap().as_path().to_str(),
+                    Some(resolved),
+                    "input {text:?}"
+                );
             }
         }
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_rejects_a_unc_path_reached_through_its_base() {
             let document_dir = document_dir_of(r"\\server\share\config\rollcall.toml");
             let profile_dir = ProfileDirectory::new(PathBuf::from(r"\\server\share\me")).unwrap();
-            for text in ["data", r"~\data"] {
-                assert!(
-                    store_with(&document_dir, Some(&profile_dir), text).is_err(),
+            for (text, resolved) in [
+                ("data", r"\\server\share\config\data"),
+                (r"~\data", r"\\server\share\me\data"),
+            ] {
+                assert_eq!(
+                    store_with(&document_dir, Some(&profile_dir), text),
+                    Err(PathError::UncStore(resolved.to_owned())),
                     "input {text:?}"
                 );
-                assert!(
-                    backup_with(&document_dir, Some(&profile_dir), text).is_ok(),
+                assert_eq!(
+                    backup_with(&document_dir, Some(&profile_dir), text)
+                        .unwrap()
+                        .as_path(),
+                    Path::new(resolved),
                     "input {text:?}"
                 );
             }
@@ -600,7 +1068,6 @@ mod tests {
         use super::*;
 
         #[test]
-        #[ignore = "scaffold"]
         fn resolve_destination_joins_a_relative_path_to_the_working_directory() {
             let text: ArgumentPath = "data".parse().unwrap();
             let directory =
@@ -614,11 +1081,14 @@ mod tests {
         use super::*;
 
         #[test]
-        #[ignore = "scaffold"]
         fn unknown_token_names_the_recognized_tokens() {
-            let error = store(r"%APPDATA%\data").unwrap_err();
+            let text = r"%APPDATA%\data";
+            let error = store(text).unwrap_err();
+            assert_eq!(error, PathError::UnknownToken(text.to_owned()));
             let message = error.to_string();
-            assert!(message.contains('~') && message.contains("%USERPROFILE%"));
+            for part in [text, "`~`", "`%USERPROFILE%`", "at the start"] {
+                assert!(message.contains(part), "{message}");
+            }
         }
     }
 }

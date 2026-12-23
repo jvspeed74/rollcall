@@ -901,18 +901,24 @@ A backup invocation may supply its own destination directory, which applies to t
      followed by `\` or `/` and a relative path. A reference with no separator and path after it, such as `~` or
      `~user`, is rejected, and so is any reference when no absolute profile directory is known.
    - No other variable is expanded. A text that contains any other `%…%` token is rejected, and the failure names the two
-     recognized references.
+     recognized references. A token is two or more `%` in one segment, once a reference at the start is removed, so
+     `100%` is an ordinary name.
+   - `/` and `\` separate segments alike, except in a path that begins with `\\?\`. After the drive or share, repeated
+     separators count as one and trailing separators are ignored.
    - An empty text, a root-relative path (`\dir`), a drive-relative path (`C:dir`), and a device path (beginning with
-     `\\.\`) are rejected.
+     `\\.\`) are rejected. So is any other text that begins as an absolute path but names neither a drive nor a share,
+     such as `\\server` or `\\?\Volume{…}\`, and a path that begins with `\\?\` and contains `/`.
    - A text with a segment that is exactly `.` or `..` is rejected wherever it appears, including after a profile
      reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
+   - No other name is checked. Whether the operating system accepts a name is reported when the path is used.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
    - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
-     root, such as `C:\` or `\\server\share`, is rejected.
+     root, such as `C:\` or `\\server\share`, or that ends in a separator is rejected.
    - The working directory, the profile directory, and the directory that holds the executable serve as bases only
-     when each is an absolute path with no `.` or `..` segment. An invocation that needs the working directory or the
-     executable's directory fails when it is not; a profile directory that is not counts as unknown.
+     when each is valid Unicode and an absolute path on a drive or share with no `.` or `..` segment. A `%…%` token in
+     one of them is an ordinary name. An invocation that needs the working directory or the executable's directory fails
+     when it is not; a profile directory that is not counts as unknown.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
@@ -1006,7 +1012,8 @@ divide Rollcall into these components, and the alternatives rejected, are in [Ar
 
 1. Every rule that produces a conclusion lives in a pure component, so none contains operating-system-specific code and
    each can be tested on any development computer without a network or a database. The one exception is the resolution
-   of directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.
+   of directories, which accepts only Windows paths: a test that resolves a real directory of the computer it runs on
+   passes only on Windows.
 2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
    can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
 3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
