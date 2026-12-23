@@ -916,9 +916,9 @@ A backup invocation may supply its own destination directory, which applies to t
    - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
      root, such as `C:\` or `\\server\share`, or that ends in a separator is rejected.
    - The working directory, the profile directory, and the directory that holds the executable serve as bases only
-     when each is an absolute path on a drive or share with no `.` or `..` segment. A `%…%` token in one of them is an
-     ordinary name. An invocation that needs the working directory or the executable's directory fails when it is not; a
-     profile directory that is not counts as unknown.
+     when each is valid Unicode and an absolute path on a drive or share with no `.` or `..` segment. A `%…%` token in
+     one of them is an ordinary name. An invocation that needs the working directory or the executable's directory fails
+     when it is not; a profile directory that is not counts as unknown.
 5. **Effect of change.** A change to the reporting policy applies to every result produced afterward, including results
    for past dates. A change to the detection settings applies only to samples taken afterward ([Section 6.3](#63-fixed-verdicts)).
 
