@@ -37,9 +37,9 @@ the workspace members and the dependencies between them, and costs 0.04 s per ru
 - **Never change the test process's own environment.** Set a variable on a child process instead.
 - **Close the store before its temporary directory is dropped.** Windows cannot delete an open file, so a leaked handle
   then fails the test.
-- **Gate a test that calls Windows code with `#[cfg(windows)]`.** Its body does not compile elsewhere. A test that only
-  needs a directory to resolve compiles everywhere but passes only on Windows, so it is ignored elsewhere:
-  `#[cfg_attr(not(windows), ignore = "…")]`.
+- **Gate a test that calls Windows code with `#[cfg(windows)]`.** Its body does not compile elsewhere. A test that
+  resolves a real directory, such as a temporary one, compiles everywhere but passes only on Windows, so it is ignored
+  elsewhere: `#[cfg_attr(not(windows), ignore = "…")]`. A test that resolves only literal Windows paths runs everywhere.
 
 ## Continuous integration
 

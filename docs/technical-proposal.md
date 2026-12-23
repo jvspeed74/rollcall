@@ -1012,7 +1012,8 @@ divide Rollcall into these components, and the alternatives rejected, are in [Ar
 
 1. Every rule that produces a conclusion lives in a pure component, so none contains operating-system-specific code and
    each can be tested on any development computer without a network or a database. The one exception is the resolution
-   of directories, which accepts only Windows paths: a test that needs a directory to resolve passes only on Windows.
+   of directories, which accepts only Windows paths: a test that resolves a real directory of the computer it runs on
+   passes only on Windows.
 2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
    can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
 3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
