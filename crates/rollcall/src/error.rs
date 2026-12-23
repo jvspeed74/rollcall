@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
-use rollcall_config::paths::DirectoryError;
+use rollcall_config::paths::PathError;
 use rollcall_core::calendar::{InvertedRangeError, ParseDateError, ParseQuarterError};
 use rollcall_core::time::LocalDateOutOfRangeError;
 use rollcall_declarations::InvertedBoundsError;
@@ -53,7 +53,7 @@ pub enum InvocationError {
         source: ConfigError,
     },
     #[error(transparent)]
-    Directory(#[from] DirectoryError),
+    Path(#[from] PathError),
     #[error(transparent)]
     Input(#[from] InputError),
     #[error(transparent)]

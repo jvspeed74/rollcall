@@ -1,9 +1,7 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
-use std::path::PathBuf;
-
 use clap::{Parser, Subcommand, ValueEnum};
-use rollcall_config::paths::{BackupDirectory, HostPaths};
+use rollcall_config::paths::{BackupDirectory, ProfileDirectory, WorkingDirectory};
 use rollcall_core::calendar::Quarter;
 use rollcall_core::calendar::{CalendarDate, DateRange};
 use rollcall_declarations::{ManualOverride, OverrideBounds};
@@ -14,7 +12,7 @@ use crate::error::InvocationError;
 #[command(name = "rollcall", version)]
 pub struct Cli {
     #[arg(long, value_name = "PATH", global = true)]
-    pub config: Option<PathBuf>,
+    pub config: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -89,7 +87,11 @@ pub enum OperationRequest {
 }
 
 impl Command {
-    pub fn into_request(self, host: &HostPaths) -> Result<OperationRequest, InvocationError> {
+    pub fn into_request(
+        self,
+        working_dir: &WorkingDirectory,
+        profile_dir: Option<&ProfileDirectory>,
+    ) -> Result<OperationRequest, InvocationError> {
         todo!()
     }
 }
@@ -101,7 +103,7 @@ mod tests {
     #[test]
     fn cli_accepts_config_after_the_subcommand() {
         let cli = Cli::try_parse_from(["rollcall", "sample", "--config", "a.toml"]).unwrap();
-        assert_eq!(cli.config, Some(PathBuf::from("a.toml")));
+        assert_eq!(cli.config.as_deref(), Some("a.toml"));
     }
 
     #[test]
