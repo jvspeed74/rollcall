@@ -399,10 +399,9 @@ impl fmt::Display for Root {
 }
 
 impl Segment {
-    /// Returns `None` if `name` is empty, `.`, or `..`. It does not check for separators, so the
-    /// caller splits at them first.
     fn new(name: &str) -> Option<Self> {
-        (!matches!(name, "" | "." | "..")).then(|| Self(name.to_owned()))
+        let is_valid = !matches!(name, "" | "." | "..") && !name.contains(is_separator);
+        is_valid.then(|| Self(name.to_owned()))
     }
 }
 
