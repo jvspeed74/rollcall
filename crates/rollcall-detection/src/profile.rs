@@ -1,8 +1,11 @@
-//! The detection profile: the office patterns, the admission policy, and the version of the
-//! matching rules that applies them.
+//! The *detection profile*, which is what classification applies to a snapshot: a list of office
+//! patterns, an admission policy, and a version of the matching rules. The *admission policy* says
+//! which suffix sources may produce a match and which adapters to skip.
 //!
-//! Each part is checked where it is built: [`PatternList::parse`], [`AdmittedSources::new`],
-//! and [`ExclusionText::new`]. [`DetectionProfile::new`] assembles checked parts and cannot fail.
+//! [`DetectionProfile::new`] cannot fail, because its parts are already valid. Patterns are checked
+//! by [`PatternList::parse`], the set of suffix sources by [`AdmittedSources::new`], and each
+//! exclusion's text by [`ExclusionText::new`]. No function checks all three, so a caller that
+//! reports every problem calls each of them and combines the errors.
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
@@ -10,31 +13,36 @@ use super::classify::Classification;
 use super::rules::{ExclusionRules, OrderRules, PatternRules, RulesVersion, SourceRules, v1};
 use super::snapshot::{Adapter, OsText, Snapshot, SuffixSource};
 
-/// A domain-name pattern, supplied by the user, that identifies the office network.
+/// A pattern for the DNS suffixes that identify the office network: one domain name, or every name
+/// under one.
 ///
-/// A *domain name* is one or more nonempty labels separated by single dots, such as
-/// `corp.example`. A label contains no character with the Unicode `White_Space` property, such as
-/// U+0020, U+00A0, or U+3000. A pattern takes one of two forms:
+/// A *domain name* is one or more nonempty labels separated by single dots, such as `corp.example`,
+/// in which no character has the Unicode `White_Space` property (U+0020, U+00A0, and U+3000 have
+/// it). A pattern has one of two forms:
 ///
-/// - An *exact* pattern is a domain name without `*`. It matches that name only.
-/// - A *subdomain* pattern is `*.` followed by a domain name without `*`, its *base name*, such
-///   as `*.corp.example`. It matches any name formed by adding one or more labels in front of
-///   the base name, such as `host.corp.example` or `a.b.corp.example`. It does not match the base
-///   name itself, nor a name that only ends in the same characters, such as `evil-corp.example`.
+/// - An *exact* pattern is a domain name with no `*`. It matches that name and no other.
+/// - A *subdomain* pattern is `*.` followed by a domain name with no `*`, its *base name*. It
+///   matches the names that add one or more labels in front of the base name: `*.corp.example`
+///   matches `host.corp.example` and `a.b.corp.example`, but neither `corp.example` nor
+///   `evil-corp.example`.
 ///
-/// Matching removes one trailing dot from a DNS suffix before comparing, so `corp.example`
-/// matches the suffix `corp.example.`. It treats the ASCII letters `A` to `Z` as equal to `a` to
-/// `z` and every other character as equal only to itself. A DNS suffix matches no pattern if it is
-/// empty, is not valid UTF-16, or is not a domain name once that dot is removed.
+/// [`PatternList::parse`] is the only source of values of this type. It rejects every other text
+/// with a [`PatternDefect`], including an empty text, a trailing dot, an empty label, and a `*`
+/// anywhere but in a leading `*.`. It places no other limit on the characters of a label.
 ///
-/// [`PatternList::parse`] rejects every other pattern text and reports a [`PatternDefect`].
-/// Rejected texts include an empty one and one with an empty label, a trailing dot, a `White_Space`
-/// character, or `*` anywhere but as a whole leftmost label. These are the rules of
-/// [`RulesVersion::V1`].
+/// Matching first removes one trailing dot from the DNS suffix. It then treats the ASCII letters
+/// `A` to `Z` as equal to `a` to `z`, and every other character as equal only to itself. A suffix
+/// matches no pattern if it is empty, is not valid UTF-16, or is not a domain name after that
+/// removal.
+///
+/// These forms and comparisons are those of [`RulesVersion::V1`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficePattern(String);
 
-/// One or more office patterns, and the version of the matching rules they were checked under.
+/// A nonempty, ordered list of office patterns, validated under one version of the matching rules.
+///
+/// [`PatternList::parse`] is the only way to build one, so every pattern in a list passed the
+/// checks of the version that the list records.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternList {
     rules_version: RulesVersion,
@@ -114,27 +122,32 @@ pub enum PatternDefect {
     MisplacedStar,
 }
 
-/// A text that [`PatternList::parse`] refused.
+/// One text that is not a valid office pattern, with its index and its defect.
+///
+/// [`Display`](std::fmt::Display) writes the text, escaped as [`str::escape_debug`] does so that
+/// invisible characters show, and then the defect. The `text` field is not escaped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("`{}`: {defect}", .text.escape_debug())]
 pub struct InvalidPattern {
-    /// The index of the text among those given to [`PatternList::parse`], counted from 0.
+    /// The index of `text` among all the texts passed to [`PatternList::parse`], valid ones
+    /// included, starting at 0.
     pub index: usize,
     pub text: String,
     pub defect: PatternDefect,
 }
 
-/// Why [`PatternList::parse`] built no list.
+/// The reason that a sequence of texts does not form a [`PatternList`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PatternListError {
     #[error("the pattern list is empty")]
     Empty,
-    /// Every refused text, in the order given.
+    /// At least one text is not a valid pattern. Holds every such text, in ascending
+    /// [`InvalidPattern::index`] order.
     #[error("invalid office patterns: {}", join(.0))]
     Invalid(Vec<InvalidPattern>),
 }
 
-/// The error returned by [`AdmittedSources::new`] for no sources.
+/// The error that [`AdmittedSources::new`] returns when it is given no suffix source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("no suffix source is admitted")]
 pub struct NoSourcesError;
@@ -177,12 +190,15 @@ impl OfficePattern {
 }
 
 impl PatternList {
-    /// Checks every text under `rules_version` and keeps them in order, repeats included.
+    /// Builds a list from `texts`, checking each under `rules_version`.
+    ///
+    /// Each text is stored unchanged, and repeats are not removed.
     ///
     /// # Errors
     ///
-    /// Returns [`PatternListError::Empty`] if `texts` is empty, and otherwise
-    /// [`PatternListError::Invalid`] with every text that is not a valid [`OfficePattern`].
+    /// Returns [`PatternListError::Invalid`] if any text is not a valid [`OfficePattern`]; it holds
+    /// every such text, not only the first. Returns [`PatternListError::Empty`] if `texts` yields
+    /// nothing.
     pub fn parse(
         rules_version: RulesVersion,
         texts: impl IntoIterator<Item = impl Into<String>>,
@@ -215,14 +231,16 @@ impl PatternList {
         }
     }
 
-    /// Returns the version of the matching rules that the patterns were checked under.
+    /// Returns the `rules_version` that was passed to [`PatternList::parse`].
     #[must_use]
     pub fn rules_version(&self) -> RulesVersion {
         self.rules_version
     }
 
-    /// Returns the patterns in the order given to [`PatternList::parse`], repeats
-    /// included, which is the order [`DetectionProfile::classify`] tries them.
+    /// Returns one pattern for each text passed to [`PatternList::parse`], in the same order.
+    ///
+    /// [`DetectionProfile::classify`] tries the patterns in this order, so of several that match a
+    /// suffix, the earliest is the one in the match.
     #[must_use]
     pub fn as_slice(&self) -> &[OfficePattern] {
         &self.patterns
@@ -260,11 +278,12 @@ impl ExclusionIndex {
 }
 
 impl AdmittedSources {
-    /// Collapses `sources` into the set it names. Order and repeats do not matter.
+    /// Returns the variant that admits exactly the sources found in `sources`, in any order and
+    /// with any number of repeats.
     ///
     /// # Errors
     ///
-    /// Returns [`NoSourcesError`] if `sources` is empty.
+    /// Returns [`NoSourcesError`] if `sources` yields nothing.
     pub fn new(sources: impl IntoIterator<Item = SuffixSource>) -> Result<Self, NoSourcesError> {
         let mut primary = false;
         let mut search = false;
@@ -311,8 +330,10 @@ impl AdmissionPolicy {
 }
 
 impl DetectionProfile {
-    /// Assembles a profile that applies `patterns` and `admission` under the version of the matching
-    /// rules that `patterns` was checked under.
+    /// Combines `patterns` and `admission` into a profile, taking its version of the matching rules
+    /// from `patterns`.
+    ///
+    /// `admission` records no version of its own and is applied under that one.
     #[must_use]
     pub fn new(patterns: PatternList, admission: AdmissionPolicy) -> Self {
         Self {

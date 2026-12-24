@@ -3,7 +3,8 @@
 //! The versions of the matching rules.
 //!
 //! A [`DetectionProfile`](super::profile::DetectionProfile) records one [`RulesVersion`] and is
-//! applied under it. [`RulesVersion::CURRENT`] is the version for a new profile. `u32::from`
+//! applied under it. [`RulesVersion::CURRENT`] is the version to check new patterns under,
+//! and a profile takes its version from its pattern list. `u32::from`
 //! gives a version's number, and `RulesVersion::try_from` converts a number back, returning
 //! [`UnknownRulesVersion`] for a number that names no version.
 
@@ -54,7 +55,7 @@ pub(crate) enum ExclusionRules {
 }
 
 impl RulesVersion {
-    /// The version that a new profile is built with.
+    /// The version to check the patterns of a new profile under.
     pub const CURRENT: Self = Self::V1;
 
     pub(crate) fn ruleset(self) -> Ruleset {

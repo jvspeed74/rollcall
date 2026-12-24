@@ -1,14 +1,18 @@
-//! The steps that every level of the document shares: opening a table, reading a setting, and
-//! combining what was found.
+//! Steps shared by the code that walks a document: opening a table, reading a setting or its
+//! entries, and merging results.
+//!
+//! A rejected value does not end the walk. Each step returns its violations in a [`Checked`] value,
+//! to be merged with the others, so that one rejection does not hide another.
 
 use toml::{Table, Value};
 
 use crate::violation::{Place, Setting, TableName, Violation};
 
-/// A checked value, or every violation found while checking it.
+/// The result of checking part of a document: the checked value, or the violations found in that
+/// part.
 pub(crate) type Checked<T> = Result<T, Vec<Violation>>;
 
-/// Keeps both values, or the violations of both.
+/// Pairs the values of `a` and `b`, or returns all the violations from whichever of them failed.
 pub(crate) fn both<A, B>(a: Checked<A>, b: Checked<B>) -> Checked<(A, B)> {
     match (a, b) {
         (Ok(a), Ok(b)) => Ok((a, b)),
@@ -20,8 +24,10 @@ pub(crate) fn both<A, B>(a: Checked<A>, b: Checked<B>) -> Checked<(A, B)> {
     }
 }
 
-/// Collects every value in order, or the violations of every item. Unlike [`Iterator::collect`],
-/// it does not stop at the first rejected item.
+/// Gathers the values of `items` into a `Vec`, or the violations of every rejected item.
+///
+/// Consumes all of `items`. Collecting into a `Result` instead would stop at the first `Err` and
+/// lose the violations of later items.
 pub(crate) fn collect_all<T>(items: impl Iterator<Item = Checked<T>>) -> Checked<Vec<T>> {
     let mut collected = Ok(Vec::new());
     for item in items {
@@ -33,7 +39,7 @@ pub(crate) fn collect_all<T>(items: impl Iterator<Item = Checked<T>>) -> Checked
     collected
 }
 
-/// Adds `violations` to `checked`. If there are none, `checked` is unchanged.
+/// Rejects `checked` if `violations` is not empty, adding them to any violations it already holds.
 pub(crate) fn with_violations<T>(checked: Checked<T>, violations: Vec<Violation>) -> Checked<T> {
     match checked {
         Ok(value) if violations.is_empty() => Ok(value),
@@ -45,8 +51,11 @@ pub(crate) fn with_violations<T>(checked: Checked<T>, violations: Vec<Violation>
     }
 }
 
-/// Parses the table at `place` with `parse`, and adds a violation for each key not in
-/// `known_keys`.
+/// Parses `value` as the table at `place`, rejecting any key that is not in `known_keys`.
+///
+/// `parse` runs even if the table has unknown keys, and each of them rejects the result with a
+/// [`Violation::Unrecognized`]. A `value` that is not a table is rejected at `place` without
+/// calling `parse`.
 pub(crate) fn parse_table<T>(
     place: Place,
     value: &Value,
@@ -67,7 +76,10 @@ pub(crate) fn parse_table<T>(
     with_violations(parse(table), unrecognized)
 }
 
-/// Parses the table `name` of `root`. An absent table has no keys, so it parses as an empty one.
+/// Parses the table `name` in `root`, accepting the key of each [`Setting`] that belongs to it.
+///
+/// If the table is absent, `parse` receives an empty one, so [`parse_setting`] finds each of its
+/// settings absent.
 pub(crate) fn parse_named_table<T>(
     root: &Table,
     name: TableName,
@@ -83,14 +95,19 @@ pub(crate) fn parse_named_table<T>(
     parse_table(Place::Table(name), value, &known_keys, parse)
 }
 
-/// What a setting that the user did not write becomes.
+/// What [`parse_setting`] does for a setting that the document leaves out.
 pub(crate) enum IfAbsent<T> {
-    /// A [`Violation::Missing`].
+    /// The setting is required, so the result is a [`Violation::Missing`].
     Report,
     Use(T),
 }
 
-/// Parses `setting` with `parse` if the user wrote it, and otherwise does what `if_absent` says.
+/// Reads `setting` from `table` and parses its value, or applies `if_absent` if the key is not
+/// there.
+///
+/// `table` must be the table that [`Setting::table`] names: only [`Setting::key`] is looked up in
+/// it, and the pairing is not checked. `if_absent` never replaces a value that is present, so a
+/// value that `parse` rejects does not become the default.
 pub(crate) fn parse_setting<T>(
     table: &Table,
     setting: Setting,
@@ -118,7 +135,11 @@ pub(crate) fn integer(place: Place, value: &Value) -> Checked<i64> {
     }
 }
 
-/// The entries of a list setting, each with its place.
+/// Returns the entries of the array that `setting` holds, in the order written, each with its
+/// [`Place::Entry`].
+///
+/// A `value` that is not an array is rejected at the setting. An empty array yields nothing and is
+/// not rejected here, so a setting that needs an entry must check for one itself.
 pub(crate) fn entries(
     setting: Setting,
     value: &Value,
@@ -132,7 +153,10 @@ pub(crate) fn entries(
         .map(move |(index, entry)| (Place::Entry { setting, index }, entry)))
 }
 
-/// The reason for rejecting `found` where `expected` belongs.
+/// Builds the message for a value of the wrong TOML type, such as
+/// `expected a table, found a value of type integer`.
+///
+/// `expected` is a noun phrase that includes its article, such as `a table`.
 pub(crate) fn wrong_kind(expected: &str, found: &Value) -> String {
     format!(
         "expected {expected}, found a value of type {}",

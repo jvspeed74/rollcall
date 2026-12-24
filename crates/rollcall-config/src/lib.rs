@@ -1,8 +1,8 @@
 //! The settings that drive an invocation, and the validation that produces them.
 //!
 //! [`Configuration::parse`] turns the text of a configuration document into a [`Configuration`],
-//! or into a [`ConfigError`] that reports every rejected setting. A [`Configuration`] holds
-//! the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
+//! or into a [`ConfigError`] that says why the document was rejected: it is not valid TOML, or it
+//! has one or more [`Violation`]s, each at a [`Place`] in the document. A [`Configuration`] holds the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
 //! and the resolved store and backup directories.
 //!
 //! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
@@ -86,8 +86,9 @@ impl Configuration {
     /// the settings that the caller's operation does not use.
     ///
     /// Every setting is required except `detection.admitted_sources` and
-    /// `detection.adapter_exclusions`. A table or key that the configuration does not define is
-    /// a violation. A relative directory setting resolves against `document_dir`, and one that
+    /// `detection.adapter_exclusions`. If absent, the first admits both suffix sources, and the
+    /// second excludes no adapter. A table or key that the configuration does not define is a
+    /// violation. A relative directory setting resolves against `document_dir`, and one that
     /// begins with a profile reference resolves against `profile_dir`.
     ///
     /// # Errors
@@ -170,6 +171,10 @@ fn parse_detection(table: &Table) -> Checked<DetectionProfile> {
     })
 }
 
+/// Parses the pattern list, reporting each violation at the entry where it was written.
+///
+/// Entries that are not text are reported and left out, and the rest are checked as patterns. If no
+/// text is left, the list is not also reported as empty.
 fn parse_patterns(setting: Setting, value: &Value) -> Checked<PatternList> {
     let mut places = Vec::new();
     let mut texts = Vec::new();
@@ -347,7 +352,10 @@ backup_directory = 'backup'
         }
     }
 
-    /// The addresses of the violations, sorted because the order of violations is unspecified.
+    /// Returns the address of each violation in `text`, sorted so that assertions do not depend on
+    /// their order, which [`ConfigError::Invalid`] leaves unspecified.
+    ///
+    /// Panics if `text` is not rejected with [`ConfigError::Invalid`].
     fn violated_settings(text: &str) -> Vec<String> {
         let mut settings: Vec<String> = violations(text).iter().map(Violation::address).collect();
         settings.sort();
@@ -362,8 +370,10 @@ backup_directory = 'backup'
         );
     }
 
-    /// Asserts that `line` is rejected, and that every violation is at the setting `key` or in one of
-    /// its entries.
+    /// Asserts that replacing the `key` line of `VALID` with `line` causes violations, all of them
+    /// at the setting `key` or inside its entries.
+    ///
+    /// Unlike `assert_violates`, does not fix how many violations there are.
     fn assert_violates_within(key: &str, line: &str) {
         let violations = violations(&with_line(key, line));
         assert!(!violations.is_empty(), "{line}");
@@ -373,7 +383,8 @@ backup_directory = 'backup'
         }
     }
 
-    /// The setting that a violation concerns, or `None` for a key outside every setting.
+    /// Returns the setting that `violation` is about, or `None` if it is about a table or the
+    /// document: a name unknown at that level, or a table given as another type.
     fn setting_of(violation: &Violation) -> Option<Setting> {
         match violation {
             Violation::Missing(setting) => Some(*setting),
