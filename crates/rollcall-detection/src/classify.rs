@@ -174,7 +174,7 @@ impl Provenance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::profile::{AdapterExclusion, AdmittedSources, DetectionProfile, DetectionSettings};
+    use crate::profile::{AdapterExclusion, AdmittedSources, DetectionProfile, PatternList};
     use crate::rules::RulesVersion;
     use crate::snapshot::{Adapter, OsText, Snapshot, SuffixCandidate, SuffixSource};
     use crate::test_util::{self, adapter, candidate, exclusion_text, profile};
@@ -508,24 +508,6 @@ mod tests {
         }
     }
 
-    fn settings_of(profile: &DetectionProfile) -> DetectionSettings {
-        let sources = match profile.admission().sources() {
-            AdmittedSources::PrimaryOnly => vec![Primary],
-            AdmittedSources::SearchOnly => vec![Search],
-            AdmittedSources::Both => vec![Primary, Search],
-        };
-        DetectionSettings {
-            patterns: profile
-                .patterns()
-                .as_slice()
-                .iter()
-                .map(|pattern| pattern.as_str().to_owned())
-                .collect(),
-            sources,
-            exclusions: profile.admission().exclusions().to_vec(),
-        }
-    }
-
     proptest! {
         #![proptest_config(test_util::config())]
 
@@ -551,10 +533,13 @@ mod tests {
             );
 
             // Appending patterns changes nothing.
-            let mut settings = settings_of(&profile);
-            let extra: Vec<String> = settings.patterns.iter().rev().cloned().collect();
-            settings.patterns.extend(extra);
-            let longer = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
+            let listed = profile.patterns().as_slice();
+            let texts = listed.iter().chain(listed.iter().rev());
+            let texts = texts.map(|pattern| pattern.as_str().to_owned());
+            let longer = DetectionProfile::new(
+                PatternList::parse(RulesVersion::CURRENT, texts).unwrap(),
+                profile.admission().clone(),
+            );
             prop_assert_eq!(longer.classify(&snapshot).provenance(), Some(found));
 
             // Prepending an excluded adapter shifts the adapter position by 1.

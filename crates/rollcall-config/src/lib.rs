@@ -134,9 +134,8 @@ impl Locations {
 mod tests {
     use super::*;
     use crate::paths::{ArgumentPath, ConfigDocument, WorkingDirectory};
-    use rollcall_detection::profile::DetectionSettings;
+    use rollcall_detection::profile::{AdmissionPolicy, AdmittedSources, PatternList};
     use rollcall_detection::rules::RulesVersion;
-    use rollcall_detection::snapshot::SuffixSource;
     use std::path::{Path, PathBuf};
 
     const VALID: &str = r#"
@@ -326,12 +325,10 @@ backup_directory = 'backup'
             .collect::<Vec<_>>()
             .join("\n");
         let configuration = parse(&text).unwrap();
-        let settings = DetectionSettings {
-            patterns: vec!["corp.example".to_owned()],
-            sources: vec![SuffixSource::Primary, SuffixSource::Search],
-            exclusions: Vec::new(),
-        };
-        let expected = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
+        let expected = DetectionProfile::new(
+            PatternList::parse(RulesVersion::CURRENT, ["corp.example"]).unwrap(),
+            AdmissionPolicy::new(AdmittedSources::Both, Vec::new()),
+        );
         assert_eq!(configuration.detection, expected);
     }
 
