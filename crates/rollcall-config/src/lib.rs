@@ -16,6 +16,9 @@
 
 mod document;
 pub mod paths;
+mod violation;
+
+pub use violation::{Place, Setting, TableName, Violation};
 
 use crate::paths::{BackupDirectory, DocumentDirectory, ProfileDirectory, StoreDirectory};
 use rollcall_attendance::policy::ReportingPolicy;
@@ -31,35 +34,9 @@ pub struct Locations {
 /// A configuration document that passed validation.
 #[derive(Debug)]
 pub struct Configuration {
-    policy: ReportingPolicy,
+    reporting: ReportingPolicy,
     detection: DetectionProfile,
     locations: Locations,
-}
-
-/// A setting that [`Configuration::parse`] found missing, unrecognized, or invalid.
-///
-/// The `setting` field takes one of three forms:
-///
-/// - `table.key`, such as `reporting.quarterly_quota`, for a key inside a table. This covers a
-///   missing key, an unrecognized key (`locations.backup_dir`), and a key with an invalid value.
-/// - The bare name, such as `other` or `extra`, for an unrecognized table or top-level key, and
-///   `reporting` for a known table that holds a value other than a table.
-/// - The `table.key` of an array, optionally followed by a suffix, for a violation inside that
-///   array. A suffix begins with a character other than an ASCII letter, an ASCII digit, `_`, or
-///   `-`, so `detection.patterns_x` is a different key from `detection.patterns`. The rest of the
-///   suffix, and the number of violations one array produces, are unspecified.
-///
-/// A table that is absent is not reported under its own name; its required keys are reported
-/// instead, each as `table.key`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SettingViolation {
-    /// The name of the setting, in one of the forms listed on the type.
-    // FIXME: `setting` packs three shapes into one string, so a caller cannot tell an unrecognized
-    // key from an unrecognized table without looking the name up. Replace it with a type that
-    // names which shape it holds, and delete this comment and the list of forms on the type.
-    pub setting: String,
-    /// What is wrong with the setting.
-    pub reason: String,
 }
 
 /// The reason [`Configuration::parse`] rejected a configuration document.
@@ -71,14 +48,14 @@ pub enum ConfigError {
     /// The text is valid TOML, and the settings in it are rejected. Holds every violation, in an
     /// unspecified order.
     #[error("the configuration has {} invalid setting{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
-    Invalid(Vec<SettingViolation>),
+    Invalid(Vec<Violation>),
 }
 
 impl Configuration {
     /// Returns the reporting policy set by the `reporting` table.
     #[must_use]
-    pub fn policy(&self) -> ReportingPolicy {
-        self.policy
+    pub fn reporting(&self) -> ReportingPolicy {
+        self.reporting
     }
 
     /// Returns the detection profile built from the `detection` table.
@@ -183,7 +160,7 @@ backup_directory = 'backup'
         let Err(ConfigError::Invalid(violations)) = parse(text) else {
             panic!("expected invalid settings for {text}");
         };
-        let mut settings: Vec<String> = violations.into_iter().map(|v| v.setting).collect();
+        let mut settings: Vec<String> = violations.iter().map(Violation::address).collect();
         settings.sort();
         settings
     }
@@ -244,26 +221,39 @@ backup_directory = 'backup'
 
     #[test]
     fn config_error_display_counts_invalid_settings_in_the_singular_and_the_plural() {
-        let violation = |setting: &str| SettingViolation {
-            setting: setting.to_owned(),
-            reason: "rejected".to_owned(),
-        };
         for (violations, expected) in [
             (vec![], "the configuration has 0 invalid settings"),
             (
-                vec![violation("reporting.quarterly_quota")],
+                vec![Violation::Missing(Setting::QuarterlyQuota)],
                 "the configuration has 1 invalid setting",
             ),
             (
                 vec![
-                    violation("reporting.quarterly_quota"),
-                    violation("detection.extra"),
+                    Violation::Missing(Setting::QuarterlyQuota),
+                    Violation::Missing(Setting::Patterns),
                 ],
                 "the configuration has 2 invalid settings",
             ),
         ] {
             assert_eq!(ConfigError::Invalid(violations).to_string(), expected);
         }
+    }
+
+    #[test]
+    fn address_separates_a_quoted_key_from_a_list_entry() {
+        let key = Violation::Unrecognized {
+            within: Place::Table(TableName::Detection),
+            key: "patterns[0]".to_owned(),
+        };
+        let entry = Violation::Rejected {
+            place: Place::Entry {
+                setting: Setting::Patterns,
+                index: 0,
+            },
+            reason: "rejected".to_owned(),
+        };
+        assert_eq!(key.address(), r#"detection."patterns[0]""#);
+        assert_eq!(entry.address(), "detection.patterns[0]");
     }
 
     #[test]

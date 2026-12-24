@@ -2,7 +2,7 @@
 
 use toml::Table;
 
-use super::{ConfigError, SettingViolation};
+use super::{ConfigError, Violation};
 
 pub(super) fn parse(text: &str) -> Result<Table, ConfigError> {
     todo!()
@@ -11,15 +11,11 @@ pub(super) fn parse(text: &str) -> Result<Table, ConfigError> {
 pub(super) fn take_table(
     root: &mut Table,
     name: &str,
-    violations: &mut Vec<SettingViolation>,
+    violations: &mut Vec<Violation>,
 ) -> Option<Table> {
     todo!()
 }
 
-pub(super) fn report_unknown(
-    table: &Table,
-    prefix: Option<&str>,
-    violations: &mut Vec<SettingViolation>,
-) {
+pub(super) fn report_unknown(table: &Table, prefix: Option<&str>, violations: &mut Vec<Violation>) {
     todo!()
 }
