@@ -2,8 +2,9 @@
 //!
 //! [`Configuration::parse`] turns the text of a configuration document into a [`Configuration`],
 //! or into a [`ConfigError`] that says why the document was rejected: it is not valid TOML, or it
-//! has one or more [`Violation`]s, each at a [`Place`] in the document. A [`Configuration`] holds the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
-//! and the resolved store and backup directories.
+//! has one or more [`Violation`]s. A [`Configuration`] holds the [`ReportingPolicy`] (a
+//! [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile, and the resolved store and
+//! backup directories.
 //!
 //! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
 //! failure as a [`ValueError`].
@@ -16,24 +17,14 @@
 
 mod document;
 pub mod paths;
+mod settings;
 mod violation;
 
-pub use violation::{Place, Setting, TableName, Violation};
+pub use violation::{Node, Setting, TableName, Violation};
 
-use crate::document::{
-    Checked, IfAbsent, both, collect_all, entries, integer, parse_named_table, parse_setting,
-    parse_table, text, with_violations, wrong_kind,
-};
-use crate::paths::{
-    BackupDirectory, ConfiguredPath, DocumentDirectory, PathError, ProfileDirectory, StoreDirectory,
-};
-use rollcall_attendance::policy::{DailyThreshold, QuarterlyQuota, ReportingPolicy};
-use rollcall_detection::profile::{
-    AdapterExclusion, AdmissionPolicy, AdmittedSources, DetectionProfile, ExclusionText,
-    PatternList, PatternListError,
-};
-use rollcall_detection::rules::RulesVersion;
-use rollcall_detection::snapshot::SuffixSource;
+use crate::paths::{BackupDirectory, DocumentDirectory, ProfileDirectory, StoreDirectory};
+use rollcall_attendance::policy::ReportingPolicy;
+use rollcall_detection::profile::DetectionProfile;
 use toml::{Table, Value};
 
 /// The directories set by the `locations` table.
@@ -88,8 +79,8 @@ impl Configuration {
     /// Every setting is required except `detection.admitted_sources` and
     /// `detection.adapter_exclusions`. If absent, the first admits both suffix sources, and the
     /// second excludes no adapter. A table or key that the configuration does not define is a
-    /// violation. A relative directory setting resolves against `document_dir`, and one that
-    /// begins with a profile reference resolves against `profile_dir`.
+    /// violation. A relative directory setting resolves against `document_dir`, and one that begins
+    /// with a profile reference resolves against `profile_dir`.
     ///
     /// # Errors
     ///
@@ -107,14 +98,22 @@ impl Configuration {
                 reason: error.to_string().trim_end().to_owned(),
             })?;
         let tables = TableName::ALL.map(TableName::key);
-        parse_table(Place::Root, &Value::Table(root), &tables, |root| {
-            both(
-                both(
-                    parse_named_table(root, TableName::Reporting, parse_reporting),
-                    parse_named_table(root, TableName::Detection, parse_detection),
+        document::parse_table(Node::Root, &Value::Table(root), &tables, |root| {
+            document::both(
+                document::both(
+                    document::parse_named_table(
+                        root,
+                        TableName::Reporting,
+                        settings::parse_reporting,
+                    ),
+                    document::parse_named_table(
+                        root,
+                        TableName::Detection,
+                        settings::parse_detection,
+                    ),
                 ),
-                parse_named_table(root, TableName::Locations, |table| {
-                    parse_locations(table, document_dir, profile_dir)
+                document::parse_named_table(root, TableName::Locations, |table| {
+                    settings::parse_locations(table, document_dir, profile_dir)
                 }),
             )
         })
@@ -125,164 +124,6 @@ impl Configuration {
         })
         .map_err(ConfigError::Invalid)
     }
-}
-
-fn parse_reporting(table: &Table) -> Checked<ReportingPolicy> {
-    let quota = parse_setting(
-        table,
-        Setting::QuarterlyQuota,
-        IfAbsent::Report,
-        |setting, value| {
-            let place = Place::Setting(setting);
-            QuarterlyQuota::new(integer(place, value)?).or_else(|error| place.reject(error))
-        },
-    );
-    let threshold = parse_setting(
-        table,
-        Setting::DailyThreshold,
-        IfAbsent::Report,
-        |setting, value| {
-            let place = Place::Setting(setting);
-            DailyThreshold::new(integer(place, value)?).or_else(|error| place.reject(error))
-        },
-    );
-    both(quota, threshold).map(|(quota, threshold)| ReportingPolicy::new(quota, threshold))
-}
-
-fn parse_detection(table: &Table) -> Checked<DetectionProfile> {
-    let patterns = parse_setting(table, Setting::Patterns, IfAbsent::Report, parse_patterns);
-    let sources = parse_setting(
-        table,
-        Setting::AdmittedSources,
-        IfAbsent::Use(AdmittedSources::Both),
-        parse_sources,
-    );
-    let exclusions = parse_setting(
-        table,
-        Setting::AdapterExclusions,
-        IfAbsent::Use(Vec::new()),
-        |setting, value| {
-            let entries = entries(setting, value)?;
-            collect_all(entries.map(|(place, entry)| parse_exclusion(place, entry)))
-        },
-    );
-    both(patterns, both(sources, exclusions)).map(|(patterns, (sources, exclusions))| {
-        DetectionProfile::new(patterns, AdmissionPolicy::new(sources, exclusions))
-    })
-}
-
-/// Parses the pattern list, reporting each violation at the entry where it was written.
-///
-/// Entries that are not text are reported and left out, and the rest are checked as patterns. If no
-/// text is left, the list is not also reported as empty.
-fn parse_patterns(setting: Setting, value: &Value) -> Checked<PatternList> {
-    let mut places = Vec::new();
-    let mut texts = Vec::new();
-    let mut not_text = Vec::new();
-    for (place, entry) in entries(setting, value)? {
-        match text(place, entry) {
-            Ok(text) => {
-                places.push(place);
-                texts.push(text);
-            }
-            Err(violations) => not_text.extend(violations),
-        }
-    }
-    // With no text left, the list would report itself empty although entries were written.
-    if texts.is_empty() && !not_text.is_empty() {
-        return Err(not_text);
-    }
-
-    let patterns = PatternList::parse(RulesVersion::CURRENT, texts).or_else(|error| match error {
-        PatternListError::Empty => Place::Setting(setting).reject(error),
-        PatternListError::Invalid(patterns) => Err(patterns
-            .into_iter()
-            .map(|pattern| Violation::Rejected {
-                place: *places
-                    .get(pattern.index)
-                    .expect("`PatternList::parse` reports indexes into the texts it was given"),
-                reason: pattern.to_string(),
-            })
-            .collect()),
-    });
-    with_violations(patterns, not_text)
-}
-
-fn parse_sources(setting: Setting, value: &Value) -> Checked<AdmittedSources> {
-    let sources =
-        collect_all(
-            entries(setting, value)?.map(|(place, entry)| match text(place, entry)? {
-                "primary" => Ok(SuffixSource::Primary),
-                "search" => Ok(SuffixSource::Search),
-                other => place.reject(format!("`{}` is not a suffix source", other.escape_debug())),
-            }),
-        )?;
-    AdmittedSources::new(sources).or_else(|error| Place::Setting(setting).reject(error))
-}
-
-fn parse_exclusion(place: Place, entry: &Value) -> Checked<AdapterExclusion> {
-    const NAME: &str = "name";
-    const DESCRIPTION: &str = "description";
-
-    let checked = |key: &str, value: &Value| {
-        let Value::String(text) = value else {
-            return place.reject(format!("`{key}`: {}", wrong_kind("a string", value)));
-        };
-        ExclusionText::new(text.clone()).or_else(|error| place.reject(format!("`{key}`: {error}")))
-    };
-    parse_table(place, entry, &[NAME, DESCRIPTION], |table| {
-        match (table.get(NAME), table.get(DESCRIPTION)) {
-            (Some(name), None) => checked(NAME, name).map(AdapterExclusion::Name),
-            (None, Some(description)) => {
-                checked(DESCRIPTION, description).map(AdapterExclusion::Description)
-            }
-            (Some(_), Some(_)) => place.reject("has both `name` and `description`"),
-            (None, None) => place.reject("has neither `name` nor `description`"),
-        }
-    })
-}
-
-fn parse_locations(
-    table: &Table,
-    document_dir: &DocumentDirectory,
-    profile_dir: Option<&ProfileDirectory>,
-) -> Checked<Locations> {
-    let store = parse_setting(
-        table,
-        Setting::StoreDirectory,
-        IfAbsent::Report,
-        |setting, value| {
-            parse_directory(setting, value, |path| {
-                StoreDirectory::resolve(path, document_dir, profile_dir)
-            })
-        },
-    );
-    let backup = parse_setting(
-        table,
-        Setting::BackupDirectory,
-        IfAbsent::Report,
-        |setting, value| {
-            parse_directory(setting, value, |path| {
-                BackupDirectory::resolve(path, document_dir, profile_dir)
-            })
-        },
-    );
-    both(store, backup).map(|(store_directory, backup_directory)| Locations {
-        store_directory,
-        backup_directory,
-    })
-}
-
-fn parse_directory<T>(
-    setting: Setting,
-    value: &Value,
-    resolve: impl FnOnce(&ConfiguredPath) -> Result<T, PathError>,
-) -> Checked<T> {
-    let place = Place::Setting(setting);
-    text(place, value)?
-        .parse()
-        .and_then(|path| resolve(&path))
-        .or_else(|error| place.reject(error))
 }
 
 impl Locations {
@@ -390,10 +231,10 @@ backup_directory = 'backup'
     fn setting_of(violation: &Violation) -> Option<Setting> {
         match violation {
             Violation::Missing(setting) => Some(*setting),
-            Violation::Rejected { place, .. } | Violation::Unrecognized { within: place, .. } => {
-                match place {
-                    Place::Setting(setting) | Place::Entry { setting, .. } => Some(*setting),
-                    Place::Root | Place::Table(_) => None,
+            Violation::Rejected { node, .. } | Violation::Unrecognized { within: node, .. } => {
+                match node {
+                    Node::Setting(setting) | Node::Entry { setting, .. } => Some(*setting),
+                    Node::Root | Node::Table(_) => None,
                 }
             }
         }
@@ -422,11 +263,11 @@ backup_directory = 'backup'
     #[test]
     fn address_separates_a_quoted_key_from_a_list_entry() {
         let key = Violation::Unrecognized {
-            within: Place::Table(TableName::Detection),
+            within: Node::Table(TableName::Detection),
             key: "patterns[0]".to_owned(),
         };
         let entry = Violation::Rejected {
-            place: Place::Entry {
+            node: Node::Entry {
                 setting: Setting::Patterns,
                 index: 0,
             },
@@ -647,7 +488,7 @@ backup_directory = 'backup'
         );
     }
     #[test]
-    fn parse_reports_every_fault_in_the_detection_table() {
+    fn parse_reports_every_violation_in_the_detection_table() {
         let text = with_line("patterns", r#"patterns = [1, "a..b"]"#)
             .replace(r#"["primary", "search"]"#, r#"["primry"]"#)
             .replace("[detection]", "[detection]\nextra = 1");

@@ -8,7 +8,8 @@ Configuration rules (`crates/rollcall-config`) turns the text of a configuration
 
 * **`Configuration::parse`** (`lib.rs`): Parses TOML text and validates every setting, including those that the requested operation does not use. It builds the `ReportingPolicy` from the policy values that Attendance defines, and the `DetectionProfile` from Detection's types. It receives only the directories a setting can resolve against, the document's directory and the profile directory, and never the working directory.
 * **`document`**: The steps that every level of the document shares: parsing a table and checking its keys, parsing one setting, and combining results without losing a violation.
-* **`violation`**: Names the tables, the settings, and the places where a document can be wrong.
+* **`settings`**: Parses each setting into the type that owns its rule, and supplies the defaults.
+* **`violation`**: Names the tables, the settings, and the nodes of the configuration tree where a document can be wrong.
 * **`paths`**: Classifies the paths a user writes, the host directories they resolve against, and the directories they resolve to.
 
 ---

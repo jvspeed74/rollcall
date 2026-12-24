@@ -1,11 +1,11 @@
-//! The violations that a configuration document can have, and names for the places they occur.
+//! The violations that a configuration document can have, and the nodes where they occur.
 
 use std::fmt;
 
 /// The name of a table that Rollcall reads settings from.
 ///
 /// A table under any other name is reported as [`Violation::Unrecognized`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TableName {
     Reporting,
     Detection,
@@ -15,7 +15,7 @@ pub enum TableName {
 /// A setting that Rollcall reads from a configuration document.
 ///
 /// [`Display`](fmt::Display) writes the table name and the key, as in `reporting.daily_threshold`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Setting {
     QuarterlyQuota,
     DailyThreshold,
@@ -26,13 +26,13 @@ pub enum Setting {
     BackupDirectory,
 }
 
-/// A location in a configuration document: the document as a whole, a table, a setting, or one
-/// entry of a list setting.
+/// A node of the tree that the configuration defines: the document as a whole, a table, a setting,
+/// or one entry of a list setting.
 ///
-/// [`Display`](fmt::Display) writes these as, for example, `the document`, `detection`,
-/// `detection.patterns`, and `detection.patterns[1]`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Place {
+/// A node identifies where a violation is. [`Display`](fmt::Display) writes, for example,
+/// `the document`, `detection`, `detection.patterns`, and `detection.patterns[1]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Node {
     Root,
     Table(TableName),
     Setting(Setting),
@@ -48,20 +48,20 @@ pub enum Place {
 ///
 /// [`Display`](fmt::Display) writes where the violation is, then `: ` and what is wrong, as in
 /// `reporting.daily_threshold: required, but not set`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Violation {
     /// A required setting is not in the document, because its key or its whole table is absent.
     Missing(Setting),
     /// A key or a table has a name that Rollcall does not define.
     ///
-    /// `within` is the place that holds it, and `key` is the name as TOML decodes it, with no
+    /// `within` is the node that holds it, and `key` is the name as TOML decodes it, with no
     /// quoting or escaping.
-    Unrecognized { within: Place, key: String },
+    Unrecognized { within: Node, key: String },
     /// Something in the document fails its check, such as a value of the wrong type or an empty
     /// pattern list.
     ///
-    /// `reason` is what [`Display`](fmt::Display) writes after `place`.
-    Rejected { place: Place, reason: String },
+    /// `reason` is what [`Display`](fmt::Display) writes after `node`.
+    Rejected { node: Node, reason: String },
 }
 
 impl TableName {
@@ -117,12 +117,12 @@ impl Setting {
     }
 }
 
-impl Place {
-    /// Returns an `Err` holding one [`Violation::Rejected`], made of this place and the text of
+impl Node {
+    /// Returns an `Err` holding one [`Violation::Rejected`], made of this node and the text of
     /// `reason`.
     pub(crate) fn reject<T>(self, reason: impl fmt::Display) -> Result<T, Vec<Violation>> {
         Err(vec![Violation::Rejected {
-            place: self,
+            node: self,
             reason: reason.to_string(),
         }])
     }
@@ -138,7 +138,7 @@ impl Violation {
     pub(crate) fn address(&self) -> String {
         match self {
             Self::Missing(setting) => setting.to_string(),
-            Self::Rejected { place, .. } => place.to_string(),
+            Self::Rejected { node, .. } => node.to_string(),
             Self::Unrecognized { within, key } => {
                 let bare = !key.is_empty()
                     && key
@@ -150,8 +150,8 @@ impl Violation {
                     format!("\"{}\"", key.escape_debug())
                 };
                 match within {
-                    Place::Root => key,
-                    Place::Table(_) | Place::Setting(_) | Place::Entry { .. } => {
+                    Node::Root => key,
+                    Node::Table(_) | Node::Setting(_) | Node::Entry { .. } => {
                         format!("{within}.{key}")
                     }
                 }
@@ -166,7 +166,7 @@ impl fmt::Display for Setting {
     }
 }
 
-impl fmt::Display for Place {
+impl fmt::Display for Node {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Root => f.write_str("the document"),

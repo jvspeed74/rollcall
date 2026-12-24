@@ -6,7 +6,7 @@
 
 use toml::{Table, Value};
 
-use crate::violation::{Place, Setting, TableName, Violation};
+use crate::violation::{Node, Setting, TableName, Violation};
 
 /// The result of checking part of a document: the checked value, or the violations found in that
 /// part.
@@ -51,25 +51,25 @@ pub(crate) fn with_violations<T>(checked: Checked<T>, violations: Vec<Violation>
     }
 }
 
-/// Parses `value` as the table at `place`, rejecting any key that is not in `known_keys`.
+/// Parses `value` as the table at `node`, rejecting any key that is not in `known_keys`.
 ///
 /// `parse` runs even if the table has unknown keys, and each of them rejects the result with a
-/// [`Violation::Unrecognized`]. A `value` that is not a table is rejected at `place` without
+/// [`Violation::Unrecognized`]. A `value` that is not a table is rejected at `node` without
 /// calling `parse`.
 pub(crate) fn parse_table<T>(
-    place: Place,
+    node: Node,
     value: &Value,
     known_keys: &[&str],
     parse: impl FnOnce(&Table) -> Checked<T>,
 ) -> Checked<T> {
     let Value::Table(table) = value else {
-        return place.reject(wrong_kind("a table", value));
+        return node.reject(wrong_kind("a table", value));
     };
     let unrecognized = table
         .keys()
         .filter(|key| !known_keys.contains(&key.as_str()))
         .map(|key| Violation::Unrecognized {
-            within: place,
+            within: node,
             key: key.clone(),
         })
         .collect();
@@ -92,7 +92,7 @@ pub(crate) fn parse_named_table<T>(
         .filter(|setting| setting.table() == name)
         .map(Setting::key)
         .collect();
-    parse_table(Place::Table(name), value, &known_keys, parse)
+    parse_table(Node::Table(name), value, &known_keys, parse)
 }
 
 /// What [`parse_setting`] does for a setting that the document leaves out.
@@ -121,36 +121,36 @@ pub(crate) fn parse_setting<T>(
     }
 }
 
-pub(crate) fn text(place: Place, value: &Value) -> Checked<&str> {
+pub(crate) fn text(node: Node, value: &Value) -> Checked<&str> {
     match value {
         Value::String(text) => Ok(text),
-        other => place.reject(wrong_kind("a string", other)),
+        other => node.reject(wrong_kind("a string", other)),
     }
 }
 
-pub(crate) fn integer(place: Place, value: &Value) -> Checked<i64> {
+pub(crate) fn integer(node: Node, value: &Value) -> Checked<i64> {
     match value {
         Value::Integer(integer) => Ok(*integer),
-        other => place.reject(wrong_kind("an integer", other)),
+        other => node.reject(wrong_kind("an integer", other)),
     }
 }
 
 /// Returns the entries of the array that `setting` holds, in the order written, each with its
-/// [`Place::Entry`].
+/// [`Node::Entry`].
 ///
 /// A `value` that is not an array is rejected at the setting. An empty array yields nothing and is
 /// not rejected here, so a setting that needs an entry must check for one itself.
 pub(crate) fn entries(
     setting: Setting,
     value: &Value,
-) -> Checked<impl Iterator<Item = (Place, &Value)>> {
+) -> Checked<impl Iterator<Item = (Node, &Value)>> {
     let Value::Array(entries) = value else {
-        return Place::Setting(setting).reject(wrong_kind("an array", value));
+        return Node::Setting(setting).reject(wrong_kind("an array", value));
     };
     Ok(entries
         .iter()
         .enumerate()
-        .map(move |(index, entry)| (Place::Entry { setting, index }, entry)))
+        .map(move |(index, entry)| (Node::Entry { setting, index }, entry)))
 }
 
 /// Builds the message for a value of the wrong TOML type, such as
