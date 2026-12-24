@@ -59,7 +59,7 @@ pub enum ConfigError {
     Malformed { reason: String },
     /// The text is valid TOML, and the settings in it are rejected. Holds every violation, in an
     /// unspecified order.
-    #[error("the configuration has {} invalid setting{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
+    #[error("the configuration has {} violation{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
     Invalid(Vec<Violation>),
 }
 
@@ -198,7 +198,9 @@ fn parse_patterns(setting: Setting, value: &Value) -> Checked<PatternList> {
         PatternListError::Invalid(patterns) => Err(patterns
             .into_iter()
             .map(|pattern| Violation::Rejected {
-                place: places[pattern.index],
+                place: *places
+                    .get(pattern.index)
+                    .expect("`PatternList::parse` reports indexes into the texts it was given"),
                 reason: pattern.to_string(),
             })
             .collect()),
@@ -398,19 +400,19 @@ backup_directory = 'backup'
     }
 
     #[test]
-    fn config_error_display_counts_invalid_settings_in_the_singular_and_the_plural() {
+    fn config_error_display_counts_violations_in_the_singular_and_the_plural() {
         for (violations, expected) in [
-            (vec![], "the configuration has 0 invalid settings"),
+            (vec![], "the configuration has 0 violations"),
             (
                 vec![Violation::Missing(Setting::QuarterlyQuota)],
-                "the configuration has 1 invalid setting",
+                "the configuration has 1 violation",
             ),
             (
                 vec![
                     Violation::Missing(Setting::QuarterlyQuota),
                     Violation::Missing(Setting::Patterns),
                 ],
-                "the configuration has 2 invalid settings",
+                "the configuration has 2 violations",
             ),
         ] {
             assert_eq!(ConfigError::Invalid(violations).to_string(), expected);
