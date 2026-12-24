@@ -43,29 +43,22 @@ pub struct ArgumentPath(WrittenPath);
 /// Parsing follows the same rules as [`ArgumentPath`]. [`Display`](fmt::Display) writes back the
 /// text exactly as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "`Configuration::parse` does not resolve settings yet"
-    )
-)]
 pub(crate) struct ConfiguredPath(WrittenPath);
 
 /// A path as the user wrote it, from either source: the text that [`ArgumentPath`] and
 /// [`ConfiguredPath`] share, parsed by the rules of [`ArgumentPath`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct WrittenPath {
-    /// The text as written, kept for messages and for its trailing separator, which `anchor`
+    /// The text as written, kept for messages and for its trailing separator, which `form`
     /// drops.
     text: String,
-    /// What the text is anchored to, classified once while parsing.
-    anchor: Anchor,
+    /// The form of the text, classified once while parsing.
+    form: Form,
 }
 
-/// What a [`WrittenPath`] is anchored to.
+/// The form of a [`WrittenPath`], with the path it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Anchor {
+enum Form {
     /// The text names an absolute path, so no base is used.
     Absolute(AbsolutePath),
     /// The text began with `~` or `%USERPROFILE%`, then a separator and this path.
@@ -85,7 +78,7 @@ struct AbsolutePath {
     path: PathBuf,
 }
 
-/// The form an absolute path begins with.
+/// The drive or share an absolute path starts at, and how it is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Root {
     /// `C:\`
@@ -149,7 +142,7 @@ pub struct BackupDirectory(AbsolutePath);
 /// Parsing a written path reports [`Empty`](Self::Empty),
 /// [`AmbiguousForm`](Self::AmbiguousForm), [`DotSegment`](Self::DotSegment),
 /// [`IncompleteProfileReference`](Self::IncompleteProfileReference), or
-/// [`UnknownToken`](Self::UnknownToken). Resolving one reports
+/// [`RepeatedPercent`](Self::RepeatedPercent). Resolving one reports
 /// [`NoProfileDirectory`](Self::NoProfileDirectory), [`UncStore`](Self::UncStore) (store directory
 /// only), or [`NoFileName`](Self::NoFileName) (configuration document only). Checking a host
 /// directory reports [`UnusableBase`](Self::UnusableBase).
@@ -169,12 +162,12 @@ pub enum PathError {
     /// No separator and path follow `~` or `%USERPROFILE%`, as in `~`, `~\`, or `~user`.
     #[error("`{0}` has a profile reference without a separator and a path after it")]
     IncompleteProfileReference(String),
-    /// A segment holds a `%…%` *token*: two or more `%`, adjacent or not. A leading profile
-    /// reference does not count, and a single `%`, as in `100%`, is an ordinary character.
+    /// A segment holds two or more `%`, adjacent or not. A leading profile reference does not
+    /// count, and a single `%`, as in `100%`, is an ordinary character.
     #[error(
-        "`{0}` has a `%...%` token; only `~` and `%USERPROFILE%` are recognized, and only at the start"
+        "`{0}` has two or more `%` in one segment; only `~` and `%USERPROFILE%` are recognized, and only at the start"
     )]
-    UnknownToken(String),
+    RepeatedPercent(String),
     #[error("`{0}` refers to the profile directory, and no absolute profile directory is known")]
     NoProfileDirectory(String),
     /// Holds the resolved path, with `\` separators, not the text as written. Its UNC root may
@@ -206,11 +199,11 @@ impl FromStr for ArgumentPath {
     /// - [`IncompleteProfileReference`](PathError::IncompleteProfileReference) if no separator and
     ///   path follow a leading `~` or `%USERPROFILE%`.
     /// - [`DotSegment`](PathError::DotSegment) if a segment is `.` or `..`.
-    /// - [`UnknownToken`](PathError::UnknownToken) if a segment after any leading profile reference
-    ///   holds a `%…%` token.
+    /// - [`RepeatedPercent`](PathError::RepeatedPercent) if a segment after any leading profile
+    ///   reference holds two or more `%`.
     ///
     /// A text that breaks several rules is reported for its form first, then for a `.` or `..`
-    /// segment, then for a token.
+    /// segment, then for repeated `%`.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         text.parse().map(Self)
     }
@@ -240,30 +233,44 @@ impl FromStr for WrittenPath {
     type Err = PathError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
+        // Separate a leading profile reference from the path after it.
         if text.is_empty() {
             return Err(PathError::Empty);
         }
-        let dot_segment = || PathError::DotSegment(text.to_owned());
+        let after_reference = strip_profile_reference(text);
 
-        let (anchor, after_reference) = if text.starts_with(is_separator) || has_drive(text) {
-            (Anchor::Absolute(AbsolutePath::parse(text)?), text)
-        } else if let Some(rest) = strip_profile_reference(text) {
+        // Parse the path by its form.
+        let parse_relative = |path: &str| {
+            segments_in(path)
+                .map(RelativePath)
+                .ok_or_else(|| PathError::DotSegment(text.to_owned()))
+        };
+        let form = if let Some(rest) = after_reference {
+            // `~user` has no separator, and `~\` has no path.
             if !rest.starts_with(is_separator) || rest.chars().all(is_separator) {
                 return Err(PathError::IncompleteProfileReference(text.to_owned()));
             }
-            let segments = segments_in(rest).ok_or_else(dot_segment)?;
-            (Anchor::Profile(RelativePath(segments)), rest)
+            Form::Profile(parse_relative(rest)?)
+        } else if text.starts_with(is_separator) || starts_with_drive(text) {
+            // Not always absolute: `parse` rejects forms such as `\dir` and `C:dir`.
+            Form::Absolute(AbsolutePath::parse(text)?)
         } else {
-            let segments = segments_in(text).ok_or_else(dot_segment)?;
-            (Anchor::Relative(RelativePath(segments)), text)
+            Form::Relative(parse_relative(text)?)
         };
 
-        if after_reference.split(is_separator).any(has_token) {
-            return Err(PathError::UnknownToken(text.to_owned()));
+        // Reject two or more `%` in a segment. This comes last so that a text with several faults
+        // is reported for its form or a dot segment first.
+        let has_repeated_percent = after_reference
+            .unwrap_or(text)
+            .split(is_separator)
+            .any(|segment| segment.matches('%').count() >= 2);
+        if has_repeated_percent {
+            return Err(PathError::RepeatedPercent(text.to_owned()));
         }
+
         Ok(Self {
             text: text.to_owned(),
-            anchor,
+            form,
         })
     }
 }
@@ -276,7 +283,7 @@ impl fmt::Display for WrittenPath {
 
 impl WrittenPath {
     /// Returns the absolute path this text names: its own, `relative_base` joined with it, or
-    /// `profile_dir` joined with it, as its anchor decides.
+    /// `profile_dir` joined with it, as its form decides.
     ///
     /// # Errors
     ///
@@ -287,12 +294,12 @@ impl WrittenPath {
         relative_base: &AbsolutePath,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<AbsolutePath, PathError> {
-        match &self.anchor {
-            Anchor::Absolute(path) => Ok(path.clone()),
-            Anchor::Profile(relative) => profile_dir
+        match &self.form {
+            Form::Absolute(path) => Ok(path.clone()),
+            Form::Profile(relative) => profile_dir
                 .map(|profile_dir| profile_dir.0.join(relative))
                 .ok_or_else(|| PathError::NoProfileDirectory(self.text.clone())),
-            Anchor::Relative(relative) => Ok(relative_base.join(relative)),
+            Form::Relative(relative) => Ok(relative_base.join(relative)),
         }
     }
 
@@ -318,8 +325,8 @@ impl AbsolutePath {
         }
     }
 
-    /// Parses `text` as an absolute path. It does not look for `%…%` tokens, which are ordinary
-    /// names in a directory the host reports.
+    /// Parses `text` as an absolute path. It does not count `%`, which is an ordinary character
+    /// in a directory the host reports.
     fn parse(text: &str) -> Result<Self, PathError> {
         let (root, rest) = Root::split(text)?;
         let segments = segments_in(rest).ok_or_else(|| PathError::DotSegment(text.to_owned()))?;
@@ -357,11 +364,11 @@ impl Root {
             if rest.contains('/') {
                 return Err(ambiguous());
             }
-            if let Some((drive, rest)) = split_drive(rest) {
+            if let Some((drive, rest)) = Self::split_drive(rest) {
                 return Ok((Self::VerbatimDrive(drive), rest));
             }
             let (server, share, rest) = strip_prefix_ignoring_case(rest, r"UNC\")
-                .and_then(split_share)
+                .and_then(Self::split_share)
                 .ok_or_else(ambiguous)?;
             let (server, share) = (segment(server)?, segment(share)?);
             return Ok((Self::VerbatimUnc { server, share }, rest));
@@ -373,15 +380,30 @@ impl Root {
         {
             // Neither is a server: `\\.\` begins a device path, and `?` here begins a `\\?\`
             // prefix written with `/`.
-            let (server, share, rest) = split_share(rest)
+            let (server, share, rest) = Self::split_share(rest)
                 .filter(|(server, ..)| !matches!(*server, "." | "?"))
                 .ok_or_else(ambiguous)?;
             let (server, share) = (segment(server)?, segment(share)?);
             return Ok((Self::Unc { server, share }, rest));
         }
 
-        let (drive, rest) = split_drive(text).ok_or_else(ambiguous)?;
+        let (drive, rest) = Self::split_drive(text).ok_or_else(ambiguous)?;
         Ok((Self::Drive(drive), rest))
+    }
+
+    /// Splits `C:\dir` into `C` and `\dir`. Returns `None` unless a separator follows the `:`.
+    fn split_drive(text: &str) -> Option<(char, &str)> {
+        let drive = text.chars().next().filter(|_| starts_with_drive(text))?;
+        let rest = &text[2..];
+        rest.starts_with(is_separator).then_some((drive, rest))
+    }
+
+    /// Splits `server\share\rest` into its three parts. `rest` may be empty; an empty server or
+    /// share gives `None`.
+    fn split_share(text: &str) -> Option<(&str, &str, &str)> {
+        let (server, rest) = text.split_once(is_separator)?;
+        let (share, rest) = rest.split_once(is_separator).unwrap_or((rest, ""));
+        (!server.is_empty() && !share.is_empty()).then_some((server, share, rest))
     }
 }
 
@@ -411,23 +433,8 @@ fn is_separator(c: char) -> bool {
 
 /// Reports whether `text` begins with a drive letter and `:`, whatever follows. So `C:dir` is
 /// parsed, and rejected, as an absolute path instead of being joined to a base as a name.
-fn has_drive(text: &str) -> bool {
+fn starts_with_drive(text: &str) -> bool {
     matches!(text.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
-}
-
-/// Splits `C:\dir` into `C` and `\dir`. Returns `None` unless a separator follows the `:`.
-fn split_drive(text: &str) -> Option<(char, &str)> {
-    let (drive, rest) = text.split_once(':')?;
-    let drive = drive.parse().ok().filter(char::is_ascii_alphabetic)?;
-    rest.starts_with(is_separator).then_some((drive, rest))
-}
-
-/// Splits `server\share\rest` into its three parts. `rest` may be empty; an empty server or share
-/// gives `None`.
-fn split_share(text: &str) -> Option<(&str, &str, &str)> {
-    let (server, rest) = text.split_once(is_separator)?;
-    let (share, rest) = rest.split_once(is_separator).unwrap_or((rest, ""));
-    (!server.is_empty() && !share.is_empty()).then_some((server, share, rest))
 }
 
 /// Returns the text after a leading `~` or `%USERPROFILE%`, without checking what follows.
@@ -448,11 +455,6 @@ fn segments_in(text: &str) -> Option<Vec<Segment>> {
         .filter(|name| !name.is_empty())
         .map(Segment::new)
         .collect()
-}
-
-/// Reports whether `name` holds two or more `%`, adjacent or not.
-fn has_token(name: &str) -> bool {
-    name.matches('%').count() >= 2
 }
 
 impl WorkingDirectory {
@@ -560,13 +562,6 @@ impl StoreDirectory {
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
     /// `profile_dir` is `None`, and [`PathError::UncStore`] if the result is a UNC path, including
     /// one reached through a UNC base.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "`Configuration::parse` does not resolve settings yet"
-        )
-    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
@@ -600,13 +595,6 @@ impl BackupDirectory {
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
     /// `profile_dir` is `None`.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "`Configuration::parse` does not resolve settings yet"
-        )
-    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
@@ -784,7 +772,7 @@ mod tests {
         }
 
         #[test]
-        fn from_str_rejects_unknown_tokens() {
+        fn from_str_rejects_repeated_percents() {
             assert_rejects(
                 &[
                     r"%APPDATA%\data",
@@ -798,12 +786,12 @@ mod tests {
                     "x%y%z",
                     "%%",
                 ],
-                PathError::UnknownToken,
+                PathError::RepeatedPercent,
             );
         }
 
         #[test]
-        fn from_str_reports_the_form_then_dot_segments_then_tokens() {
+        fn from_str_reports_the_form_then_dot_segments_then_repeated_percents() {
             assert_rejects(&[r"C:..\%X%", r"\..\%X%"], PathError::AmbiguousForm);
             assert_rejects(&[r"~x\..\%X%"], PathError::IncompleteProfileReference);
             assert_rejects(&[r"%X%\..", r"C:\%X%\.."], PathError::DotSegment);
@@ -892,7 +880,7 @@ mod tests {
         }
 
         #[test]
-        fn working_directory_new_accepts_percent_tokens() {
+        fn working_directory_new_accepts_repeated_percents() {
             let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\%x%\work")).unwrap();
             let text: ArgumentPath = "data".parse().unwrap();
             let directory =
@@ -1081,10 +1069,10 @@ mod tests {
         use super::*;
 
         #[test]
-        fn unknown_token_names_the_recognized_tokens() {
+        fn repeated_percent_names_the_recognized_references() {
             let text = r"%APPDATA%\data";
             let error = store(text).unwrap_err();
-            assert_eq!(error, PathError::UnknownToken(text.to_owned()));
+            assert_eq!(error, PathError::RepeatedPercent(text.to_owned()));
             let message = error.to_string();
             for part in [text, "`~`", "`%USERPROFILE%`", "at the start"] {
                 assert!(message.contains(part), "{message}");

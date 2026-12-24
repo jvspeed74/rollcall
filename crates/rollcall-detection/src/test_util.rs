@@ -9,7 +9,10 @@ use std::net::Ipv4Addr;
 use proptest::prelude::*;
 use proptest::sample::Index;
 
-use crate::profile::{AdapterExclusion, DetectionProfile, DetectionSettings, ExclusionText};
+use crate::profile::{
+    AdapterExclusion, AdmissionPolicy, AdmittedSources, DetectionProfile, ExclusionText,
+    PatternList,
+};
 use crate::rules::RulesVersion;
 use crate::snapshot::{Adapter, OsText, Snapshot, SuffixCandidate, SuffixSource};
 
@@ -54,12 +57,14 @@ pub fn profile(
     sources: &[SuffixSource],
     exclusions: Vec<AdapterExclusion>,
 ) -> DetectionProfile {
-    let settings = DetectionSettings {
-        patterns: patterns.iter().map(|text| (*text).to_owned()).collect(),
-        sources: sources.to_vec(),
-        exclusions,
-    };
-    DetectionProfile::parse(RulesVersion::CURRENT, settings).expect("settings are valid")
+    let texts = patterns.iter().map(|text| (*text).to_owned());
+    DetectionProfile::new(
+        PatternList::parse(RulesVersion::CURRENT, texts).expect("patterns are valid"),
+        AdmissionPolicy::new(
+            AdmittedSources::new(sources.iter().copied()).expect("at least one source"),
+            exclusions,
+        ),
+    )
 }
 
 /// Units that matching treats specially: U+0000, surrogates, U+FFFD, U+FFFF, and letters that
@@ -144,12 +149,13 @@ pub fn detection_profile() -> impl Strategy<Value = DetectionProfile> {
         prop::collection::vec(exclusion(), 0..=2),
     )
         .prop_map(|(patterns, sources, exclusions)| {
-            let settings = DetectionSettings {
-                patterns,
-                sources,
-                exclusions,
-            };
-            DetectionProfile::parse(RulesVersion::CURRENT, settings).expect("patterns are valid")
+            DetectionProfile::new(
+                PatternList::parse(RulesVersion::CURRENT, patterns).expect("patterns are valid"),
+                AdmissionPolicy::new(
+                    AdmittedSources::new(sources).expect("at least one source"),
+                    exclusions,
+                ),
+            )
         })
 }
 

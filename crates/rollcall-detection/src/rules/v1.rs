@@ -170,26 +170,21 @@ fn equals_ignoring_ascii_case(text: &OsText, exclusion: &ExclusionText) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::profile::DetectionSettings;
+    use crate::profile::AdmittedSources;
     use crate::rules::RulesVersion;
 
     fn profile(
-        patterns: &[&str],
+        texts: &[&str],
         sources: &[SuffixSource],
         exclusions: Vec<AdapterExclusion>,
     ) -> DetectionProfile {
-        let settings = DetectionSettings {
-            patterns: patterns.iter().map(|text| (*text).to_owned()).collect(),
-            sources: sources.to_vec(),
-            exclusions,
-        };
-        DetectionProfile::parse(RulesVersion::V1, settings).unwrap()
+        let sources = AdmittedSources::new(sources.iter().copied()).unwrap();
+        DetectionProfile::new(patterns(texts), AdmissionPolicy::new(sources, exclusions))
     }
 
     fn patterns(texts: &[&str]) -> PatternList {
-        profile(texts, &[SuffixSource::Primary], Vec::new())
-            .patterns()
-            .clone()
+        let texts = texts.iter().map(|text| (*text).to_owned());
+        PatternList::parse(RulesVersion::V1, texts).unwrap()
     }
 
     fn adapter(name: &str, description: &str) -> Adapter {

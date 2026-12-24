@@ -21,7 +21,7 @@ graph TB
         DET["<b>Detection</b> · rollcall-detection<br/>snapshot · inspection failure · office pattern<br/>detection profile · matching rules · verdict<br/>provenance · observation"]
         DECL["<b>Declarations</b> · rollcall-declarations<br/>manual override · declared status<br/>override reason · holiday"]
         ATT["<b>Attendance</b> · rollcall-attendance<br/>daily threshold · quarterly quota<br/>daily qualification · attendance status<br/>effective attendance · timestamp regression"]
-        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · setting violation<br/>written paths · host, store, and backup directories"]
+        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · violation<br/>written paths · host, store, and backup directories"]
         BACK["<b>Backup rules</b> · rollcall-backup<br/>backup sequence number · artifact name"]
         REP["<b>Report assembly</b> · rollcall-report<br/>the result of each operation"]
         PERS["<b>Persistence</b> · rollcall-persistence<br/>store · live mode · backup artifact"]

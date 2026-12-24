@@ -200,9 +200,8 @@ impl StoredObservation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::profile::DetectionSettings;
-    use crate::rules::RulesVersion;
     use crate::snapshot::SuffixSource;
+    use crate::test_util;
 
     use jiff::Timestamp;
     use jiff::tz::Offset;
@@ -219,12 +218,7 @@ mod tests {
             OfficeDetectionVerdict::Detected,
         )
         .unwrap();
-        let settings = DetectionSettings {
-            patterns: vec!["corp.example".to_owned()],
-            sources: vec![SuffixSource::Primary],
-            exclusions: Vec::new(),
-        };
-        let profile = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
+        let profile = test_util::profile(&["corp.example"], &[SuffixSource::Primary], Vec::new());
         let evidence = Evidence::Completed {
             snapshot: Snapshot::new(Vec::new()),
             provenance: None,
