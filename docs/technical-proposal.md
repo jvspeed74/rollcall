@@ -860,8 +860,8 @@ configuration has three parts.
 |------------------------|-------------------------|--------------------------------|---------------------------------------|---------------------------------------|
 | **Reporting policy**   | Quarterly quota         | `reporting.quarterly_quota`    | An integer from 0 through 92          | None; required                        |
 |                        | Daily threshold         | `reporting.daily_threshold`    | An integer from 1 through 4,294,967,295 | None; required                      |
-| **Detection settings** | Pattern list            | `detection.patterns`           | At least one valid office pattern     | None; required                        |
-|                        | Admitted suffix sources | `detection.admitted_sources`   | At least one suffix source            | Primary and search (provisional, Q-1) |
+| **Detection settings** | Pattern list            | `detection.patterns`           | At least one office pattern, all of them valid | None; required               |
+|                        | Admitted suffix sources | `detection.admitted_sources`   | At least one of `primary` and `search`, in exactly that letter case; repeats count once | Primary and search (provisional, Q-1) |
 |                        | Adapter exclusions      | `detection.adapter_exclusions` | Any number; each a nonempty `name` or `description` | None                    |
 | **Location settings**  | Store directory         | `locations.store_directory`    | A directory                           | None; required                        |
 |                        | Backup directory        | `locations.backup_directory`   | A directory                           | None; required                        |

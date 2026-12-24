@@ -49,6 +49,8 @@ pub enum Violation {
 }
 
 impl TableName {
+    pub(crate) const ALL: [Self; 3] = [Self::Reporting, Self::Detection, Self::Locations];
+
     /// Returns the name as written in the document.
     #[must_use]
     pub fn key(self) -> &'static str {
@@ -61,6 +63,16 @@ impl TableName {
 }
 
 impl Setting {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::QuarterlyQuota,
+        Self::DailyThreshold,
+        Self::Patterns,
+        Self::AdmittedSources,
+        Self::AdapterExclusions,
+        Self::StoreDirectory,
+        Self::BackupDirectory,
+    ];
+
     /// Returns the table that holds the setting.
     #[must_use]
     pub fn table(self) -> TableName {
@@ -85,6 +97,16 @@ impl Setting {
             Self::StoreDirectory => "store_directory",
             Self::BackupDirectory => "backup_directory",
         }
+    }
+}
+
+impl Place {
+    /// Rejects what is at this place, for `reason`.
+    pub(crate) fn reject<T>(self, reason: impl fmt::Display) -> Result<T, Vec<Violation>> {
+        Err(vec![Violation::Rejected {
+            place: self,
+            reason: reason.to_string(),
+        }])
     }
 }
 

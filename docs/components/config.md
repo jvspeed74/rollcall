@@ -7,7 +7,8 @@ Configuration rules (`crates/rollcall-config`) turns the text of a configuration
 ## Module Architecture
 
 * **`Configuration::parse`** (`lib.rs`): Parses TOML text and validates every setting, including those that the requested operation does not use. It builds the `ReportingPolicy` from the policy values that Attendance defines, and the `DetectionProfile` from Detection's types. It receives only the directories a setting can resolve against, the document's directory and the profile directory, and never the working directory.
-* **`document`**: Parses the text into a TOML table, takes tables out of it, and reports the keys that no setting claims.
+* **`document`**: The steps that every level of the document shares: parsing a table and checking its keys, parsing one setting, and combining results without losing a violation.
+* **`violation`**: Names the tables, the settings, and the places where a document can be wrong.
 * **`paths`**: Classifies the paths a user writes, the host directories they resolve against, and the directories they resolve to.
 
 ---
@@ -15,6 +16,10 @@ Configuration rules (`crates/rollcall-config`) turns the text of a configuration
 ## Configuration Parsing
 
 * **Exhaustive error reporting:** `Configuration::parse` walks the parsed TOML table setting by setting rather than deserializing directly into a struct. This ensures Rollcall [reports every invalid setting at once](../technical-proposal.md#112-rules) instead of halting on the first error. Directories resolve inside the same walk, so a bad directory and a bad quota land in one list of violations.
+* **The expected settings are data:** Walking only what the user wrote cannot find what is absent, so the seven settings are a closed set that exists apart from the document. The same set names the keys that are recognized. Whether a setting is required, and its default, stay where the setting is parsed, because each is used once.
+* **Unrecognized keys cannot be dropped:** The code that reads a table runs inside the step that checks its keys, so no caller holds a table without that check. This covers the root, each table, and each adapter exclusion.
+* **Violations travel with the result:** Each setting returns a value or its violations. A shared list would let a rejected optional setting look absent and silently take its default.
+* **Patterns need two extra steps:** Detection judges the whole pattern list, so entries that are not text are removed first. Their positions are then translated back, and a list with no text left is not passed on, because Detection would call it empty.
 
 ---
 
