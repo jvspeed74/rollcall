@@ -45,7 +45,7 @@
 
 - **Derive the shape of a change before you read its code.** Run the `low-level-design` skill before you plan or
   implement an issue, or any change that adds types or alters how types work together. The APIs that an issue names, and
-  signatures that nothing calls yet, are provisional.
+  signatures whose body is `todo!()`, are provisional.
 
 ---
 
