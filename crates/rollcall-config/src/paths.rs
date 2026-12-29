@@ -43,13 +43,6 @@ pub struct ArgumentPath(WrittenPath);
 /// Parsing follows the same rules as [`ArgumentPath`]. [`Display`](fmt::Display) writes back the
 /// text exactly as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "`Configuration::parse` does not resolve settings yet"
-    )
-)]
 pub(crate) struct ConfiguredPath(WrittenPath);
 
 /// A path as the user wrote it, from either source: the text that [`ArgumentPath`] and
@@ -569,13 +562,6 @@ impl StoreDirectory {
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
     /// `profile_dir` is `None`, and [`PathError::UncStore`] if the result is a UNC path, including
     /// one reached through a UNC base.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "`Configuration::parse` does not resolve settings yet"
-        )
-    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,
@@ -609,13 +595,6 @@ impl BackupDirectory {
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
     /// `profile_dir` is `None`.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "`Configuration::parse` does not resolve settings yet"
-        )
-    )]
     pub(crate) fn resolve(
         text: &ConfiguredPath,
         document_dir: &DocumentDirectory,

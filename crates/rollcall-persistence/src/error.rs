@@ -13,7 +13,7 @@ use rollcall_declarations::EmptyReason;
 use rollcall_detection::observation::{
     InvalidObservationNumber, InvalidStoredObservation, LocalDateMismatch,
 };
-use rollcall_detection::profile::{EmptyExclusionError, ProfileErrors};
+use rollcall_detection::profile::{EmptyExclusionError, NoSourcesError, PatternListError};
 use rollcall_detection::rules::UnknownRulesVersion;
 use rollcall_detection::snapshot::InvalidInspectionStep;
 
@@ -248,7 +248,9 @@ pub enum ValueDefect {
     #[error(transparent)]
     RulesVersion(#[from] UnknownRulesVersion),
     #[error(transparent)]
-    Profile(#[from] ProfileErrors),
+    Patterns(#[from] PatternListError),
+    #[error(transparent)]
+    AdmittedSources(#[from] NoSourcesError),
     #[error(transparent)]
     ObservationNumber(#[from] InvalidObservationNumber),
     #[error(transparent)]

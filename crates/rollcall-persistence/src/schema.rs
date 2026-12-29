@@ -126,23 +126,15 @@ BEGIN SELECT RAISE(ABORT, 'rollcall: backup_reservation is never deleted'); END;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rollcall_detection::profile::{
-        AdapterExclusion, DetectionProfile, DetectionSettings, ExclusionText,
-    };
+    use rollcall_detection::profile::{ExclusionText, PatternList};
     use rollcall_detection::rules::RulesVersion;
-    use rollcall_detection::snapshot::SuffixSource;
     use rusqlite::Connection;
 
     #[test]
     fn ddl_and_detection_agree_on_pattern_beginning_with_u0000() {
         let text = "\0corp.example";
-        let exclusion = ExclusionText::new(text.to_owned()).unwrap();
-        let settings = DetectionSettings {
-            patterns: vec![text.to_owned()],
-            sources: vec![SuffixSource::Primary],
-            exclusions: vec![AdapterExclusion::Name(exclusion)],
-        };
-        assert!(DetectionProfile::parse(RulesVersion::CURRENT, settings).is_ok());
+        assert!(ExclusionText::new(text.to_owned()).is_ok());
+        assert!(PatternList::parse(RulesVersion::CURRENT, vec![text.to_owned()]).is_ok());
 
         let store = Connection::open_in_memory().unwrap();
         for statement in DDL {

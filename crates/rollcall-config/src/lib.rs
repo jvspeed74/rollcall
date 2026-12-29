@@ -1,9 +1,10 @@
 //! The settings that drive an invocation, and the validation that produces them.
 //!
 //! [`Configuration::parse`] turns the text of a configuration document into a [`Configuration`],
-//! or into a [`ConfigError`] that reports every rejected setting. A [`Configuration`] holds
-//! the [`ReportingPolicy`] (a [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile,
-//! and the resolved store and backup directories.
+//! or into a [`ConfigError`] that says why the document was rejected: it is not valid TOML, or it
+//! has one or more [`Violation`]s. A [`Configuration`] holds the [`ReportingPolicy`] (a
+//! [`QuarterlyQuota`] and a [`DailyThreshold`]), the detection profile, and the resolved store and
+//! backup directories.
 //!
 //! [`QuarterlyQuota::new`] and [`DailyThreshold::new`] validate a single integer and report a
 //! failure as a [`ValueError`].
@@ -16,10 +17,15 @@
 
 mod document;
 pub mod paths;
+mod settings;
+mod violation;
+
+pub use violation::{Node, Setting, TableName, Violation};
 
 use crate::paths::{BackupDirectory, DocumentDirectory, ProfileDirectory, StoreDirectory};
 use rollcall_attendance::policy::ReportingPolicy;
 use rollcall_detection::profile::DetectionProfile;
+use toml::{Table, Value};
 
 /// The directories set by the `locations` table.
 #[derive(Debug)]
@@ -31,35 +37,9 @@ pub struct Locations {
 /// A configuration document that passed validation.
 #[derive(Debug)]
 pub struct Configuration {
-    policy: ReportingPolicy,
+    reporting: ReportingPolicy,
     detection: DetectionProfile,
     locations: Locations,
-}
-
-/// A setting that [`Configuration::parse`] found missing, unrecognized, or invalid.
-///
-/// The `setting` field takes one of three forms:
-///
-/// - `table.key`, such as `reporting.quarterly_quota`, for a key inside a table. This covers a
-///   missing key, an unrecognized key (`locations.backup_dir`), and a key with an invalid value.
-/// - The bare name, such as `other` or `extra`, for an unrecognized table or top-level key, and
-///   `reporting` for a known table that holds a value other than a table.
-/// - The `table.key` of an array, optionally followed by a suffix, for a violation inside that
-///   array. A suffix begins with a character other than an ASCII letter, an ASCII digit, `_`, or
-///   `-`, so `detection.patterns_x` is a different key from `detection.patterns`. The rest of the
-///   suffix, and the number of violations one array produces, are unspecified.
-///
-/// A table that is absent is not reported under its own name; its required keys are reported
-/// instead, each as `table.key`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SettingViolation {
-    /// The name of the setting, in one of the forms listed on the type.
-    // FIXME: `setting` packs three shapes into one string, so a caller cannot tell an unrecognized
-    // key from an unrecognized table without looking the name up. Replace it with a type that
-    // names which shape it holds, and delete this comment and the list of forms on the type.
-    pub setting: String,
-    /// What is wrong with the setting.
-    pub reason: String,
 }
 
 /// The reason [`Configuration::parse`] rejected a configuration document.
@@ -70,15 +50,15 @@ pub enum ConfigError {
     Malformed { reason: String },
     /// The text is valid TOML, and the settings in it are rejected. Holds every violation, in an
     /// unspecified order.
-    #[error("the configuration has {} invalid setting{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
-    Invalid(Vec<SettingViolation>),
+    #[error("the configuration has {} violation{}", .0.len(), if .0.len() == 1 { "" } else { "s" })]
+    Invalid(Vec<Violation>),
 }
 
 impl Configuration {
     /// Returns the reporting policy set by the `reporting` table.
     #[must_use]
-    pub fn policy(&self) -> ReportingPolicy {
-        self.policy
+    pub fn reporting(&self) -> ReportingPolicy {
+        self.reporting
     }
 
     /// Returns the detection profile built from the `detection` table.
@@ -97,22 +77,52 @@ impl Configuration {
     /// the settings that the caller's operation does not use.
     ///
     /// Every setting is required except `detection.admitted_sources` and
-    /// `detection.adapter_exclusions`. A table or key that the configuration does not define is
-    /// a violation. A relative directory setting resolves against `document_dir`, and one that
-    /// begins with a profile reference resolves against `profile_dir`.
+    /// `detection.adapter_exclusions`. If absent, the first admits both suffix sources, and the
+    /// second excludes no adapter. A table or key that the configuration does not define is a
+    /// violation. A relative directory setting resolves against `document_dir`, and one that begins
+    /// with a profile reference resolves against `profile_dir`.
     ///
     /// # Errors
     ///
     /// Returns [`ConfigError::Malformed`] if `text` is not valid TOML. Otherwise, returns
     /// [`ConfigError::Invalid`] if any setting is missing, unrecognized, or rejected; the error
     /// lists every violation, not only the first.
-    #[expect(unused_variables, reason = "scaffold")]
     pub fn parse(
         text: &str,
         document_dir: &DocumentDirectory,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, ConfigError> {
-        todo!()
+        let root = text
+            .parse::<Table>()
+            .map_err(|error| ConfigError::Malformed {
+                reason: error.to_string().trim_end().to_owned(),
+            })?;
+        let tables = TableName::ALL.map(TableName::key);
+        document::parse_table(Node::Root, &Value::Table(root), &tables, |root| {
+            document::both(
+                document::both(
+                    document::parse_named_table(
+                        root,
+                        TableName::Reporting,
+                        settings::parse_reporting,
+                    ),
+                    document::parse_named_table(
+                        root,
+                        TableName::Detection,
+                        settings::parse_detection,
+                    ),
+                ),
+                document::parse_named_table(root, TableName::Locations, |table| {
+                    settings::parse_locations(table, document_dir, profile_dir)
+                }),
+            )
+        })
+        .map(|((reporting, detection), locations)| Self {
+            reporting,
+            detection,
+            locations,
+        })
+        .map_err(ConfigError::Invalid)
     }
 }
 
@@ -134,9 +144,8 @@ impl Locations {
 mod tests {
     use super::*;
     use crate::paths::{ArgumentPath, ConfigDocument, WorkingDirectory};
-    use rollcall_detection::profile::DetectionSettings;
+    use rollcall_detection::profile::{AdmissionPolicy, AdmittedSources, PatternList};
     use rollcall_detection::rules::RulesVersion;
-    use rollcall_detection::snapshot::SuffixSource;
     use std::path::{Path, PathBuf};
 
     const VALID: &str = r#"
@@ -179,12 +188,19 @@ backup_directory = 'backup'
             .join("\n")
     }
 
-    /// The names of the violated settings, sorted because the order of violations is unspecified.
+    fn violations(text: &str) -> Vec<Violation> {
+        match parse(text) {
+            Err(ConfigError::Invalid(violations)) => violations,
+            other => panic!("expected invalid settings for {text}, got {other:?}"),
+        }
+    }
+
+    /// Returns the address of each violation in `text`, sorted so that assertions do not depend on
+    /// their order, which [`ConfigError::Invalid`] leaves unspecified.
+    ///
+    /// Panics if `text` is not rejected with [`ConfigError::Invalid`].
     fn violated_settings(text: &str) -> Vec<String> {
-        let Err(ConfigError::Invalid(violations)) = parse(text) else {
-            panic!("expected invalid settings for {text}");
-        };
-        let mut settings: Vec<String> = violations.into_iter().map(|v| v.setting).collect();
+        let mut settings: Vec<String> = violations(text).iter().map(Violation::address).collect();
         settings.sort();
         settings
     }
@@ -197,70 +213,47 @@ backup_directory = 'backup'
         );
     }
 
-    /// Returns `true` if `violated` is `setting`, or continues it with a character other than an
-    /// ASCII letter, an ASCII digit, `_`, or `-`.
+    /// Asserts that replacing the `key` line of `VALID` with `line` causes violations, all of them
+    /// at the setting `key` or inside its entries.
     ///
-    /// So `detection.patterns[0]` is within `detection.patterns`, and `detection.patterns_x` is
-    /// not. Everything after that character is ignored.
-    fn is_within(violated: &str, setting: &str) -> bool {
-        violated.strip_prefix(setting).is_some_and(|rest| {
-            rest.chars()
-                .next()
-                .is_none_or(|next| !(next.is_ascii_alphanumeric() || next == '_' || next == '-'))
-        })
-    }
-
-    /// Every violation is at or inside `setting`; the exact count and suffix are not fixed.
-    fn assert_violates_within(key: &str, line: &str, setting: &str) {
-        let settings = violated_settings(&with_line(key, line));
-        assert!(!settings.is_empty(), "{line}");
-        assert!(
-            settings.iter().all(|s| is_within(s, setting)),
-            "{line}: {settings:?}"
-        );
-    }
-
-    #[test]
-    fn is_within_accepts_the_setting_and_its_entries_only() {
-        for violated in [
-            "detection.patterns",
-            "detection.patterns[0]",
-            "detection.patterns.0",
-            "detection.patterns[1].name",
-        ] {
-            assert!(is_within(violated, "detection.patterns"), "{violated}");
+    /// Unlike `assert_violates`, does not fix how many violations there are.
+    fn assert_violates_within(key: &str, line: &str) {
+        let violations = violations(&with_line(key, line));
+        assert!(!violations.is_empty(), "{line}");
+        for violation in violations {
+            let setting = setting_of(&violation).map(Setting::key);
+            assert_eq!(setting, Some(key), "{line}: {violation}");
         }
-        for violated in [
-            "detection.patterns_x",
-            "detection.patternsfoo",
-            "detection.patterns-x",
-            "detection.pattern",
-            "detection",
-            "reporting.patterns",
-            "",
-        ] {
-            assert!(!is_within(violated, "detection.patterns"), "{violated}");
+    }
+
+    /// Returns the setting that `violation` is about, or `None` if it is about a table or the
+    /// document: a name unknown at that level, or a table given as another type.
+    fn setting_of(violation: &Violation) -> Option<Setting> {
+        match violation {
+            Violation::Missing(setting) => Some(*setting),
+            Violation::Rejected { node, .. } | Violation::Unrecognized { within: node, .. } => {
+                match node {
+                    Node::Setting(setting) | Node::Entry { setting, .. } => Some(*setting),
+                    Node::Root | Node::Table(_) => None,
+                }
+            }
         }
     }
 
     #[test]
-    fn config_error_display_counts_invalid_settings_in_the_singular_and_the_plural() {
-        let violation = |setting: &str| SettingViolation {
-            setting: setting.to_owned(),
-            reason: "rejected".to_owned(),
-        };
+    fn config_error_display_counts_violations_in_the_singular_and_the_plural() {
         for (violations, expected) in [
-            (vec![], "the configuration has 0 invalid settings"),
+            (vec![], "the configuration has 0 violations"),
             (
-                vec![violation("reporting.quarterly_quota")],
-                "the configuration has 1 invalid setting",
+                vec![Violation::Missing(Setting::QuarterlyQuota)],
+                "the configuration has 1 violation",
             ),
             (
                 vec![
-                    violation("reporting.quarterly_quota"),
-                    violation("detection.extra"),
+                    Violation::Missing(Setting::QuarterlyQuota),
+                    Violation::Missing(Setting::Patterns),
                 ],
-                "the configuration has 2 invalid settings",
+                "the configuration has 2 violations",
             ),
         ] {
             assert_eq!(ConfigError::Invalid(violations).to_string(), expected);
@@ -268,7 +261,23 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
+    fn address_separates_a_quoted_key_from_a_list_entry() {
+        let key = Violation::Unrecognized {
+            within: Node::Table(TableName::Detection),
+            key: "patterns[0]".to_owned(),
+        };
+        let entry = Violation::Rejected {
+            node: Node::Entry {
+                setting: Setting::Patterns,
+                index: 0,
+            },
+            reason: "rejected".to_owned(),
+        };
+        assert_eq!(key.address(), r#"detection."patterns[0]""#);
+        assert_eq!(entry.address(), "detection.patterns[0]");
+    }
+
+    #[test]
     fn config_accepts_the_quota_bounds() {
         for line in ["quarterly_quota = 0", "quarterly_quota = 92"] {
             let text = with_line("quarterly_quota", line);
@@ -277,7 +286,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_rejects_out_of_range_policy_values() {
         assert_violates(
             "quarterly_quota",
@@ -292,7 +300,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_requires_each_required_setting() {
         for (key, setting) in [
             ("quarterly_quota", "reporting.quarterly_quota"),
@@ -306,7 +313,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_reports_the_settings_of_a_missing_table() {
         let text = &VALID[..VALID.find("[locations]").unwrap()];
         assert_eq!(
@@ -316,7 +322,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_defaults_to_both_sources_and_no_exclusions() {
         let text: String = VALID
             .lines()
@@ -326,17 +331,14 @@ backup_directory = 'backup'
             .collect::<Vec<_>>()
             .join("\n");
         let configuration = parse(&text).unwrap();
-        let settings = DetectionSettings {
-            patterns: vec!["corp.example".to_owned()],
-            sources: vec![SuffixSource::Primary, SuffixSource::Search],
-            exclusions: Vec::new(),
-        };
-        let expected = DetectionProfile::parse(RulesVersion::CURRENT, settings).unwrap();
+        let expected = DetectionProfile::new(
+            PatternList::parse(RulesVersion::CURRENT, ["corp.example"]).unwrap(),
+            AdmissionPolicy::new(AdmittedSources::Both, Vec::new()),
+        );
         assert_eq!(configuration.detection, expected);
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_rejects_empty_detection_settings() {
         assert_violates("patterns", "patterns = []", "detection.patterns");
         assert_violates(
@@ -347,26 +349,20 @@ backup_directory = 'backup'
         assert_violates_within(
             "adapter_exclusions",
             r#"adapter_exclusions = [{ name = "" }]"#,
-            "detection.adapter_exclusions",
         );
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn parse_reports_an_empty_exclusion_with_an_invalid_pattern() {
         let text = with_line("patterns", r#"patterns = ["a..example"]"#)
             .replace(r#"{ name = "VPN" }"#, r#"{ name = "" }"#);
-        let settings = violated_settings(&text);
-        for setting in ["detection.patterns", "detection.adapter_exclusions"] {
-            assert!(
-                settings.iter().any(|violated| is_within(violated, setting)),
-                "{setting}: {settings:?}"
-            );
-        }
+        assert_eq!(
+            violated_settings(&text),
+            ["detection.adapter_exclusions[0]", "detection.patterns[0]"]
+        );
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_rejects_invalid_list_entries() {
         for (key, line) in [
             ("patterns", r#"patterns = ["a..example"]"#),
@@ -386,12 +382,11 @@ backup_directory = 'backup'
                 r#"adapter_exclusions = [{ name = "a", zzz = "b" }]"#,
             ),
         ] {
-            assert_violates_within(key, line, &format!("detection.{key}"));
+            assert_violates_within(key, line);
         }
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_resolves_directories_against_the_document_directory() {
         let configuration = parse(VALID).unwrap();
         assert_eq!(
@@ -405,7 +400,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_rejects_a_unc_store_but_accepts_a_unc_backup() {
         assert_violates(
             "store_directory",
@@ -420,7 +414,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_rejects_a_dot_segment_in_either_directory() {
         assert_violates(
             "store_directory",
@@ -435,7 +428,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn unknown_setting_rejected() {
         for (text, setting) in [
             (format!("extra = 1\n{VALID}"), "extra"),
@@ -455,7 +447,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_reports_a_non_table_section_once() {
         let text = VALID.replace(
             "[reporting]\nquarterly_quota = 13\ndaily_threshold = 2",
@@ -465,7 +456,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_reports_a_malformed_document() {
         assert!(matches!(
             parse("[reporting"),
@@ -474,7 +464,6 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_reports_every_violation() {
         let text = VALID
             .replace("quarterly_quota = 13", "quarterly_quota = 'many'")
@@ -491,12 +480,81 @@ backup_directory = 'backup'
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn config_validates_settings_the_operation_does_not_use() {
         assert_violates(
             "backup_directory",
             r"backup_directory = 'C:data'",
             "locations.backup_directory",
+        );
+    }
+    #[test]
+    fn parse_reports_every_violation_in_the_detection_table() {
+        let text = with_line("patterns", r#"patterns = [1, "a..b"]"#)
+            .replace(r#"["primary", "search"]"#, r#"["primry"]"#)
+            .replace("[detection]", "[detection]\nextra = 1");
+        assert_eq!(
+            violated_settings(&text),
+            [
+                "detection.admitted_sources[0]",
+                "detection.extra",
+                "detection.patterns[0]",
+                "detection.patterns[1]",
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_does_not_call_a_list_of_rejected_entries_empty() {
+        for (key, line) in [
+            ("patterns", "patterns = [1, 2]"),
+            ("patterns", r#"patterns = ["a..b", "a..b"]"#),
+            ("admitted_sources", r#"admitted_sources = ["primry", 1]"#),
+        ] {
+            assert_eq!(
+                violated_settings(&with_line(key, line)),
+                [format!("detection.{key}[0]"), format!("detection.{key}[1]")],
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn parse_rejects_a_source_name_in_another_letter_case() {
+        assert_violates(
+            "admitted_sources",
+            r#"admitted_sources = ["Primary", "search"]"#,
+            "detection.admitted_sources[0]",
+        );
+    }
+
+    #[test]
+    fn parse_collapses_repeated_sources() {
+        let repeated = r#"admitted_sources = ["primary", "primary"]"#;
+        let configuration = parse(&with_line("admitted_sources", repeated)).unwrap();
+        assert_eq!(
+            configuration.detection().admission().sources(),
+            AdmittedSources::PrimaryOnly
+        );
+    }
+
+    #[test]
+    fn parse_reports_a_misspelled_exclusion_key() {
+        assert_eq!(
+            violated_settings(&VALID.replace("name =", "nmae =")),
+            [
+                "detection.adapter_exclusions[0]",
+                "detection.adapter_exclusions[0].nmae",
+            ]
+        );
+    }
+
+    #[test]
+    fn parse_names_the_exclusion_key_with_a_bad_value() {
+        let violations = violations(&VALID.replace(r#"name = "VPN""#, "name = 1"));
+        assert_eq!(violations.len(), 1, "{violations:?}");
+        assert!(
+            violations[0].to_string().contains("`name`"),
+            "{violations:?}"
         );
     }
 }
