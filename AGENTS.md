@@ -41,6 +41,14 @@
 
 ---
 
+## Design
+
+- **Derive the shape of a change before you read its code.** Run the `low-level-design` skill before you plan or
+  implement an issue, or any change that adds types or alters how types work together. The APIs that an issue names, and
+  signatures that nothing calls yet, are provisional.
+
+---
+
 ## Comments
 
 - **Never name a document identifier in a comment:** not a decision, requirement, or question number (`D16`, `SC-1`,
