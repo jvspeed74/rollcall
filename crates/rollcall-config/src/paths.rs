@@ -285,13 +285,16 @@ impl WrittenPath {
     /// Returns the absolute path this text names: its own, `relative_base` joined with it, or
     /// `profile_dir` joined with it, as its form decides.
     ///
+    /// Calls `relative_base` only for a relative text, so a base that cannot be used does not
+    /// reject a text that does not need it.
+    ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if the text begins with a profile reference and
-    /// `profile_dir` is `None`.
+    /// `profile_dir` is `None`, and the error of `relative_base` if the text is relative.
     fn resolve_against(
         &self,
-        relative_base: &AbsolutePath,
+        relative_base: impl FnOnce() -> Result<AbsolutePath, PathError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<AbsolutePath, PathError> {
         match &self.form {
@@ -299,7 +302,7 @@ impl WrittenPath {
             Form::Profile(relative) => profile_dir
                 .map(|profile_dir| profile_dir.0.join(relative))
                 .ok_or_else(|| PathError::NoProfileDirectory(self.text.clone())),
-            Form::Relative(relative) => Ok(relative_base.join(relative)),
+            Form::Relative(relative) => Ok(relative_base()?.join(relative)),
         }
     }
 
@@ -504,23 +507,26 @@ impl ExecutableDirectory {
 }
 
 impl ConfigDocument {
-    /// Resolves a document path given on the command line; a relative `text` joins
-    /// `working_dir`.
+    /// Resolves a document path given on the command line; a relative `text` joins the directory
+    /// that `working_dir` returns.
     ///
     /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
-    /// one uses neither directory.
+    /// one uses neither directory. `working_dir` is called only for a relative `text`, so an
+    /// unusable working directory rejects no other.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`, and [`PathError::NoFileName`] if `text` names only a drive or share
-    /// root or ends in a separator.
+    /// `profile_dir` is `None`, the error of `working_dir` if `text` is relative, and
+    /// [`PathError::NoFileName`] if `text` names only a drive or share root or ends in a separator.
     pub fn resolve(
         text: &ArgumentPath,
-        working_dir: &WorkingDirectory,
+        working_dir: impl FnOnce() -> Result<WorkingDirectory, PathError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
-        let path = text.0.resolve_against(&working_dir.0, profile_dir)?;
+        let path = text
+            .0
+            .resolve_against(|| working_dir().map(|base| base.0), profile_dir)?;
         match path.parent() {
             Some(directory) if !text.0.ends_in_separator() => Ok(Self {
                 path,
@@ -568,7 +574,7 @@ impl StoreDirectory {
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(&document_dir.0, profile_dir)
+            .resolve_against(|| Ok(document_dir.0.clone()), profile_dir)
             .and_then(Self::new)
     }
 
@@ -601,27 +607,28 @@ impl BackupDirectory {
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(&document_dir.0, profile_dir)
+            .resolve_against(|| Ok(document_dir.0.clone()), profile_dir)
             .map(Self)
     }
 
-    /// Resolves a backup destination given on the command line; a relative `text` joins
-    /// `working_dir`.
+    /// Resolves a backup destination given on the command line; a relative `text` joins the
+    /// directory that `working_dir` returns.
     ///
-    /// A `text` that begins with a profile reference joins `profile_dir` instead. Unlike the store
-    /// directory, a backup destination may be a UNC path.
+    /// A `text` that begins with a profile reference joins `profile_dir` instead. `working_dir` is
+    /// called only for a relative `text`. Unlike the store directory, a backup destination may be a
+    /// UNC path.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`.
+    /// `profile_dir` is `None`, and the error of `working_dir` if `text` is relative.
     pub fn resolve_destination(
         text: &ArgumentPath,
-        working_dir: &WorkingDirectory,
+        working_dir: impl FnOnce() -> Result<WorkingDirectory, PathError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(&working_dir.0, profile_dir)
+            .resolve_against(|| working_dir().map(|base| base.0), profile_dir)
             .map(Self)
     }
 
@@ -646,7 +653,7 @@ mod tests {
     /// The directory of the document at `document`, an absolute path.
     fn document_dir_of(document: &str) -> DocumentDirectory {
         let text: ArgumentPath = document.parse().unwrap();
-        ConfigDocument::resolve(&text, &working_dir(), None)
+        ConfigDocument::resolve(&text, || Ok(working_dir()), None)
             .unwrap()
             .directory()
     }
@@ -884,7 +891,7 @@ mod tests {
             let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\%x%\work")).unwrap();
             let text: ArgumentPath = "data".parse().unwrap();
             let directory =
-                BackupDirectory::resolve_destination(&text, &working_dir, None).unwrap();
+                BackupDirectory::resolve_destination(&text, || Ok(working_dir), None).unwrap();
             assert_eq!(directory.as_path(), Path::new(r"C:\%x%\work\data"));
         }
     }
@@ -894,7 +901,7 @@ mod tests {
 
         fn config_document(text: &str) -> Result<ConfigDocument, PathError> {
             text.parse::<ArgumentPath>().and_then(|text| {
-                ConfigDocument::resolve(&text, &working_dir(), Some(&profile_dir()))
+                ConfigDocument::resolve(&text, || Ok(working_dir()), Some(&profile_dir()))
             })
         }
 
@@ -913,6 +920,25 @@ mod tests {
                     Path::new(r"C:\Users\me\rollcall.toml"),
                     "input {text:?}"
                 );
+            }
+        }
+
+        #[test]
+        fn resolve_needs_the_working_directory_only_for_a_relative_path() {
+            let unusable = PathBuf::from(r"\\?\Volume{0}\work");
+            let resolve = |text: &str| {
+                ConfigDocument::resolve(
+                    &text.parse().unwrap(),
+                    || WorkingDirectory::new(unusable.clone()),
+                    Some(&profile_dir()),
+                )
+            };
+            assert_eq!(
+                resolve("rollcall.toml"),
+                Err(PathError::UnusableBase(unusable.clone()))
+            );
+            for text in [r"C:\cfg\rollcall.toml", r"~\rollcall.toml"] {
+                assert!(resolve(text).is_ok(), "input {text:?}");
             }
         }
 
@@ -1058,9 +1084,12 @@ mod tests {
         #[test]
         fn resolve_destination_joins_a_relative_path_to_the_working_directory() {
             let text: ArgumentPath = "data".parse().unwrap();
-            let directory =
-                BackupDirectory::resolve_destination(&text, &working_dir(), Some(&profile_dir()))
-                    .unwrap();
+            let directory = BackupDirectory::resolve_destination(
+                &text,
+                || Ok(working_dir()),
+                Some(&profile_dir()),
+            )
+            .unwrap();
             assert_eq!(directory.as_path(), Path::new(r"C:\work\data"));
         }
     }
