@@ -1,8 +1,12 @@
 # System Diagram
 
-This document draws Rollcall's bounded contexts, components, data, and invocations, so a reader can find where a value comes from and which crate handles it. It draws what other documents decide: the [technical proposal](technical-proposal.md) owns the components, their dependencies, and every observable behavior, and the [architecture document](architecture.md) owns the reasons for the structure. When a diagram disagrees with the proposal or the code, the diagram is wrong.
+This document draws Rollcall's components, the crates that realize them, the data that passes between them, and each
+operation's flow. It draws what other documents and the code state, and decides nothing. The [technical proposal](technical-proposal.md) owns the
+components, their dependencies, and every observable behavior. [Decision 007](decisions/007-code-divided-into-crates-by-guarantee.md) records why the code is divided into crates.
 
-> **Data flow is not dependency.** In the context map, an arrow shows which context defines a term that another uses; in every other diagram, an arrow carries data or a call. The dependency graph between crates is in the proposal's [Section 12.2](technical-proposal.md#122-dependencies) and in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
+> **Data flow is not dependency.** In the component map, an arrow leads from the component that defines a term to one
+> that uses it. In every other diagram, an arrow carries data or a call. The dependencies between components are in
+> [Section 12.2](technical-proposal.md#122-dependencies) of the proposal, and those between crates are in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
 
 ---
 
