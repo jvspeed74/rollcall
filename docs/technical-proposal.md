@@ -673,8 +673,9 @@ Rollcall works with dates from 0000-01-01 through 9999-12-31. A date outside tha
 invocation that captures an instant whose local date lies outside it fails.
 
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
-before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
-sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that supplies no timezone
+before it reads the network or the store; Rollcall never assumes UTC in their place. Every invocation whose environment
+sets the `TZ` variable, even to an empty value, fails before it reads the configuration, whether or not its operation
+reads the clock, because the variable can name rules other than the host's setting. A host that supplies no timezone
 name is not a failure, provided its timezone rules yield an offset.
 
 Results that depend on the current date, such as the number of days left in a quarter, use the invocation's local date.
@@ -816,7 +817,8 @@ schedule; the user's scheduling facility starts the sample operation at whatever
 
 Every invocation proceeds through the following stages, omitting those its operation does not need:
 
-1. read and validate the entire configuration and the operation's inputs, and resolve every directory once;
+1. read and validate the entire configuration and the operation's inputs, resolve every directory once, and, before
+   reading the configuration, refuse an environment that sets the `TZ` variable;
 2. capture the instant;
 3. perform the inspection;
 4. open the store;
@@ -825,16 +827,16 @@ Every invocation proceeds through the following stages, omitting those its opera
 
 ```mermaid
 flowchart LR
-    s1["Validate configuration and inputs, resolve directories"] --> s2["Capture the instant"]
+    s1["Refuse a set TZ, validate configuration and inputs, resolve directories"] --> s2["Capture the instant"]
     s2 --> s3["Perform the inspection"]
     s3 --> s4["Open the store"]
     s4 --> s5["Perform the operation"]
     s5 --> s6["Release resources, deliver the result"]
 ```
 
-The order has two consequences. An invalid configuration, an invalid input, or unresolvable timezone rules end the
-invocation before the network or the store is touched. The inspection completes before the store is opened, so a sample
-never holds the store open while it waits on the operating system.
+The order has two consequences. An environment that sets the `TZ` variable, an invalid configuration, an invalid input,
+or unresolvable timezone rules end the invocation before the network or the store is touched. The inspection completes
+before the store is opened, so a sample never holds the store open while it waits on the operating system.
 
 ### 10.3 Interruption
 
@@ -1088,8 +1090,8 @@ doing neither.
 
 ## 14. Failure Handling Principles
 
-1. **No effect before validation.** An invalid configuration, invalid operation input, or unresolvable timezone rules
-   end the invocation before any record is written.
+1. **No effect before validation.** An environment that sets the `TZ` variable, an invalid configuration, invalid
+   operation input, or unresolvable timezone rules end the invocation before any record is written.
 2. **No partial results.** A failed operation returns a failure, never a partial result presented as success.
 3. **Inspection failure is evidence.** In the sample operation, an inspection failure becomes a stored observation
    before it is reported ([Section 6.5](#65-inspection-failure)).
