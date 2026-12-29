@@ -1,40 +1,23 @@
 # Attendance
 
-Attendance (`crates/rollcall-attendance`) decides whether a day counts as an office day. It holds the reporting policy values, daily qualification, effective attendance, the `RecordView` of a range of dates, and timestamp regressions. It is pure: it accepts values, returns values, and never touches the system clock, network, or disk.
+Attendance hides how observations and declarations determine the status of a date. The [proposal](../technical-proposal.md#7-attendance-model) states the rules.
 
----
+## Reasons
 
-## Module Architecture
+- **What the user asserts is kept apart from what Rollcall concludes.** A manual override and an effective attendance
+  each hold an attendance status. Only the precedence of [Section 2.5](../technical-proposal.md#25-attendance) derives the second from the first, so an assertion
+  cannot be mistaken for a conclusion. The cost is that the values office and remote are written twice.
+- **Observations and declarations meet only by date.** An observation is identified by its number, and a manual override
+  or a holiday by its date. Neither refers to the other. A declaration keeps only its current state and has no history.
+- **The reporting policy has no default value in code.** A default would let a missing setting pass as a quota or a
+  threshold that the user never chose.
 
-* **`policy`**: Defines the reporting-policy values: `QuarterlyQuota`, `DailyThreshold`, `ReportingPolicy`, and the `ValueError` that their constructors return.
-* **`qualification`**: Defines `DayCounts` and `qualify`.
-* **`effective`**: Defines `AttendanceStatus` and `effective_attendance`.
-* **`view`**: Defines `RecordView`.
-* **`regression`**: Defines `timestamp_regressions`.
+## Defects and failures
 
----
+An invalid value from the user or from the store is a failure, and is reported. The following can arise only from a
+defect in Rollcall, so they interrupt the invocation ([Section
+14](../technical-proposal.md#14-failure-handling-principles) item 5):
 
-## Daily Attendance
-
-1. `DayCounts::tally` aggregates a day's observations.
-2. `qualify` compares the office observation count against the daily threshold.
-3. `effective_attendance` combines the qualification result with any manual override or holiday to determine the final attendance status.
-
-Reports operate over a `RecordView`, which gathers all observations, overrides, and holidays within a date range. Records are linked strictly by date rather than foreign keys—observations are keyed by sequence number, while overrides and holidays are keyed by date and retain only their current state (no edit history).
-
----
-
-## Validation & Panic Boundaries
-
-Domain constructors (such as `QuarterlyQuota::new`) validate inputs and return `Err` on invalid data. Persistence reconstructs stored values through these exact same constructors so corrupted database records fail the same checks as bad user input. These types intentionally omit `Default` to prevent silent fallback values.
-
-Panics are reserved strictly for internal invariant violations that indicate a bug in Rollcall:
-
-* `RecordView::new` panics if a record falls outside its date bounds or contains a duplicate observation number.
-* `DayCounts::tally` panics if passed an observation from a different date.
-
----
-
-## Enforcing I/O Purity
-
-`crates/rollcall-attendance/clippy.toml` forbids calling functions that read the system clock, environment variables, or filesystem.
+- a set of records that contains one outside its range of dates, or two observations with one number;
+- counts for the date of a sample that include an observation of another date, or that omit the sample itself;
+- a quarter summary over a range that is not exactly one quarter.
