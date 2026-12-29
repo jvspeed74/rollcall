@@ -731,11 +731,12 @@ A backup proceeds in a fixed order, and each step depends on the success of the 
 1. **Reserve.** Rollcall reserves the next backup sequence number and confirms that the reservation is durable.
 2. **Create.** Rollcall creates the destination file exclusively. If a file already exists at that path, the backup
    fails and the existing file is left untouched. If the file cannot be created for another reason, such as a missing
-   directory, the backup fails and no file is created. The reserved number is consumed in both cases. Where the platform
-   allows, Rollcall confirms that the file into which it copies is the file it created.
+   directory, the backup fails and no file is created. The reserved number is consumed in both cases.
 3. **Copy.** Rollcall writes into the new file a consistent copy of the store that includes every change committed
-   before the copy began. The copy must open on its own, without the store's companion files, and must pass the database
-   engine's full integrity check. During the copy, the database engine writes a temporary file beside the destination.
+   before the copy began. The copy must open on its own, without the store's companion files. When it is complete,
+   Rollcall confirms, where the platform allows, that the file at the path is the one it created, and the copy must then
+   pass the database engine's full integrity check. During the copy, the database engine writes a temporary file beside
+   the destination.
 4. **Release and report.** Rollcall closes every resource it holds and only then reports success with the backup
    artifact's path and backup sequence number.
 
@@ -812,6 +813,10 @@ backups never receive the same backup sequence number and never lose a reservati
 
 Each invocation performs one operation and ends. Rollcall keeps no process running between invocations and owns no
 schedule; the user's scheduling facility starts the sample operation at whatever cadence the user chooses.
+
+A run of Rollcall that is asked only for help or for its version performs no operation, so it is not an invocation. It
+answers and ends successfully, without reading the configuration and whether or not the environment sets the `TZ`
+variable.
 
 ### 10.2 Order of work
 
@@ -1073,13 +1078,13 @@ in both runs on every value except assigned suffixes, addresses, and adapter num
 
 ### 13.3 Storage facts
 
-| Fact                                                                                                                                                                                               | Label                    |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------|
-| When the database engine opens a database file beside which it finds a leftover companion file, it applies that companion file before any check that Rollcall performs.                            | Verified (engine source) |
+| Fact                                                                                                                                                                                                                                                                                                                                                                              | Label                                   |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
+| When the database engine opens a database file beside which it finds a leftover companion file, it applies that companion file before any check that Rollcall performs through the engine.                                                                                                                                                                                        | Verified (engine source)                |
 | The switch into live mode requires exclusive access. It fails at once, without waiting, when another connection is writing to the store; it waits for up to the bounded waiting time while another connection is reading the store, and fails if that reading continues past it; and a connection that has the store open but is neither reading nor writing does not prevent it. | Verified (engine source and experiment) |
-| A backup artifact produced by the copy procedure of [Section 9.4](#94-backup-guarantees) opened on its own, in standalone mode, and included changes still held in the live store's companion files.                        | Verified                 |
-| On local NTFS volumes of the hosts described in [Section 13.1](#131-network-sources-and-their-translation), creating a file exclusively at a path that already held a file or a directory failed, and the existing file's content was unchanged. | Verified                 |
-| On the same volumes, in 1,000 trials per volume of four concurrent exclusive creations at one new path, exactly one creation succeeded in every trial.                                             | Measured                 |
+| A backup artifact produced by the copy procedure of [Section 9.4](#94-backup-guarantees) opened on its own, in standalone mode, and included changes still held in the live store's companion files.                                                                                                                                                                                                       | Verified                                |
+| On local NTFS volumes of the hosts described in [Section 13.1](#131-network-sources-and-their-translation), creating a file exclusively at a path that already held a file or a directory failed, and the existing file's content was unchanged.                                                                                                                                                                                | Verified                                |
+| On the same volumes, in 1,000 trials per volume of four concurrent exclusive creations at one new path, exactly one creation succeeded in every trial.                                                                                                                                                                                                                            | Measured                                |
 
 The experiment for the second fact was made on 2026-12-11 with SQLite 3.55.0 on a Windows 11 Home 10.0.26300 host, on a
 local NTFS volume. With a waiting time of 5,000 ms, the switch failed after 5,491 ms beside a connection that was reading

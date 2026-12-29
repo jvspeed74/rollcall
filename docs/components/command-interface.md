@@ -8,8 +8,6 @@ of failure handling.
 - **A failure remains a value until it is presented.** It must keep the underlying error of the component that failed,
   and not a text. The wording is then decided in one place, and a test can check which failure occurred without reading
   a message.
-- **A request for help or for the version is a success.** The caller receives what it asked for. Such a request names no
-  operation, so it is answered before the environment and the configuration are examined.
 - **A defect must not be caught.** Catching it would present a defect in Rollcall as an ordinary failure of the
   operation.
 
