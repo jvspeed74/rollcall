@@ -18,8 +18,9 @@ the workspace members and the dependencies between them, and costs 0.04 s per ru
 ## What is never faked
 
 - **SQLite and the file system.** Store tests use a real store in their own temporary directory.
-- **Only the clock and the network have doubles,** in the invocation harness. They count their calls, which is how a
-  test proves that an operation did not read them. A store that was not opened is proved by its directory not existing.
+- **Only the clock and the network have doubles,** in the invocation harness. They write each read to one journal, which
+  is how a test proves that an operation did not read them, or read them in order. Separate counts would not show the
+  order. A store that was not opened is proved by its directory not existing.
 
 ## Rules
 

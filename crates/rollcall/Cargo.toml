@@ -33,6 +33,11 @@ rollcall-report = {
 }
 
 [dev-dependencies]
+jiff.workspace = true
+rollcall-detection = {
+    path = "../rollcall-detection",
+    features = ["test-util"]
+}
 serde_json.workspace = true
 tempfile.workspace = true
 

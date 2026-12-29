@@ -40,6 +40,9 @@ pub enum InvocationError {
     ExecutableDirectory(#[source] io::Error),
     #[error(transparent)]
     Usage(#[from] clap::Error),
+    /// No path to the configuration document follows from the invocation and its environment.
+    #[error("cannot locate the configuration document")]
+    ConfigPath(#[source] PathError),
     #[error("cannot read the configuration document {}", path.display())]
     ConfigDocument {
         path: PathBuf,

@@ -1,11 +1,12 @@
 #![expect(dead_code, unused_variables, reason = "scaffold")]
 
 use clap::{Parser, Subcommand, ValueEnum};
-use rollcall_config::paths::{BackupDirectory, ProfileDirectory, WorkingDirectory};
+use rollcall_config::paths::BackupDirectory;
 use rollcall_core::calendar::Quarter;
 use rollcall_core::calendar::{CalendarDate, DateRange};
 use rollcall_declarations::{ManualOverride, OverrideBounds};
 
+use crate::environment::HostEnvironment;
 use crate::error::InvocationError;
 
 #[derive(Debug, Parser)]
@@ -87,12 +88,21 @@ pub enum OperationRequest {
 }
 
 impl Command {
+    /// Checks the arguments of the requested operation, and resolves any path among them against
+    /// `environment`.
     pub fn into_request(
         self,
-        working_dir: &WorkingDirectory,
-        profile_dir: Option<&ProfileDirectory>,
+        environment: &HostEnvironment,
     ) -> Result<OperationRequest, InvocationError> {
-        todo!()
+        match self {
+            Self::Diagnose => Ok(OperationRequest::Diagnose),
+            Self::Sample
+            | Self::Summary { .. }
+            | Self::List { .. }
+            | Self::Override(_)
+            | Self::Holiday(_)
+            | Self::Backup { .. } => todo!(),
+        }
     }
 }
 

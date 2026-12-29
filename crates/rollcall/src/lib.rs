@@ -8,12 +8,14 @@ mod sources;
 
 use std::ffi::OsString;
 
+use clap::Parser;
 use rollcall_persistence::Removal;
 use rollcall_report::{
     BackupReport, DailyHistory, DiagnoseReport, HolidayList, OverrideList, QuarterSummary,
     SampleReport,
 };
 
+use cli::Cli;
 pub use environment::HostEnvironment;
 pub use error::{ClockError, InvocationError};
 pub use present::present;
@@ -42,12 +44,20 @@ pub enum Report {
     Backup(BackupReport),
 }
 
-#[expect(unused_variables, reason = "scaffold")]
+/// Performs the operation that `args` requests and returns its result or its failure.
+///
+/// `args` begins with the program's name. A request for help or the version is a result, not a
+/// failure.
 pub fn run(
     args: &[OsString],
     environment: &HostEnvironment,
-    clock: &dyn Clock,
-    network: &mut dyn NetworkSource,
+    clock: impl Clock,
+    network: impl NetworkSource,
 ) -> Outcome {
-    todo!()
+    let result = match Cli::try_parse_from(args) {
+        Ok(cli) => invocation::invoke(cli, environment, clock, network),
+        Err(error) if error.use_stderr() => Err(InvocationError::Usage(error)),
+        Err(help_or_version) => Ok(Report::HelpOrVersion(help_or_version)),
+    };
+    Outcome { result }
 }

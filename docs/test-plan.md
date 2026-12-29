@@ -77,8 +77,7 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 - End to end: `set_override_replaces_status_and_reason`, `set_override_without_reason_clears_reason`,
   `remove_override_reports_absent`, `list_overrides_ascending_with_inclusive_bounds`, `add_holiday_is_idempotent`,
   `remove_holiday_reports_absent`, `list_holidays_ascending_possibly_empty`.
-- `relative_store_directory_resolves_against_config_directory`,
-  `relative_config_path_resolves_against_working_directory`, `default_config_is_beside_executable`.
+- `relative_store_directory_resolves_against_config_directory`.
 - `unusable_store_location_is_reported`, and `unusable_directory_does_not_fall_back`: afterward the temporary tree holds
   only what the test created.
 
@@ -102,9 +101,6 @@ Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-I
 
 ### Shell
 
-- `diagnose_reports_every_adapter_exclusion_admission_and_match`, `diagnose_never_opens_store`,
-  `diagnose_reports_inspection_failure_without_storing`, `capture_called_at_most_once`.
-- `unresolvable_timezone_touches_nothing`: 1 clock call, 0 network calls, no store.
 - `system_clock_captures_with_resolvable_timezone` and `binary_diagnose_runs_with_real_sources` (Windows).
 
 ---

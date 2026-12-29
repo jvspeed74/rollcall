@@ -28,17 +28,27 @@ Every invocation executes five sequential stages inside `run`:
 
 The `sample` command illustrates how side effects are ordered:
 
-1. `evidence::observe` reads the clock, queries Windows network adapters, and builds a `NewObservation` (which immediately runs `classify`).
+1. `HostReading::take` reads the clock and then queries Windows network adapters. The shell builds a `NewObservation` from the two (which immediately runs `classify`).
 2. The shell opens the SQLite `Store` *after* the network inspection finishes so database locks are never held while waiting on Windows APIs.
 3. `evidence::sample` appends the observation and returns the updated daily attendance counts.
 
 If the Windows network inspection fails, the failure itself is recorded as evidence: the shell persists the failed observation first so it can include the newly assigned observation sequence number in the resulting `SampleInspectionFailed` error.
 
+### One reading, shared with `diagnose`
+
+`diagnose` is `sample` without its last effect, so both start from `HostReading::take`. Two rules live there because nothing else holds them:
+
+* **Clock before network:** An inspection needs nothing from the captured instant, so the compiler accepts the two reads in either order. Keeping them in one function means that no operation repeats the order.
+* **A failed inspection is a value:** Only a clock failure is an error of the reading. `diagnose` ends on a failed inspection and `sample` must continue past it, so each operation decides for itself.
+
+`diagnose` takes the clock, the network source, and the detection profile. It is never given a store or a store directory, so it cannot open one.
+
 ---
 
 ## Testability & Dependency Injection
 
-* **Clock & network traits:** The shell abstracts system time and network queries behind `Clock` and `NetworkSource` (implemented in production by `SystemClock` and `SystemNetwork`). Tests inject `FixedClock` and `FakeNetwork` to supply deterministic readings and assert call counts—proving operations never read the clock or network unnecessarily.
+* **Clock & network traits:** The shell abstracts system time and network queries behind `Clock` and `NetworkSource` (implemented in production by `SystemClock` and `SystemNetwork`). Tests inject `FixedClock` and `FakeNetwork` to supply deterministic readings and assert which reads were made and in what order—proving operations never read the clock or network unnecessarily.
+* **One read per source:** Reading a source consumes it, so the compiler rejects an operation that captures a second instant or inspects twice. The sources are therefore generic parameters, not trait objects.
 * **Real store in tests:** Both traits live in `crates/rollcall` because no other crate calls them. Persistence is not abstracted behind a trait; integration tests run against a real SQLite `Store` in a temporary directory.
 
 ---
