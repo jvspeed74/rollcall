@@ -1,6 +1,3 @@
-# This is the only pure crate with a normal dependency on `jiff`, so only this list bans its clock and timezone
-# functions. Leaving the clock features out of this crate would not help: Cargo unifies features across the workspace, so
-# a crate that reads the clock enables them here too.
 disallowed-methods = [
     "std::time::SystemTime::now",
     "std::time::Instant::now",
