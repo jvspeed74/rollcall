@@ -6,7 +6,7 @@ use jiff::tz::offset;
 use rollcall::{ClockError, InvocationError, Outcome, Report};
 use rollcall_core::time::{ClockReading, OffsetTimestamp};
 use rollcall_detection::classify::OfficeDetectionVerdict;
-use rollcall_detection::profile::OfficePattern;
+use rollcall_detection::profile::{AdapterExclusion, ExclusionText, OfficePattern};
 use rollcall_detection::snapshot::{
     Adapter, Inspection, InspectionFailure, Snapshot, SuffixCandidate, SuffixSource, Win32ErrorCode,
 };
@@ -71,27 +71,32 @@ fn diagnose_reports_every_adapter_exclusion_admission_and_match() {
     ])));
     harness.write_config(&config_toml(13).replace(
         "[locations]",
-        "admitted_sources = [\"primary\"]\nadapter_exclusions = [{ name = \"VPN\" }]\n\n[locations]",
+        "admitted_sources = [\"primary\"]\nadapter_exclusions = [{ description = \"Example Tunnel Adapter\" }, { name = \"VPN\" }]\n\n[locations]",
     ));
 
     let outcome = harness.run(&["diagnose"]);
     let report = diagnosed(&outcome);
 
     assert_eq!(report.clock(), &reading());
+    let vpn = ExclusionText::new("VPN".to_owned()).expect("a nonempty text");
     let adapters: Vec<_> = report
         .adapters()
         .map(|diagnosis| {
             let name = diagnosis.adapter().name().to_utf8().expect("valid UTF-16");
-            let is_excluded = diagnosis.excluded_by().is_some();
-            (name, is_excluded, diagnosis.adapter().ipv4().to_vec())
+            let excluded_by = diagnosis.excluded_by().cloned();
+            (name, excluded_by, diagnosis.adapter().ipv4().to_vec())
         })
         .collect();
     assert_eq!(
         adapters,
         [
-            ("VPN".to_owned(), true, vec![vpn_address]),
-            ("Ethernet 5".to_owned(), false, vec![office_address]),
-            ("Loopback Pseudo-Interface 1".to_owned(), false, vec![]),
+            (
+                "VPN".to_owned(),
+                Some(AdapterExclusion::Name(vpn)),
+                vec![vpn_address]
+            ),
+            ("Ethernet 5".to_owned(), None, vec![office_address]),
+            ("Loopback Pseudo-Interface 1".to_owned(), None, vec![]),
         ]
     );
 
