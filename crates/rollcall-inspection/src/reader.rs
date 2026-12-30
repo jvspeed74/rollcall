@@ -6,6 +6,17 @@ use windows_sys::core::GUID;
 
 use crate::raw::{RawAdapter, RawReport, ReadError};
 
+/// Copies what Windows reports about the host's adapters into a [`RawReport`], judging nothing.
+///
+/// A reading takes three calls because `GetAdaptersAddresses` does not report the search list
+/// configured for an adapter. `GetInterfaceDnsSettings` reports it but identifies the adapter by a
+/// GUID, which `ConvertInterfaceLuidToGuid` derives from the LUID that `GetAdaptersAddresses`
+/// reports.
+///
+/// # Errors
+///
+/// Returns a [`ReadError`] if the reading cannot be completed, even when some adapters were already
+/// read.
 pub(crate) fn read() -> Result<RawReport, ReadError> {
     todo!()
 }

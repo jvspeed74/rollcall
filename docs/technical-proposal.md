@@ -673,8 +673,9 @@ Rollcall works with dates from 0000-01-01 through 9999-12-31. A date outside tha
 invocation that captures an instant whose local date lies outside it fails.
 
 If the host's timezone setting names rules that cannot be resolved, no reliable offset exists, and the invocation fails
-before it reads the network or the store; Rollcall never assumes UTC in their place. An invocation whose environment
-sets the `TZ` variable, which can name rules other than the host's setting, fails before it reads the clock. A host that supplies no timezone
+before it reads the network or the store; Rollcall never assumes UTC in their place. Every invocation whose environment
+sets the `TZ` variable, even to an empty value, fails before it reads the configuration, whether or not its operation
+reads the clock, because the variable can name rules other than the host's setting. A host that supplies no timezone
 name is not a failure, provided its timezone rules yield an offset.
 
 Results that depend on the current date, such as the number of days left in a quarter, use the invocation's local date.
@@ -730,11 +731,12 @@ A backup proceeds in a fixed order, and each step depends on the success of the 
 1. **Reserve.** Rollcall reserves the next backup sequence number and confirms that the reservation is durable.
 2. **Create.** Rollcall creates the destination file exclusively. If a file already exists at that path, the backup
    fails and the existing file is left untouched. If the file cannot be created for another reason, such as a missing
-   directory, the backup fails and no file is created. The reserved number is consumed in both cases. Where the platform
-   allows, Rollcall confirms that the file into which it copies is the file it created.
+   directory, the backup fails and no file is created. The reserved number is consumed in both cases.
 3. **Copy.** Rollcall writes into the new file a consistent copy of the store that includes every change committed
-   before the copy began. The copy must open on its own, without the store's companion files, and must pass the database
-   engine's full integrity check. During the copy, the database engine writes a temporary file beside the destination.
+   before the copy began. The copy must open on its own, without the store's companion files. When it is complete,
+   Rollcall confirms, where the platform allows, that the file at the path is the one it created, and the copy must then
+   pass the database engine's full integrity check. During the copy, the database engine writes a temporary file beside
+   the destination.
 4. **Release and report.** Rollcall closes every resource it holds and only then reports success with the backup
    artifact's path and backup sequence number.
 
@@ -812,11 +814,16 @@ backups never receive the same backup sequence number and never lose a reservati
 Each invocation performs one operation and ends. Rollcall keeps no process running between invocations and owns no
 schedule; the user's scheduling facility starts the sample operation at whatever cadence the user chooses.
 
+A run of Rollcall that is asked only for help or for its version performs no operation, so it is not an invocation. It
+answers and ends successfully, without reading the configuration and whether or not the environment sets the `TZ`
+variable.
+
 ### 10.2 Order of work
 
 Every invocation proceeds through the following stages, omitting those its operation does not need:
 
-1. read and validate the entire configuration and the operation's inputs, and resolve every directory once;
+1. read and validate the entire configuration and the operation's inputs, resolve every directory once, and, before
+   reading the configuration, refuse an environment that sets the `TZ` variable;
 2. capture the instant;
 3. perform the inspection;
 4. open the store;
@@ -825,16 +832,16 @@ Every invocation proceeds through the following stages, omitting those its opera
 
 ```mermaid
 flowchart LR
-    s1["Validate configuration and inputs, resolve directories"] --> s2["Capture the instant"]
+    s1["Refuse a set TZ, validate configuration and inputs, resolve directories"] --> s2["Capture the instant"]
     s2 --> s3["Perform the inspection"]
     s3 --> s4["Open the store"]
     s4 --> s5["Perform the operation"]
     s5 --> s6["Release resources, deliver the result"]
 ```
 
-The order has two consequences. An invalid configuration, an invalid input, or unresolvable timezone rules end the
-invocation before the network or the store is touched. The inspection completes before the store is opened, so a sample
-never holds the store open while it waits on the operating system.
+The order has two consequences. An environment that sets the `TZ` variable, an invalid configuration, an invalid input,
+or unresolvable timezone rules end the invocation before the network or the store is touched. The inspection completes
+before the store is opened, so a sample never holds the store open while it waits on the operating system.
 
 ### 10.3 Interruption
 
@@ -854,8 +861,12 @@ consumed even if confirmation was never received.
 
 The caller may identify the configuration document when it starts an invocation. When it does not, the document is
 the file `rollcall.toml` in the directory that holds the running Rollcall executable. If that file does not exist, the
-invocation fails and reports the path it checked; Rollcall looks in no other place. The document is TOML. The
-configuration has three parts.
+invocation fails and reports the path it checked; Rollcall looks in no other place. In particular, no environment
+variable names the document: a terminal and a scheduling facility can start Rollcall with different environments, and
+would then read different configurations without a sign of it. When Rollcall is started through a link to its executable,
+the default document is the one beside the link (assumption A-9).
+
+The document is TOML. The configuration has three parts.
 
 | Part                   | Setting                 | Key                            | Constraint                            | Default                               |
 |------------------------|-------------------------|--------------------------------|---------------------------------------|---------------------------------------|
@@ -910,8 +921,12 @@ A backup invocation may supply its own destination directory, which applies to t
      `\\.\`) are rejected. So is any other text that begins as an absolute path but names neither a drive nor a share,
      such as `\\server` or `\\?\Volume{…}\`, and a path that begins with `\\?\` and contains `/`.
    - A text with a segment that is exactly `.` or `..` is rejected wherever it appears, including after a profile
-     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
-   - No other name is checked. Whether the operating system accepts a name is reported when the path is used.
+     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment. If
+     dot segments were accepted, one text could name two directories, depending on whether the path begins with `\\?\`
+     (assumption A-10).
+   - No other name is checked. Whether the operating system accepts a name is reported when the path is used. A
+     name that ends in a dot or a space is therefore accepted, although `data.` and `data` can name one directory
+     (assumption A-10). The store or the backup is then placed in the directory that Windows opens, and nothing is lost.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
    - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
@@ -1068,16 +1083,18 @@ in both runs on every value except assigned suffixes, addresses, and adapter num
 | A-6 | On Windows 11, a flush reaches the storage device.                                                                                                                                                                                       | The durability of [Section 9.3](#93-durability), including the durable reservation of backup sequence numbers, does not hold.                  |
 | A-7 | Exclusive creation of a file at a path that does not exist is honored on every file system that holds a backup destination. It was observed only on local NTFS volumes ([Section 13.3](#133-storage-facts)).                                                   | Backup step 2 cannot guarantee that an existing file is never overwritten.                                                   |
 | A-8 | Windows 11 provides a facility that can start a program at intervals chosen by the user.                                                                                                                                                 | The user needs a separately installed scheduler.                                                                             |
+| A-9 | The operating system reports the location of the running executable as the path of the link through which it was started. Verified for a hard link on 2026-12-11, on Windows 11 Home 10.0.26300 with rustc 1.100.0. Not tested for a symbolic link. | Rollcall looks for the default configuration document beside the executable that the link refers to.                         |
+| A-10 | In a path that does not begin with `\\?\`, Windows resolves `.` and `..` in the text of the path and removes a dot or a space at the end of a name. In a path that begins with `\\?\`, it does neither.                                  | The reason for rejecting dot segments in [Section 11.2](#112-rules) does not hold, and `data.` and `data` name two directories. |
 
 ### 13.3 Storage facts
 
-| Fact                                                                                                                                                                                               | Label                    |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------|
-| When the database engine opens a database file beside which it finds a leftover companion file, it applies that companion file before any check that Rollcall performs.                            | Verified (engine source) |
+| Fact                                                                                                                                                                                                                                                                                                                                                                              | Label                                   |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
+| When the database engine opens a database file beside which it finds a leftover companion file, it applies that companion file before any check that Rollcall performs through the engine.                                                                                                                                                                                        | Verified (engine source)                |
 | The switch into live mode requires exclusive access. It fails at once, without waiting, when another connection is writing to the store; it waits for up to the bounded waiting time while another connection is reading the store, and fails if that reading continues past it; and a connection that has the store open but is neither reading nor writing does not prevent it. | Verified (engine source and experiment) |
-| A backup artifact produced by the copy procedure of [Section 9.4](#94-backup-guarantees) opened on its own, in standalone mode, and included changes still held in the live store's companion files.                        | Verified                 |
-| On local NTFS volumes of the hosts described in [Section 13.1](#131-network-sources-and-their-translation), creating a file exclusively at a path that already held a file or a directory failed, and the existing file's content was unchanged. | Verified                 |
-| On the same volumes, in 1,000 trials per volume of four concurrent exclusive creations at one new path, exactly one creation succeeded in every trial.                                             | Measured                 |
+| A backup artifact produced by the copy procedure of [Section 9.4](#94-backup-guarantees) opened on its own, in standalone mode, and included changes still held in the live store's companion files.                                                                                                                                                                                                       | Verified                                |
+| On local NTFS volumes of the hosts described in [Section 13.1](#131-network-sources-and-their-translation), creating a file exclusively at a path that already held a file or a directory failed, and the existing file's content was unchanged.                                                                                                                                                                                | Verified                                |
+| On the same volumes, in 1,000 trials per volume of four concurrent exclusive creations at one new path, exactly one creation succeeded in every trial.                                                                                                                                                                                                                            | Measured                                |
 
 The experiment for the second fact was made on 2026-12-11 with SQLite 3.55.0 on a Windows 11 Home 10.0.26300 host, on a
 local NTFS volume. With a waiting time of 5,000 ms, the switch failed after 5,491 ms beside a connection that was reading
@@ -1088,8 +1105,8 @@ doing neither.
 
 ## 14. Failure Handling Principles
 
-1. **No effect before validation.** An invalid configuration, invalid operation input, or unresolvable timezone rules
-   end the invocation before any record is written.
+1. **No effect before validation.** An environment that sets the `TZ` variable, an invalid configuration, invalid
+   operation input, or unresolvable timezone rules end the invocation before any record is written.
 2. **No partial results.** A failed operation returns a failure, never a partial result presented as success.
 3. **Inspection failure is evidence.** In the sample operation, an inspection failure becomes a stored observation
    before it is reported ([Section 6.5](#65-inspection-failure)).
@@ -1184,15 +1201,15 @@ figures are estimates; neither has been measured.
 
 This proposal does not settle the following matters. Each has one owner:
 
-| Matter                                                                                  | Owner                                                                   |
-|-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
-| The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`                |
-| The bounded waiting time for store access                                               | [Persistence](components/persistence.md#4-concurrency--timeout-budgeting)                                                             |
-| The internal structure of each component and the interfaces between them                | The code; the reasons are in [`components/`](components/)                              |
-| The division of the code into separately built units, and the dependencies between them | [Architecture](architecture.md); `crates/rollcall/tests/architecture.rs`                   |
-| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`; [`components/shell.md`](components/shell.md)                     |
-| The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code          |
-| The presentation of failures, the format of results, and the exit statuses              | Undecided; [`components/shell.md`](components/shell.md) owns the reasons once they are decided |
-| The delivery plan                                                                       | Kept outside the repository                                             |
-| The selection of libraries, and the form of distribution                                | [`decisions/`](decisions/)                                                            |
-| The testing strategy                                                                    | [Testing](testing.md)                                                                 |
+| Matter                                                                                  | Owner                                                               |
+|-----------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`            |
+| The bounded waiting time for store access                                               | [Persistence](components/persistence.md#waiting-for-the-store)                                                         |
+| The internal structure of each component and the interfaces between them                | The code                                                            |
+| The division of the code into separately built units, and the dependencies between them | [Architecture](architecture.md); `crates/rollcall/tests/architecture.rs`               |
+| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`                                        |
+| The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code      |
+| The presentation of failures, the format of results, and the exit statuses              | Undecided                                                           |
+| The delivery plan                                                                       | Kept outside the repository                                         |
+| The selection of libraries, and the form of distribution                                | [`decisions/`](decisions/)                                                        |
+| The testing strategy                                                                    | [Testing](testing.md)                                                             |

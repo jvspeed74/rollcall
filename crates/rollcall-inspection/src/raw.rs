@@ -18,6 +18,9 @@ impl Step {
         Step::GetInterfaceDnsSettings,
     ];
 
+    // A stored inspection failure names its step with this text, and stored observations are never
+    // rewritten. Once a release has stored a name, never change it or use it for a different call.
+    // Each name must also parse as an `InspectionStep`.
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Step::GetAdaptersAddresses => "get_adapters_addresses",

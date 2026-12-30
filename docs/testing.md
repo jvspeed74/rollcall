@@ -45,7 +45,8 @@ the workspace members and the dependencies between them, and costs 0.04 s per ru
 
 Every job runs on Windows: Rollcall ships only for Windows 11, so a test that passes elsewhere proves nothing about the
 shipped program. x64 on Windows 11 runs under emulation, and native x64 runs on Windows Server 2025. No job runs native
-x64 on Windows 11.
+x64 on Windows 11. No job checks the program that other platforms build, which only prints that Rollcall runs on Windows
+and then fails.
 
 The runner is `cargo test`, the same command as the pre-commit hook, so a green job means the same as a green local run.
 Required jobs have no path filter on pull requests, because a skipped required check blocks the pull request.

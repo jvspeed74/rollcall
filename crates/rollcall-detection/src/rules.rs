@@ -12,6 +12,14 @@ pub(crate) mod v1;
 
 /// A version of the *matching rules*, which decide which patterns are valid, what they match, which
 /// suffix sources are admitted, which adapters an exclusion skips, and the order of classification.
+///
+/// Once a release has stored observations under a version, neither its rules nor its number may
+/// change, because they explain the stored verdicts. A change of behavior takes a new version, and
+/// a number is never used again.
+///
+/// A version that drops a kind of setting must reject that setting, not ignore it. A version that
+/// ignored adapter exclusions, for example, would record the office as detected through an adapter
+/// that the user had excluded, and that verdict would be permanent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(strum::EnumIter))]
 pub enum RulesVersion {
