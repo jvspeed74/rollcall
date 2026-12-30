@@ -299,9 +299,7 @@ impl SampleReport {
     ///
     /// # Panics
     ///
-    /// Panics if `counts` is for another date, or counts no observation with the same verdict as
-    /// `observation`. Because `counts` holds only totals, no other omission of `observation` can be
-    /// detected.
+    /// Panics if `counts` is for another date.
     #[must_use]
     pub fn assemble(
         observation: &NewObservation,

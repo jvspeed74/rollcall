@@ -12,8 +12,6 @@ rollcall-detection = {
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 
-# Cargo does not let a crate inherit the workspace lints and change one of them. This crate must allow `unsafe` code in
-# its reader, so it keeps its own tables. Add each lint that the workspace gains here too.
 [lints.clippy]
 undocumented_unsafe_blocks = { level = "deny" }
 multiple_unsafe_ops_per_block = { level = "deny" }
