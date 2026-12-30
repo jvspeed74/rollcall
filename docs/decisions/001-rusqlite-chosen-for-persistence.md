@@ -22,7 +22,8 @@ as a transaction that requests write access at its start
 Which Rust SQLite client should `rollcall-persistence` use?
 
 The decision covers the client crate, its version pin, and whether the crate runs an async runtime. It does not cover
-the schema, connection settings, or the backup mechanism; [persistence](../components/persistence.md) records those.
+the schema, connection settings, or the backup mechanism; [persistence](../components/persistence.md) and
+[decision 006](006-vacuum-into-chosen-for-backup.md) record those.
 
 ## Considered Options
 
@@ -80,14 +81,14 @@ The choice fixes the following:
 * Good, because the engine version matches the one on which [persistence](../components/persistence.md) recorded its
   executed results.
 * Good, because the lockfile grows by 22 packages rather than 108–149.
-* Good, because the online backup API remains available without `unsafe` code. The current design uses `VACUUM INTO`
-  instead ([persistence](../components/persistence.md#6-backup-workflow)).
+* Good, because the online backup API remains available without `unsafe` code. Backups use `VACUUM INTO` instead
+  ([decision 006](006-vacuum-into-chosen-for-backup.md)).
 * Bad, because no SQL is checked at build time. A malformed statement or a column-type mismatch surfaces only when a
   test runs it, so every statement needs a test against a real store.
 * Bad, because the result-decoding code is handwritten for each query, and every decode must also pass the
   validation of the domain types ([§9.2](../technical-proposal.md#92-record-guarantees) item 4).
 * Neutral, because the busy timeout still applies per statement under either client. The invocation deadline of
-  [persistence](../components/persistence.md#4-concurrency--timeout-budgeting) is needed either way.
+  [persistence](../components/persistence.md#waiting-for-the-store) is needed either way.
 
 ### Confirmation
 

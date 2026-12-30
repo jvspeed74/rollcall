@@ -20,20 +20,41 @@ requirement. It is not a file, a module, or a crate.
    type names, no file names, no idea of your own. If the user has already described a shape, keep it out of the brief
    and compare it with the answer. If you cannot start an agent, follow the brief yourself before you open any source
    file, and say that you did.
-3. **Show the shape and stop.** Give the user the summary, the choice, what would prove it wrong, and the decisions that
-   the specification left open. Wait for approval, unless the user has already told you to continue. If the user names a
-   shape that is missing, return to the properties and derive again. Do not add it to the existing answer. If the change
-   needs a plan, write the plan from the approved shape.
-4. **Read the code against the shape.** A signature that nothing calls yet is provisional, and so is a document that
-   only describes one. Where the code and the shape disagree, decide which one gives way and record why.
+3. **Show the shape and stop.** Give the user:
+   - the summary, the choice, and what would prove it wrong;
+   - the candidates rejected, and why;
+   - each place where the issue and the specification differ, because the specification will be followed;
+   - each requirement that does not have exactly one owner;
+   - the decisions that the specification left open.
+
+   Wait for approval, unless the user, or the agent that started you, said to continue without it. A request to
+   implement an issue does not say so. If the user finds that a shape is missing, derive again.
+4. **Read the code against the shape.** Open the source and the project's design documents now, and not earlier. An
+   existing signature is provisional if its body is `todo!()`, even if a test calls it, and so is a document that only
+   describes one. A rule in a design document that names a permanent format or a guarantee is a requirement. If the
+   shape breaks it, derive again. Where the code and the shape disagree otherwise, decide which one gives way and record
+   why. If the approved shape gives way, return to step 3. If the change needs a plan, write it at the end of this step.
 5. **Compose first.** If one function at the top of the change calls the rest, write its real body and leave the
-   functions it calls as `todo!()`. Make it compile before you write any of them. A signature that does not fit shows up
-   here. The compiler does not check the order of effects, so give that a test.
-6. **Fill in the parts.** You may adapt a scaffolded test to new types, but do not weaken what it checks. If the
-   evidence that would prove the shape wrong appears, do not work around it. Tell the user what appeared, and derive
-   again.
-7. **Audit last.** Run `data-model-audit`, then `fluent-api-design`. They check a design. They cannot produce one.
+   functions it calls as `todo!()`. Otherwise write only the signatures. Make this draft compile before you write any
+   other body. A signature that does not fit shows up here.
+6. **Audit the draft.** Run `fluent-api-design` on the draft, while a change to it is still cheap. The draft takes the
+   place of that skill's first step, and it runs `data-model-audit` itself. Change provisional items directly. For any
+   other existing item, ask the user first. If you cannot ask, leave it and report the change you would make. Both skills
+   check a design and cannot produce one: if they question the shape, and not only a name or a type, derive again. Keep
+   both tables for the report.
+7. **Fill in the parts.** Enable the ignored tests that the change satisfies. You may adapt a test to new types, but do
+   not weaken what it checks. The compiler does not check the order of effects, so give that order a test. If the
+   evidence that would prove the shape wrong appears, do not work around it: derive again. Write each confirmed decision
+   about observable behavior into the specification. Then run every check that the project requires.
 8. **Report** with the list at the end of this file.
+
+## Deriving again
+
+The same input tends to give the same answer, so first state what was learned as a requirement, and never as a shape.
+If the user named a missing shape, state the property that the requirements must have for that shape to fit. Add it to a
+copy of the specification, marked as added, and send the brief again with that copy. Then continue from step 3, and keep
+only the code that the new shape still needs. If you derive again twice and the design still fails, stop and tell the
+user what each shape could not satisfy.
 
 ## The brief
 
@@ -71,11 +92,18 @@ requirement. It is not a file, a module, or a crate.
 
 ## Report
 
-1. Each part of the shape, and the file and line where it lives.
-2. Every exception to the shape, and why.
-3. What changed from the approved shape, and why.
-4. Each existing signature that was changed or deleted, and the requirement that made it necessary.
-5. The places that would change for the most likely next addition.
-6. The result of each required check, and the known gaps.
+1. Decisions that are still the user's: every open decision of the shape that the user has not confirmed, with the
+   choice you made.
+2. Each part of the shape, and the file and line where it lives.
+3. Every exception to the shape, and why.
+4. What changed from the approved shape, and why.
+5. Each existing signature that was changed or deleted, and the requirement that made it necessary.
+6. The tables of both audits, and what you changed because of them.
+7. The places that would change for the most likely next addition.
+8. The result of each required check, and the known gaps.
 
-Do not commit the brief or its answer. Put a reason that the code cannot show where the project keeps design reasons.
+This order replaces the rule of both audits that a reply opens with their table.
+
+Do not commit the brief, its answer, or the plan. Put a short version of the shape in the pull request: the shape and
+the candidates rejected under Decisions Made, and what would prove it wrong in the Review guide. If there is no pull
+request, put it in the report. Put a reason that the code cannot show where the project keeps design reasons.

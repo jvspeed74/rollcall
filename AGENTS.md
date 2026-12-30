@@ -23,9 +23,8 @@
   | Document                     | Owns                                                                                  |
   |------------------------------|---------------------------------------------------------------------------------------|
   | `docs/technical-proposal.md` | All observable behavior, the components, and their dependencies. If another document disagrees with it, the proposal wins; to change a behavior, change the proposal |
-  | `docs/architecture.md`       | The method and principles that divide Rollcall into components, and the alternatives rejected |
-  | `docs/system-diagram.md`     | Diagrams of the components, the data that crosses them, and each operation's flow. It draws what the proposal and the code state and decides nothing; redraw it when they change |
-  | `docs/components/<name>.md`  | One component's internal reasons and rules. It links to the proposal, the architecture document, and the decisions, never to another component's document |
+  | `docs/system-diagram.md`     | Diagrams of the components, the crates that realize them, the data that crosses them, and each operation's flow. It draws what the proposal and the code state and decides nothing; redraw it when they change |
+  | `docs/components/persistence.md` | The design of the store and its backups. No other component has a document: a reason or rule that the code cannot show goes in a comment beside the code |
   | `docs/decisions/`            | A choice between real alternatives                                                    |
   | `docs/testing.md`            | The testing policy                                                                    |
   | `docs/test-plan.md`          | Tests that do not exist yet. Delete a row when its test exists                        |
@@ -45,7 +44,7 @@
 
 - **Derive the shape of a change before you read its code.** Run the `low-level-design` skill before you plan or
   implement an issue, or any change that adds types or alters how types work together. The APIs that an issue names, and
-  signatures that nothing calls yet, are provisional.
+  signatures whose body is `todo!()`, are provisional.
 
 ---
 
