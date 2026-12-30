@@ -1,29 +1,28 @@
-use rollcall::InvocationError;
+use rollcall::{InvocationError, Report};
 
 use crate::harness::{Harness, INVALID_INPUTS, OPERATIONS, config_toml};
 
 #[test]
-#[cfg_attr(windows, ignore = "scaffold")]
 #[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
 fn invalid_configuration_touches_nothing() {
     for operation in OPERATIONS {
         let mut harness = Harness::new();
         harness.write_config(&config_toml(93));
         let outcome = harness.run(operation);
-        assert!(
-            matches!(outcome.result, Err(InvocationError::Config { .. })),
-            "{operation:?}: {outcome:?}"
-        );
+        let Err(InvocationError::Config { path, .. }) = &outcome.result else {
+            panic!("expected an invalid configuration: {operation:?}: {outcome:?}");
+        };
+        assert_eq!(path, &harness.path(r"cfg\rollcall.toml"));
         harness.assert_untouched();
     }
 }
 
 #[test]
-#[cfg_attr(windows, ignore = "scaffold")]
 #[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
-fn invalid_input_touches_nothing() {
+fn invalid_input_is_reported_before_an_invalid_configuration() {
     for operation in INVALID_INPUTS {
         let mut harness = Harness::new();
+        harness.write_config(&config_toml(93));
         let outcome = harness.run(operation);
         assert!(
             matches!(
@@ -39,10 +38,11 @@ fn invalid_input_touches_nothing() {
 }
 
 #[test]
-#[ignore = "scaffold"]
 fn tz_set_fails_in_stage_1() {
     for operation in OPERATIONS {
         let mut harness = Harness::new();
+        // The configuration is invalid too, so only a refusal that comes first reports `TZ`.
+        harness.write_config(&config_toml(93));
         harness.environment.tz_set = true;
         let outcome = harness.run(operation);
         assert!(
@@ -54,7 +54,7 @@ fn tz_set_fails_in_stage_1() {
 }
 
 #[test]
-#[ignore = "scaffold"]
+#[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
 fn missing_default_config_names_the_path_checked() {
     let mut harness = Harness::new();
     let outcome = harness.run_args(&["rollcall".into(), "sample".into()]);
@@ -66,7 +66,7 @@ fn missing_default_config_names_the_path_checked() {
 }
 
 #[test]
-#[ignore = "scaffold"]
+#[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
 fn backup_destination_needing_a_profile_directory_fails_in_stage_1() {
     let mut harness = Harness::new();
     harness.environment.profile_dir = None;
@@ -76,4 +76,29 @@ fn backup_destination_needing_a_profile_directory_fails_in_stage_1() {
         "{outcome:?}"
     );
     harness.assert_untouched();
+}
+
+#[test]
+fn tz_set_is_reported_before_an_unusable_config_path() {
+    let mut harness = Harness::new();
+    harness.environment.tz_set = true;
+    let outcome = harness.run_args(&["rollcall", "--config", "C:data", "diagnose"].map(Into::into));
+    assert!(
+        matches!(outcome.result, Err(InvocationError::TzSet)),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn help_and_version_succeed_without_configuration_while_tz_is_set() {
+    for flag in ["--help", "--version"] {
+        let mut harness = Harness::new();
+        harness.environment.tz_set = true;
+        let outcome = harness.run_args(&["rollcall".into(), flag.into()]);
+        assert!(
+            matches!(outcome.result, Ok(Report::HelpOrVersion(_))),
+            "{flag}: {outcome:?}"
+        );
+        harness.assert_untouched();
+    }
 }

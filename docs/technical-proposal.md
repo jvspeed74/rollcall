@@ -468,7 +468,7 @@ Rollcall offers eleven operations in four groups.
 | Operation    | Behavior                                                                                                                                                                                                                                                                               | Result                                                                                                                                                                                                                                       |
 |--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Sample**   | Captures the instant, performs one inspection, classifies the snapshot with the current detection profile, and stores exactly one observation. When the inspection fails, it stores an observation with the inspection failure and an office-not-detected verdict, and then reports the failure. | The verdict, the local date, that date's office and total counts including the new observation, and the date's daily qualification.                                                                                                          |
-| **Diagnose** | Captures the instant, performs one inspection, and classifies the snapshot with the current detection profile. It never reads or writes the store.                                                                                                                                     | The timezone name and captured instant; every active adapter with its suffix candidates, IPv4 addresses, and whether it is excluded; for each candidate, whether it is admitted and whether it matches; and the verdict with its provenance. |
+| **Diagnose** | Captures the instant, performs one inspection, and classifies the snapshot with the current detection profile. It never reads or writes the store.                                                                                                                                     | The timezone name and captured instant; every active adapter with its suffix candidates, IPv4 addresses, and whether it is excluded; for each candidate, whether it is admitted, whether it matches, and the first office pattern that it matches; and the verdict with its provenance. |
 
 ### 5.2 Reports
 
@@ -599,7 +599,7 @@ When an inspection fails, the sample operation stores an observation that contai
 office-not-detected verdict, and only then reports the failure to the caller. An inspection failure is therefore
 distinguishable in the record from a completed inspection that found no match. If the observation cannot be stored, the
 storage failure is reported instead, and no observation exists. The diagnose operation reports an inspection failure
-without storing anything.
+without storing anything, and gives neither the captured instant nor a verdict with it.
 
 ### 6.6 Detection without side effects
 
@@ -843,6 +843,16 @@ The order has two consequences. An environment that sets the `TZ` variable, an i
 or unresolvable timezone rules end the invocation before the network or the store is touched. The inspection completes
 before the store is opened, so a sample never holds the store open while it waits on the operating system.
 
+When several failures of the first stage apply, the invocation reports the first of these:
+
+1. a command line that is not valid, or that names no valid date, quarter, range, or attendance status;
+2. an environment that sets the `TZ` variable;
+3. a path supplied with the invocation, for the configuration document or the backup destination, that is rejected;
+4. a configuration document that cannot be located or read, or that is invalid.
+
+What the caller supplied with the invocation is therefore reported before what the document says, whichever component
+rejects it.
+
 ### 10.3 Interruption
 
 Rollcall installs no handler for termination requests; external termination therefore causes an interruption. After an
@@ -860,11 +870,11 @@ consumed even if confirmation was never received.
 ### 11.1 Contents
 
 The caller may identify the configuration document when it starts an invocation. When it does not, the document is
-the file `rollcall.toml` in the directory that holds the running Rollcall executable. If that file does not exist, the
-invocation fails and reports the path it checked; Rollcall looks in no other place. In particular, no environment
-variable names the document: a terminal and a scheduling facility can start Rollcall with different environments, and
-would then read different configurations without a sign of it. When Rollcall is started through a link to its executable,
-the default document is the one beside the link (assumption A-9).
+the file `rollcall.toml` in the directory that holds the running Rollcall executable. If the document does not exist,
+whether the caller identified it or not, the invocation fails and reports the path it checked; Rollcall looks in no
+other place. In particular, no environment variable names the document: a terminal and a scheduling facility can start
+Rollcall with different environments, and would then read different configurations without a sign of it. When Rollcall is
+started through a link to its executable, the default document is the one beside the link (assumption A-9).
 
 The document is TOML. The configuration has three parts.
 

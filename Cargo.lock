@@ -542,6 +542,7 @@ name = "rollcall"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "jiff",
  "rollcall-attendance",
  "rollcall-config",
  "rollcall-core",

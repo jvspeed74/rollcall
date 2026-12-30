@@ -49,8 +49,8 @@ pub struct FixedClock {
     pub reading: Result<ClockReading, ClockError>,
 }
 
-impl Clock for FixedClock {
-    fn capture(&self) -> Result<ClockReading, ClockError> {
+impl Clock for &FixedClock {
+    fn capture(self) -> Result<ClockReading, ClockError> {
         self.calls.set(self.calls.get() + 1);
         self.reading.clone()
     }
@@ -62,8 +62,8 @@ pub struct FakeNetwork {
     pub inspections: VecDeque<Inspection>,
 }
 
-impl NetworkSource for FakeNetwork {
-    fn inspect(&mut self) -> Inspection {
+impl NetworkSource for &mut FakeNetwork {
+    fn inspect(self) -> Inspection {
         self.calls += 1;
         self.inspections
             .pop_front()
@@ -101,12 +101,12 @@ impl Harness {
         for name in ["cfg", "wd", "profile", "exe"] {
             fs::create_dir(root.path().join(name)).expect("a directory under the temporary one");
         }
-        let environment = HostEnvironment::new(
-            root.path().join("wd"),
-            Some(root.path().join("profile")),
-            root.path().join("exe"),
-            false,
-        );
+        let environment = HostEnvironment {
+            working_dir: root.path().join("wd"),
+            profile_dir: Some(root.path().join("profile")),
+            exe_dir: root.path().join("exe"),
+            tz_set: false,
+        };
         let harness = Self {
             root,
             environment,
@@ -145,6 +145,10 @@ impl Harness {
     pub fn assert_untouched(&self) {
         assert_eq!(self.clock.calls.get(), 0, "clock calls");
         assert_eq!(self.network.calls, 0, "network calls");
+        self.assert_no_store();
+    }
+
+    pub fn assert_no_store(&self) {
         assert!(
             !self.path("cfg/store").exists(),
             "the store directory exists"

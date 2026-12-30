@@ -8,12 +8,15 @@ mod sources;
 
 use std::ffi::OsString;
 
+use clap::Parser;
+use clap::error::ErrorKind;
 use rollcall_persistence::Removal;
 use rollcall_report::{
     BackupReport, DailyHistory, DiagnoseReport, HolidayList, OverrideList, QuarterSummary,
     SampleReport,
 };
 
+use cli::Cli;
 pub use environment::HostEnvironment;
 pub use error::{ClockError, InvocationError};
 pub use present::present;
@@ -42,12 +45,26 @@ pub enum Report {
     Backup(BackupReport),
 }
 
-#[expect(unused_variables, reason = "scaffold")]
 pub fn run(
     args: &[OsString],
     environment: &HostEnvironment,
-    clock: &dyn Clock,
-    network: &mut dyn NetworkSource,
+    clock: impl Clock,
+    network: impl NetworkSource,
 ) -> Outcome {
-    todo!()
+    let result = match Cli::try_parse_from(args) {
+        Ok(cli) => cli
+            .into_request()
+            .map_err(InvocationError::from)
+            .and_then(|request| request.perform(environment, clock, network)),
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+            ) =>
+        {
+            Ok(Report::HelpOrVersion(error))
+        }
+        Err(error) => Err(InvocationError::Usage(error)),
+    };
+    Outcome { result }
 }
