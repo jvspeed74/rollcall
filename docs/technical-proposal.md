@@ -861,8 +861,12 @@ consumed even if confirmation was never received.
 
 The caller may identify the configuration document when it starts an invocation. When it does not, the document is
 the file `rollcall.toml` in the directory that holds the running Rollcall executable. If that file does not exist, the
-invocation fails and reports the path it checked; Rollcall looks in no other place. The document is TOML. The
-configuration has three parts.
+invocation fails and reports the path it checked; Rollcall looks in no other place. In particular, no environment
+variable names the document: a terminal and a scheduling facility can start Rollcall with different environments, and
+would then read different configurations without a sign of it. When Rollcall is started through a link to its executable,
+the default document is the one beside the link (assumption A-9).
+
+The document is TOML. The configuration has three parts.
 
 | Part                   | Setting                 | Key                            | Constraint                            | Default                               |
 |------------------------|-------------------------|--------------------------------|---------------------------------------|---------------------------------------|
@@ -917,8 +921,12 @@ A backup invocation may supply its own destination directory, which applies to t
      `\\.\`) are rejected. So is any other text that begins as an absolute path but names neither a drive nor a share,
      such as `\\server` or `\\?\Volume{…}\`, and a path that begins with `\\?\` and contains `/`.
    - A text with a segment that is exactly `.` or `..` is rejected wherever it appears, including after a profile
-     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment.
-   - No other name is checked. Whether the operating system accepts a name is reported when the path is used.
+     reference. A name that merely contains dots, such as `.data` or `data.v2`, is not a dot segment. If
+     dot segments were accepted, one text could name two directories, depending on whether the path begins with `\\?\`
+     (assumption A-10).
+   - No other name is checked. Whether the operating system accepts a name is reported when the path is used. A
+     name that ends in a dot or a space is therefore accepted, although `data.` and `data` can name one directory
+     (assumption A-10). The store or the backup is then placed in the directory that Windows opens, and nothing is lost.
    - A network path (`\\server\share`, including its `\\?\UNC\` form) is accepted for a backup directory. It is rejected
      for the store directory, also when the setting becomes one by resolving against a network directory.
    - A configuration document supplied with the invocation must name a file. A text that names only a drive or share
@@ -1075,6 +1083,8 @@ in both runs on every value except assigned suffixes, addresses, and adapter num
 | A-6 | On Windows 11, a flush reaches the storage device.                                                                                                                                                                                       | The durability of [Section 9.3](#93-durability), including the durable reservation of backup sequence numbers, does not hold.                  |
 | A-7 | Exclusive creation of a file at a path that does not exist is honored on every file system that holds a backup destination. It was observed only on local NTFS volumes ([Section 13.3](#133-storage-facts)).                                                   | Backup step 2 cannot guarantee that an existing file is never overwritten.                                                   |
 | A-8 | Windows 11 provides a facility that can start a program at intervals chosen by the user.                                                                                                                                                 | The user needs a separately installed scheduler.                                                                             |
+| A-9 | The operating system reports the location of the running executable as the path of the link through which it was started. Verified for a hard link on 2026-12-11, on Windows 11 Home 10.0.26300 with rustc 1.100.0. Not tested for a symbolic link. | Rollcall looks for the default configuration document beside the executable that the link refers to.                         |
+| A-10 | In a path that does not begin with `\\?\`, Windows resolves `.` and `..` in the text of the path and removes a dot or a space at the end of a name. In a path that begins with `\\?\`, it does neither.                                  | The reason for rejecting dot segments in [Section 11.2](#112-rules) does not hold, and `data.` and `data` name two directories. |
 
 ### 13.3 Storage facts
 
@@ -1195,11 +1205,11 @@ This proposal does not settle the following matters. Each has one owner:
 |-----------------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`            |
 | The bounded waiting time for store access                                               | [Persistence](components/persistence.md#waiting-for-the-store)                                                         |
-| The internal structure of each component and the interfaces between them                | The code; the reasons are in [`components/`](components/)                          |
+| The internal structure of each component and the interfaces between them                | The code                                                            |
 | The division of the code into separately built units, and the dependencies between them | [Decision 007](decisions/007-code-divided-into-crates-by-guarantee.md); `crates/rollcall/tests/architecture.rs`               |
-| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`; [Command interface](components/command-interface.md)                     |
+| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`                                        |
 | The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code      |
-| The presentation of failures, the format of results, and the exit statuses              | Undecided; [Command interface](components/command-interface.md) owns the reasons once they are decided |
+| The presentation of failures, the format of results, and the exit statuses              | Undecided                                                           |
 | The delivery plan                                                                       | Kept outside the repository                                         |
 | The selection of libraries, and the form of distribution                                | [`decisions/`](decisions/)                                                        |
 | The testing strategy                                                                    | [Testing](testing.md)                                                             |

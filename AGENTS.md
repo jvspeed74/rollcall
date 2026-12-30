@@ -24,7 +24,7 @@
   |------------------------------|---------------------------------------------------------------------------------------|
   | `docs/technical-proposal.md` | All observable behavior, the components, and their dependencies. If another document disagrees with it, the proposal wins; to change a behavior, change the proposal |
   | `docs/system-diagram.md`     | Diagrams of the components, the crates that realize them, the data that crosses them, and each operation's flow. It draws what the proposal and the code state and decides nothing; redraw it when they change |
-  | `docs/components/<name>.md`  | One component's internal reasons and rules. It links to the proposal and the decisions, never to another component's document |
+  | `docs/components/persistence.md` | The design of the store and its backups. No other component has a document: a reason or rule that the code cannot show goes in a comment beside the code |
   | `docs/decisions/`            | A choice between real alternatives                                                    |
   | `docs/testing.md`            | The testing policy                                                                    |
   | `docs/test-plan.md`          | Tests that do not exist yet. Delete a row when its test exists                        |

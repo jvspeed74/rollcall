@@ -332,8 +332,9 @@ impl TryFrom<String> for InspectionStep {
     type Error = InvalidInspectionStep;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        // Stored step names must pass this check again when read back, so the accepted set may be
-        // widened but never narrowed.
+        // Stored step names must pass this check again when read back, so the accepted set may only
+        // grow. The store's table constraint fixes the same set, so widening the set also takes a
+        // new version of the store's structure.
         if text.is_empty() {
             return Err(InvalidInspectionStep::Empty);
         }
