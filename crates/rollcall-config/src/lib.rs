@@ -169,7 +169,7 @@ backup_directory = 'backup'
         let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\work")).unwrap();
         let profile_dir = ProfileDirectory::new(PathBuf::from(r"C:\Users\me")).unwrap();
         let document_text: ArgumentPath = r"C:\config\rollcall.toml".parse().unwrap();
-        let document = ConfigDocument::resolve(&document_text, &working_dir, None).unwrap();
+        let document = ConfigDocument::resolve(&document_text, Ok(working_dir), None).unwrap();
         Configuration::parse(text, &document.directory(), Some(&profile_dir))
     }
 
