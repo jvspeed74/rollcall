@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use rollcall_config::paths::{ExecutableDirectory, PathError, ProfileDirectory, WorkingDirectory};
+use rollcall_config::paths::{
+    ExecutableDirectory, ProfileDirectory, UnusableBaseError, WorkingDirectory,
+};
 
 use crate::error::InvocationError;
 
@@ -24,7 +26,7 @@ impl HostEnvironment {
     }
 
     /// Returns the working directory as the base of a relative command-line path.
-    pub(crate) fn working_directory(&self) -> Result<WorkingDirectory, PathError> {
+    pub(crate) fn working_directory(&self) -> Result<WorkingDirectory, UnusableBaseError> {
         WorkingDirectory::new(self.working_dir.clone())
     }
 
@@ -35,7 +37,7 @@ impl HostEnvironment {
     }
 
     /// Returns the directory of the executable, where the default configuration document is.
-    pub(crate) fn executable_directory(&self) -> Result<ExecutableDirectory, PathError> {
+    pub(crate) fn executable_directory(&self) -> Result<ExecutableDirectory, UnusableBaseError> {
         ExecutableDirectory::new(self.exe_dir.clone())
     }
 }

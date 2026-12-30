@@ -143,10 +143,10 @@ pub struct BackupDirectory(AbsolutePath);
 /// [`AmbiguousForm`](Self::AmbiguousForm), [`DotSegment`](Self::DotSegment),
 /// [`IncompleteProfileReference`](Self::IncompleteProfileReference), or
 /// [`RepeatedPercent`](Self::RepeatedPercent). Resolving one reports
-/// [`NoProfileDirectory`](Self::NoProfileDirectory), [`UncStore`](Self::UncStore) (store directory
-/// only), or [`NoFileName`](Self::NoFileName) (configuration document only). Checking a host
-/// directory reports [`UnusableBase`](Self::UnusableBase), which resolving a relative command-line
-/// path also returns when it is given that failed check as its working directory.
+/// [`NoProfileDirectory`](Self::NoProfileDirectory),
+/// [`NoWorkingDirectory`](Self::NoWorkingDirectory) (command-line path only),
+/// [`UncStore`](Self::UncStore) (store directory only), or [`NoFileName`](Self::NoFileName)
+/// (configuration document only).
 ///
 /// A `String` in a variant is the text as written, except in [`UncStore`](Self::UncStore).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -171,6 +171,11 @@ pub enum PathError {
     RepeatedPercent(String),
     #[error("`{0}` refers to the profile directory, and no absolute profile directory is known")]
     NoProfileDirectory(String),
+    #[error("`{text}` is relative, and the working directory cannot be its base")]
+    NoWorkingDirectory {
+        text: String,
+        source: UnusableBaseError,
+    },
     /// Holds the resolved path, with `\` separators, not the text as written. Its UNC root may
     /// come from the base directory.
     #[error("`{0}` is a UNC path, which the store directory does not accept")]
@@ -179,11 +184,13 @@ pub enum PathError {
     /// separator.
     #[error("`{0}` names a directory, not a file")]
     NoFileName(String),
-    /// Holds a host directory that is not valid Unicode, or is not an absolute path free of `.`
-    /// and `..` segments.
-    #[error("`{}` cannot serve as a base directory", .0.display())]
-    UnusableBase(PathBuf),
 }
+
+/// A directory the host reported that is not valid Unicode, or is not an absolute path free of `.`
+/// and `..` segments.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("`{}` cannot serve as a base directory", .0.display())]
+pub struct UnusableBaseError(pub PathBuf);
 
 impl FromStr for ArgumentPath {
     type Err = PathError;
@@ -289,11 +296,11 @@ impl WrittenPath {
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if the text begins with a profile reference and
-    /// `profile_dir` is `None`. If the text is relative and `relative_base` is `Err`, returns that
-    /// error.
+    /// `profile_dir` is `None`, and [`PathError::NoWorkingDirectory`] if the text is relative and
+    /// `relative_base` is `Err`.
     fn resolve_against(
         &self,
-        relative_base: Result<AbsolutePath, PathError>,
+        relative_base: Result<&AbsolutePath, &UnusableBaseError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<AbsolutePath, PathError> {
         match &self.form {
@@ -301,7 +308,14 @@ impl WrittenPath {
             Form::Profile(relative) => profile_dir
                 .map(|profile_dir| profile_dir.0.join(relative))
                 .ok_or_else(|| PathError::NoProfileDirectory(self.text.clone())),
-            Form::Relative(relative) => Ok(relative_base?.join(relative)),
+            Form::Relative(relative) => {
+                relative_base
+                    .map(|base| base.join(relative))
+                    .map_err(|unusable| PathError::NoWorkingDirectory {
+                        text: self.text.clone(),
+                        source: unusable.clone(),
+                    })
+            }
         }
     }
 
@@ -336,9 +350,9 @@ impl AbsolutePath {
     }
 
     /// Classifies a directory the host reported.
-    fn from_host(path: PathBuf) -> Result<Self, PathError> {
+    fn from_host(path: PathBuf) -> Result<Self, UnusableBaseError> {
         let parsed = path.to_str().and_then(|text| Self::parse(text).ok());
-        parsed.ok_or(PathError::UnusableBase(path))
+        parsed.ok_or(UnusableBaseError(path))
     }
 
     fn join(&self, relative: &RelativePath) -> Self {
@@ -466,9 +480,9 @@ impl WorkingDirectory {
     ///
     /// # Errors
     ///
-    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// Returns [`UnusableBaseError`] if `path` is not valid Unicode, or is not an absolute
     /// path free of `.` and `..` segments.
-    pub fn new(path: PathBuf) -> Result<Self, PathError> {
+    pub fn new(path: PathBuf) -> Result<Self, UnusableBaseError> {
         AbsolutePath::from_host(path).map(Self)
     }
 }
@@ -484,9 +498,9 @@ impl ProfileDirectory {
     ///
     /// # Errors
     ///
-    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// Returns [`UnusableBaseError`] if `path` is not valid Unicode, or is not an absolute
     /// path free of `.` and `..` segments.
-    pub fn new(path: PathBuf) -> Result<Self, PathError> {
+    pub fn new(path: PathBuf) -> Result<Self, UnusableBaseError> {
         AbsolutePath::from_host(path).map(Self)
     }
 }
@@ -498,9 +512,9 @@ impl ExecutableDirectory {
     ///
     /// # Errors
     ///
-    /// Returns [`PathError::UnusableBase`] if `path` is not valid Unicode, or is not an absolute
+    /// Returns [`UnusableBaseError`] if `path` is not valid Unicode, or is not an absolute
     /// path free of `.` and `..` segments.
-    pub fn new(path: PathBuf) -> Result<Self, PathError> {
+    pub fn new(path: PathBuf) -> Result<Self, UnusableBaseError> {
         AbsolutePath::from_host(path).map(Self)
     }
 }
@@ -511,22 +525,22 @@ impl ConfigDocument {
     ///
     /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
     /// one uses neither directory. Pass the result of [`WorkingDirectory::new`] as `working_dir`
-    /// without unwrapping it: its error is returned only for a relative `text`.
+    /// without unwrapping it: its error matters only for a relative `text`.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`, and [`PathError::NoFileName`] if `text` names only a drive or share
-    /// root or ends in a separator. If `text` is relative and `working_dir` is `Err`, returns that
-    /// error.
+    /// `profile_dir` is `None`, [`PathError::NoWorkingDirectory`] if `text` is relative and
+    /// `working_dir` is `Err`, and [`PathError::NoFileName`] if `text` names only a drive or share
+    /// root or ends in a separator.
     pub fn resolve(
         text: &ArgumentPath,
-        working_dir: Result<WorkingDirectory, PathError>,
+        working_dir: Result<&WorkingDirectory, &UnusableBaseError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         let path = text
             .0
-            .resolve_against(working_dir.map(|directory| directory.0), profile_dir)?;
+            .resolve_against(working_dir.map(|directory| &directory.0), profile_dir)?;
         match path.parent() {
             Some(directory) if !text.0.ends_in_separator() => Ok(Self {
                 path,
@@ -574,7 +588,7 @@ impl StoreDirectory {
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(Ok(document_dir.0.clone()), profile_dir)
+            .resolve_against(Ok(&document_dir.0), profile_dir)
             .and_then(Self::new)
     }
 
@@ -607,7 +621,7 @@ impl BackupDirectory {
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(Ok(document_dir.0.clone()), profile_dir)
+            .resolve_against(Ok(&document_dir.0), profile_dir)
             .map(Self)
     }
 
@@ -616,22 +630,22 @@ impl BackupDirectory {
     ///
     /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
     /// one uses neither directory. Pass the result of [`WorkingDirectory::new`] as `working_dir`
-    /// without unwrapping it: its error is returned only for a relative `text`.
+    /// without unwrapping it: its error matters only for a relative `text`.
     ///
     /// Unlike the store directory, a backup destination may be a UNC path.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`. If `text` is relative and `working_dir` is `Err`, returns that
-    /// error.
+    /// `profile_dir` is `None`, and [`PathError::NoWorkingDirectory`] if `text` is relative and
+    /// `working_dir` is `Err`.
     pub fn resolve_destination(
         text: &ArgumentPath,
-        working_dir: Result<WorkingDirectory, PathError>,
+        working_dir: Result<&WorkingDirectory, &UnusableBaseError>,
         profile_dir: Option<&ProfileDirectory>,
     ) -> Result<Self, PathError> {
         text.0
-            .resolve_against(working_dir.map(|directory| directory.0), profile_dir)
+            .resolve_against(working_dir.map(|directory| &directory.0), profile_dir)
             .map(Self)
     }
 
@@ -656,7 +670,7 @@ mod tests {
     /// The directory of the document at `document`, an absolute path.
     fn document_dir_of(document: &str) -> DocumentDirectory {
         let text: ArgumentPath = document.parse().unwrap();
-        ConfigDocument::resolve(&text, Ok(working_dir()), None)
+        ConfigDocument::resolve(&text, Ok(&working_dir()), None)
             .unwrap()
             .directory()
     }
@@ -863,12 +877,12 @@ mod tests {
         ];
 
         fn assert_rejects_unusable<T: fmt::Debug + PartialEq>(
-            new: fn(PathBuf) -> Result<T, PathError>,
+            new: fn(PathBuf) -> Result<T, UnusableBaseError>,
         ) {
             for path in UNUSABLE {
                 assert_eq!(
                     new(PathBuf::from(path)),
-                    Err(PathError::UnusableBase(PathBuf::from(path))),
+                    Err(UnusableBaseError(PathBuf::from(path))),
                     "path {path:?}"
                 );
             }
@@ -894,7 +908,7 @@ mod tests {
             let working_dir = WorkingDirectory::new(PathBuf::from(r"C:\%x%\work")).unwrap();
             let text: ArgumentPath = "data".parse().unwrap();
             let directory =
-                BackupDirectory::resolve_destination(&text, Ok(working_dir), None).unwrap();
+                BackupDirectory::resolve_destination(&text, Ok(&working_dir), None).unwrap();
             assert_eq!(directory.as_path(), Path::new(r"C:\%x%\work\data"));
         }
     }
@@ -904,7 +918,7 @@ mod tests {
 
         fn config_document(text: &str) -> Result<ConfigDocument, PathError> {
             text.parse::<ArgumentPath>().and_then(|text| {
-                ConfigDocument::resolve(&text, Ok(working_dir()), Some(&profile_dir()))
+                ConfigDocument::resolve(&text, Ok(&working_dir()), Some(&profile_dir()))
             })
         }
 
@@ -913,14 +927,17 @@ mod tests {
             let resolve = |text: &str| {
                 let text: ArgumentPath = text.parse().unwrap();
                 let unusable = WorkingDirectory::new(PathBuf::from("work"));
-                ConfigDocument::resolve(&text, unusable, Some(&profile_dir()))
+                ConfigDocument::resolve(&text, unusable.as_ref(), Some(&profile_dir()))
             };
             for text in [r"C:\config\rollcall.toml", r"~\rollcall.toml"] {
                 assert!(resolve(text).is_ok(), "{text}");
             }
             assert_eq!(
                 resolve("rollcall.toml"),
-                Err(PathError::UnusableBase(PathBuf::from("work")))
+                Err(PathError::NoWorkingDirectory {
+                    text: "rollcall.toml".to_owned(),
+                    source: UnusableBaseError(PathBuf::from("work")),
+                })
             );
         }
 
@@ -1086,7 +1103,7 @@ mod tests {
             let text: ArgumentPath = "data".parse().unwrap();
             let directory = BackupDirectory::resolve_destination(
                 &text,
-                Ok(working_dir()),
+                Ok(&working_dir()),
                 Some(&profile_dir()),
             )
             .unwrap();

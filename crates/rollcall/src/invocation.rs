@@ -98,7 +98,7 @@ impl Request {
             .try_map_destination(|text| {
                 BackupDirectory::resolve_destination(
                     &text.parse()?,
-                    working_dir.clone(),
+                    working_dir.as_ref(),
                     profile_dir.as_ref(),
                 )
             })
@@ -106,7 +106,9 @@ impl Request {
         let document = match self.config {
             Some(text) => text
                 .parse()
-                .and_then(|path| ConfigDocument::resolve(&path, working_dir, profile_dir.as_ref()))
+                .and_then(|path| {
+                    ConfigDocument::resolve(&path, working_dir.as_ref(), profile_dir.as_ref())
+                })
                 .map_err(InvocationError::ConfigPath)?,
             None => environment
                 .executable_directory()

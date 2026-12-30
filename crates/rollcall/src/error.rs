@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
-use rollcall_config::paths::PathError;
+use rollcall_config::paths::{PathError, UnusableBaseError};
 use rollcall_core::calendar::{InvertedRangeError, ParseDateError, ParseQuarterError};
 use rollcall_core::time::LocalDateOutOfRangeError;
 use rollcall_declarations::InvertedBoundsError;
@@ -52,19 +52,16 @@ pub enum InvocationError {
         #[source]
         source: ConfigError,
     },
-    /// The `--destination` path does not parse or does not resolve. If the path is relative and the
-    /// working directory cannot serve as a base, the source is [`PathError::UnusableBase`], which
-    /// holds that directory and not the path.
+    /// The `--destination` path does not parse or does not resolve.
     #[error("the path given with `--destination` is rejected")]
     DestinationPath(#[source] PathError),
     /// The `--config` path does not parse or does not resolve to a file location, and no file has
-    /// been read. The source can name the working directory, as for
-    /// [`DestinationPath`](Self::DestinationPath).
+    /// been read.
     #[error("the path given with `--config` is rejected")]
     ConfigPath(#[source] PathError),
     /// No `--config` was given, and the directory of the executable cannot serve as a base.
     #[error("cannot locate the default configuration document")]
-    DefaultConfigPath(#[source] PathError),
+    DefaultConfigPath(#[source] UnusableBaseError),
     #[error(transparent)]
     Input(#[from] InputError),
     #[error(transparent)]
