@@ -21,12 +21,13 @@ A comment documents behavior; it does not decide it. Every fact you write comes 
 
 It does not cover:
 
+- What an API's contract should be. When the contract is unclear, ask; do not settle it in a comment.
 - The content of command-line help text. A `///` comment on a type that derives `clap::Parser`, `Args`, `Subcommand`, or `ValueEnum` becomes `--help` output. You may correct its prose, but what it promises belongs to command-line interface design.
 - Markdown files outside source code.
 
 Before you write, read the project's own instructions: `AGENTS.md`, `CLAUDE.md`, and `CONTRIBUTING.md` at the repository root, if present. Where one of them conflicts with a rule here, follow the project.
 
-A name that needs a comment to explain it, a contract that is unclear, and behavior that is hard to state are problems in the code. Do not document around them. If the code is yours to change, fix it; otherwise report the problem with the change that would remove it. Read "report" in the same way wherever a rule below applies it to code.
+A name that needs a comment to explain it, and behavior that is hard to state, are problems in the code. Do not document around them. If you are adding or changing that code in this task, fix it; otherwise report the problem with the change that would remove it. Read "report" in the same way wherever a rule below applies it to code.
 
 ## Method
 
@@ -37,7 +38,7 @@ A name that needs a comment to explain it, a contract that is unclear, and behav
    A claim about state across calls (what one method can observe after another has run, such as whether a handle is still valid after another handle to the same file is closed) is observed only after you have traced that state through every method that changes it, or run a sequence of calls that shows it. Reading one method in isolation is how such a claim comes out false.
 4. **Draft** in reading order: summary line, explanatory paragraphs, sections, then an example if the item earns one.
 5. **Edit.** Apply the sentence test to every sentence. Trace every factual sentence, the summary line included, to an observed fact from step 3, and delete any sentence with nothing behind it, or report it as inferred; nouns smuggle facts in ("a byte count", "a log record"). Check that every term appears after its definition. Search the draft for vague quantifiers. Read it raw, then rendered.
-6. **Verify.** Run the commands that the project documents for building documentation, testing, and linting. Where it documents none, use these:
+6. **Verify.** Run the commands that the project documents for building documentation, testing, and linting. For any of the three that it does not document, use its command below:
    - `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` builds with no new warning; broken intra-doc links surface here.
    - `cargo test --doc --locked` passes every example you wrote.
    - `cargo clippy --all-targets --locked -- -D warnings` shows no new warning.
