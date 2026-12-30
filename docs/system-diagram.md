@@ -2,7 +2,7 @@
 
 This document draws Rollcall's components, the crates that realize them, the data that passes between them, and each
 operation's flow. It draws what other documents and the code state, and decides nothing. The [technical proposal](technical-proposal.md) owns the
-components, their dependencies, and every observable behavior. [Decision 007](decisions/007-code-divided-into-crates-by-guarantee.md) records why the code is divided into crates.
+components, their dependencies, and every observable behavior.
 
 > **Data flow is not dependency.** In the component map, an arrow leads from the component that defines a term to one
 > that uses it. In every other diagram, an arrow carries data or a call. The dependencies between components are in
@@ -60,7 +60,7 @@ graph TB
 
 ## Crates and Components
 
-A crate enforces a boundary, and a component is a division of responsibility, so the two do not match one to one:
+The crates and the components do not match one to one. The table lists the components that each crate realizes:
 
 | Crate                   | Realizes                                                           | Part                                                                                                                                                                             |
 |-------------------------|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

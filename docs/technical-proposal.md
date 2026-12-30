@@ -1002,9 +1002,6 @@ Persistence depends on Detection, Attendance, and Timekeeping, whose rules it ap
 Orchestration depends on every component except the Command interface, and only the Command interface depends on
 Orchestration. Neither Persistence nor Network inspection depends on the other.
 
-The division of the code into separately built units, and the dependencies between those units, are deferred to detailed
-design ([Section 19](#19-deferred-to-detailed-design)).
-
 ### 12.3 Rationale
 
 Each component hides a design decision that is difficult or likely to change, so that a change to the decision changes
@@ -1206,7 +1203,6 @@ This proposal does not settle the following matters. Each has one owner:
 | The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`            |
 | The bounded waiting time for store access                                               | [Persistence](components/persistence.md#waiting-for-the-store)                                                         |
 | The internal structure of each component and the interfaces between them                | The code                                                            |
-| The division of the code into separately built units, and the dependencies between them | [Decision 007](decisions/007-code-divided-into-crates-by-guarantee.md); `crates/rollcall/tests/architecture.rs`               |
 | The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`                                        |
 | The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code      |
 | The presentation of failures, the format of results, and the exit statuses              | Undecided                                                           |
