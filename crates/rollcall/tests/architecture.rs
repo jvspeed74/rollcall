@@ -25,8 +25,10 @@ const WORKSPACE_MEMBERS: [&str; 10] = [
 ///   `rollcall-persistence`, which holds the SQLite code.
 ///
 /// The test does not check dependencies on crates outside the workspace. Review those by hand:
-/// `rusqlite` belongs only in `rollcall-persistence`, `toml` only in `rollcall-config`, and `jiff`
-/// only in `rollcall-core` and `rollcall-persistence`, except as a dev-dependency.
+///
+/// - `rusqlite` belongs only in `rollcall-persistence`.
+/// - `toml` belongs only in `rollcall-config`.
+/// - `jiff` belongs only in `rollcall-core` and `rollcall-persistence`, except as a dev-dependency.
 const NORMAL_EDGES: [(&str, &str); 28] = [
     ("rollcall", "rollcall-attendance"),
     ("rollcall", "rollcall-config"),
