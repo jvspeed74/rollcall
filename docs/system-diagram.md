@@ -99,7 +99,7 @@ graph TB
     subgraph Shell["rollcall"]
         MAIN["main<br/>HostEnvironment::read"]
         RUN["run → Request::execute<br/>Cli → Request → PreparedRequest"]
-        SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
+        SRC["ClockSource · NetworkSource<br/>SystemClock · SystemNetwork"]
         OPS["ops<br/>evidence · reports · declarations · protection"]
         PRES["present<br/>Outcome → output and exit code"]
     end
@@ -217,7 +217,7 @@ graph LR
     end
 
     subgraph S2["② Capture"]
-        E["Clock::capture<br/>ClockReading"]
+        E["ClockSource::now<br/>ClockReading"]
     end
 
     subgraph S3["③ Inspect"]
@@ -316,13 +316,13 @@ operations write or list overrides and holidays and never touch an observation.
 ```mermaid
 graph LR
     subgraph Diag["Diagnose"]
-        G1["Clock::capture<br/>ClockReading"]
+        G1["ClockSource::now<br/>ClockReading"]
         G2["NetworkSource::inspect<br/>Inspection"]
         G3["DiagnoseReport::assemble<br/>runs classify"]
     end
 
     subgraph Summary["Quarter summary"]
-        Q1["Clock::capture<br/>today"]
+        Q1["ClockSource::now<br/>today"]
         Q2["requested Quarter, or the one containing today<br/>Quarter::range"]
         Q3["Store::record_view"]
         Q4["QuarterSummary::assemble<br/>view · today · ReportingPolicy"]
@@ -359,7 +359,7 @@ The proposal's [backup guarantees](technical-proposal.md#94-backup-guarantees) d
 
 ```mermaid
 graph LR
-    A["Clock::capture<br/>OffsetTimestamp"] --> B["Store::backup<br/>destination · instant"]
+    A["ClockSource::now<br/>OffsetTimestamp"] --> B["Store::backup<br/>destination · instant"]
     B --> C["reserve<br/>next_after · durable"]
     C --> D["create<br/>artifact_file_name · exclusive"]
     D --> E["copy<br/>VACUUM INTO"]
