@@ -40,19 +40,19 @@ pub enum Operation<Destination> {
 
 /// A request whose every input is valid, with the configuration it runs under.
 ///
-/// Only [`Request::accept`] builds one. It takes neither the clock nor the network, so no check it
+/// Only [`Request::prepare`] builds one. It takes neither the clock nor the network, so no check it
 /// makes depends on them, and [`Request::execute`] calls it before passing either to an operation.
 ///
-/// Every operation's inputs are accepted before the clock is read, and no operation checks its own.
-/// A new input is checked in `Request::accept` or by its type.
+/// Every operation's inputs are checked before the clock is read, and no operation checks its own.
+/// A new input is checked in `Request::prepare` or by its type.
 #[derive(Debug)]
-struct AcceptedRequest {
+struct PreparedRequest {
     operation: Operation<BackupDirectory>,
     configuration: Configuration,
 }
 
 impl Request {
-    /// Accepts the request against `environment` and the configuration, then executes its
+    /// Prepares the request against `environment` and the configuration, then executes its
     /// operation.
     pub fn execute(
         self,
@@ -60,10 +60,10 @@ impl Request {
         clock: impl Clock,
         network: impl NetworkSource,
     ) -> Result<Report, InvocationError> {
-        let AcceptedRequest {
+        let PreparedRequest {
             operation,
             configuration,
-        } = self.accept(environment)?;
+        } = self.prepare(environment)?;
         match operation {
             Operation::Diagnose => {
                 ops::evidence::diagnose(clock, network, configuration.detection())
@@ -87,7 +87,7 @@ impl Request {
     /// The order decides which failure is reported when there are several. `--destination` is
     /// resolved before `--config`, and both before the document is read, so that what the caller
     /// wrote is reported before what the document says.
-    fn accept(self, environment: &HostEnvironment) -> Result<AcceptedRequest, InvocationError> {
+    fn prepare(self, environment: &HostEnvironment) -> Result<PreparedRequest, InvocationError> {
         if environment.tz_set {
             return Err(InvocationError::TzSet);
         }
@@ -116,7 +116,7 @@ impl Request {
                 .map_err(InvocationError::DefaultConfigPath)?,
         };
         let configuration = read_configuration(&document, profile_dir.as_ref())?;
-        Ok(AcceptedRequest {
+        Ok(PreparedRequest {
             operation,
             configuration,
         })

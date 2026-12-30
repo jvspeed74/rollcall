@@ -98,7 +98,7 @@ graph TB
 
     subgraph Shell["rollcall"]
         MAIN["main<br/>HostEnvironment::read"]
-        RUN["run → Request::execute<br/>Cli → Request → AcceptedRequest"]
+        RUN["run → Request::execute<br/>Cli → Request → PreparedRequest"]
         SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
         OPS["ops<br/>evidence · reports · declarations · protection"]
         PRES["present<br/>Outcome → output and exit code"]
@@ -160,7 +160,7 @@ graph TB
     PAV --> CONF
     CONF --> PATHS
     RUN -->|"command-line paths, host directories"| PATHS
-    RUN -->|"accepted inputs, settings, sources"| OPS
+    RUN -->|"checked inputs, settings, sources"| OPS
     CLOCK --> SRC
     SRC -->|"ClockReading"| OPS
     NET --> READER
@@ -242,7 +242,7 @@ graph LR
     end
 
     A --> B --> C --> D
-    D -->|"AcceptedRequest"| E
+    D -->|"PreparedRequest"| E
     E -->|"OffsetTimestamp"| F
     F -->|"Snapshot or failure"| G
     G -->|"NewObservation"| H

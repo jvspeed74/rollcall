@@ -18,13 +18,14 @@ use rollcall_report::{
 
 use cli::Cli;
 pub use environment::HostEnvironment;
-pub use error::{ClockError, InvocationError};
+pub use error::{ClockError, InputError, InvocationError};
 pub use present::present;
 #[cfg(windows)]
 pub use sources::SystemNetwork;
 pub use sources::{Clock, NetworkSource, SystemClock};
 
 #[derive(Debug)]
+#[must_use = "nothing is printed until `present` is called"]
 pub struct Outcome {
     pub result: Result<Report, InvocationError>,
 }

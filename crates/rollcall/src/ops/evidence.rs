@@ -23,11 +23,13 @@ pub(crate) fn diagnose(
     network: impl NetworkSource,
     profile: &DetectionProfile,
 ) -> Result<DiagnoseReport, InvocationError> {
-    let (instant, inspection) = read_host(clock, network)?;
+    let (clock_reading, inspection) = capture_then_inspect(clock, network)?;
     match inspection {
-        Inspection::Completed(snapshot) => {
-            Ok(DiagnoseReport::assemble(instant, snapshot, profile.clone()))
-        }
+        Inspection::Completed(snapshot) => Ok(DiagnoseReport::assemble(
+            clock_reading,
+            snapshot,
+            profile.clone(),
+        )),
         Inspection::Failed(failure) => Err(InvocationError::DiagnoseInspectionFailed { failure }),
     }
 }
@@ -36,12 +38,12 @@ pub(crate) fn diagnose(
 ///
 /// The instant comes first, so that a clock that cannot be read fails before the network is read. A
 /// failed inspection is returned as a value, because diagnose reports it and sample stores it.
-fn read_host(
+fn capture_then_inspect(
     clock: impl Clock,
     network: impl NetworkSource,
 ) -> Result<(ClockReading, Inspection), ClockError> {
-    let instant = clock.capture()?;
-    Ok((instant, network.inspect()))
+    let clock_reading = clock.capture()?;
+    Ok((clock_reading, network.inspect()))
 }
 
 pub(crate) fn sample(
