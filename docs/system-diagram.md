@@ -1,66 +1,92 @@
 # System Diagram
 
-This document draws Rollcall's bounded contexts, components, data, and invocations, so a reader can find where a value comes from and which crate handles it. It draws what other documents decide: the [technical proposal](technical-proposal.md) owns the components, their dependencies, and every observable behavior, and the [architecture document](architecture.md) owns the reasons for the structure. When a diagram disagrees with the proposal or the code, the diagram is wrong.
+<!-- TODO: Say what the document is for: finding where a value comes from and which crate handles it. -->
+<!-- TODO: The sections after "Crates and Components" are thin: two or three sentences and a diagram each. Consider one
+     "Operations" section that explains the path of each operation through the crates, including its failures. -->
 
-> **Data flow is not dependency.** In the context map, an arrow shows which context defines a term that another uses; in every other diagram, an arrow carries data or a call. The dependency graph between crates is in the proposal's [Section 12.2](technical-proposal.md#122-dependencies) and in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
+This document draws Rollcall's components, the crates that realize them, the data that passes between them, and each
+operation's flow. It draws what other documents and the code state, and decides nothing. The [technical proposal](technical-proposal.md) owns the
+components, their dependencies, and every observable behavior.
+
+> **Data flow is not dependency.** In the component map, an arrow leads from the component that defines a term to one
+> that uses it. In every other diagram, an arrow carries data or a call. The dependencies between components are in
+> [Section 12.2](technical-proposal.md#122-dependencies) of the proposal, and those between crates are in `NORMAL_EDGES` in `crates/rollcall/tests/architecture.rs`.
 
 ---
 
-## Context Map
+## Component Map
 
-Each node is a bounded context and lists the terms it owns. Each arrow points from the model that defines a term to the context that uses it, and its label names the kind of relationship, as the table under the diagram defines. The one exception is the shell's dotted arrow, which points from the shell to the contexts it calls.
+<!-- TODO: Replace the arrow labels with plain words. Eight of the 14 arrows say "conformist", which the reader must look
+     up in the table and which then says little. -->
+
+Each node with a name in bold is a component, and lists the terms whose meaning it decides. Dates, date ranges, and
+quarters are terms that every component shares. The label of an arrow names the kind of relationship, as the table under
+the diagram defines it. Two arrows show control and not a term: the request that the Command interface passes on, and
+the dotted arrow from Orchestration to the components whose work it orders.
 
 ```mermaid
 graph TB
-    WIN(["Windows IP Helper API<br/>outside model"])
-    CORE["<b>Core</b> · rollcall-core<br/>date · captured instant · offset<br/>local date · date range · quarter"]
-    SHELL["<b>Invocation shell</b> · rollcall<br/>invocation · operation request<br/>owns no domain term"]
+    WIN(["Windows network facilities<br/>outside Rollcall"])
+    CMD["<b>Command interface</b><br/>request · presentation"]
+    ORCH["<b>Orchestration</b><br/>stages · result of each operation"]
 
-    subgraph Contexts["Bounded contexts"]
-        INSP["<b>Network inspection</b> · rollcall-inspection<br/>the Windows adapter report"]
-        DET["<b>Detection</b> · rollcall-detection<br/>snapshot · inspection failure · office pattern<br/>detection profile · matching rules · verdict<br/>provenance · observation"]
-        DECL["<b>Declarations</b> · rollcall-declarations<br/>manual override · declared status<br/>override reason · holiday"]
-        ATT["<b>Attendance</b> · rollcall-attendance<br/>daily threshold · quarterly quota<br/>daily qualification · attendance status<br/>effective attendance · timestamp regression"]
-        CONF["<b>Configuration rules</b> · rollcall-config<br/>configuration · violation<br/>written paths · host, store, and backup directories"]
-        BACK["<b>Backup rules</b> · rollcall-backup<br/>backup sequence number · artifact name"]
-        REP["<b>Report assembly</b> · rollcall-report<br/>the result of each operation"]
-        PERS["<b>Persistence</b> · rollcall-persistence<br/>store · live mode · backup artifact"]
+    subgraph Ordered["Components whose work is ordered"]
+        TIME["<b>Timekeeping</b><br/>captured instant · offset<br/>timezone name · local date"]
+        NET["<b>Network inspection</b><br/>the Windows adapter report"]
+        DET["<b>Detection</b><br/>snapshot · inspection failure · office pattern<br/>detection profile · matching rules · verdict<br/>provenance · observation"]
+        ATT["<b>Attendance</b><br/>reporting policy · manual override · holiday<br/>daily qualification · effective attendance<br/>timestamp regression"]
+        PATHS["<b>Path resolution</b><br/>written path · store directory<br/>backup directory"]
+        CONF["<b>Configuration rules</b><br/>configuration · violation"]
+        PERS["<b>Persistence</b><br/>store · live mode<br/>backup sequence number · backup artifact"]
     end
 
-    WIN -->|"anticorruption layer<br/>translate: adapter report → Snapshot"| INSP
-    DET -->|"conformist<br/>Inspection · Snapshot"| INSP
-    DET -->|"conformist<br/>ObservationHeader · verdict"| ATT
-    DECL -->|"translated<br/>DeclaredStatus → AttendanceStatus"| ATT
-    DET -->|"composed<br/>DetectionProfile"| CONF
-    ATT -->|"composed<br/>ReportingPolicy"| CONF
+    CMD -->|"request"| ORCH
+    ORCH -.->|"orchestrates"| Ordered
+    WIN -->|"anticorruption layer"| NET
+    DET -->|"conformist<br/>snapshot · inspection failure"| NET
+    TIME -->|"conformist<br/>instant · local date"| DET
+    TIME -->|"conformist<br/>instant · local date"| ATT
+    DET -->|"conformist<br/>observation · verdict"| ATT
+    DET -->|"composed<br/>detection profile"| CONF
+    ATT -->|"composed<br/>reporting policy"| CONF
+    PATHS -->|"composed<br/>directories"| CONF
+    TIME -->|"conformist"| PERS
     DET -->|"conformist"| PERS
-    DECL -->|"conformist"| PERS
     ATT -->|"conformist"| PERS
-    BACK -->|"conformist"| PERS
-    CONF -->|"conformist"| PERS
-    DET -->|"downstream"| REP
-    DECL -->|"downstream"| REP
-    ATT -->|"downstream"| REP
-    BACK -->|"downstream"| REP
-    CORE -.->|"shared kernel"| Contexts
-    SHELL -.->|"orchestrates"| Contexts
+    PATHS -->|"conformist"| PERS
 ```
 
-| Relationship | Meaning in Rollcall | Where |
-|--------------|---------------------|-------|
-| **Shared kernel** | A context that names a date, an instant, or a quarter uses Core's term unchanged, and Core uses no other context's term. | Core, and every context except Network inspection and Configuration rules, which name none |
-| **Anticorruption layer** | One function converts an outside model into a context's model, so no shape of the outside model crosses the boundary. | In Network inspection, `translate` turns the Windows adapter report into Detection's `Snapshot` |
-| **Conformist** | The downstream context uses the upstream type as defined and adds no translation. | Network inspection fills Detection's `Inspection` and `Snapshot`; Attendance takes `ObservationHeader` and the verdict; Persistence stores the records of Detection, Declarations, Attendance, and Backup rules through its codec, and opens the store at Configuration rules' `StoreDirectory` |
-| **Translated** | The downstream context maps the upstream term into a term of its own. | Attendance turns a `DeclaredStatus` into an `AttendanceStatus` |
-| **Composed** | The downstream context builds the upstream's values from its own input and validates them through the upstream's constructors. | Configuration rules builds a `DetectionProfile` and a `ReportingPolicy` |
-| **Downstream** | The context assembles upstream values and conclusions into its own result types. | Report assembly over Detection, Declarations, Attendance, and Backup rules |
-| **Orchestrates** | The context calls the others in order and owns no domain term. | The invocation shell |
+| Relationship             | Meaning in Rollcall                                                                                                     | Where                                                                                                                                  |
+|--------------------------|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| **Anticorruption layer** | One translation converts an outside model into Rollcall's terms, so no shape of the outside model crosses the boundary. | Network inspection turns the Windows adapter report into a snapshot                                                                    |
+| **Conformist**           | A component uses the term of another as it is defined, and adds no translation.                                         | Network inspection fills Detection's snapshot. Attendance reads the verdicts of Detection. Persistence stores the values of the others |
+| **Composed**             | A component builds the values of another from its own input, and validates them by the rules of the other.              | Configuration rules builds the detection profile, the reporting policy, and the directories                                            |
+| **Orchestrates**         | A component calls others in order and decides no term of theirs.                                                        | Orchestration                                                                                                                          |
 
 ---
 
-## High-Level Architecture
+## Crates and Components
 
-Each box is a crate. The nodes inside name its main types and functions, and each arrow names what passes along it.
+<!-- TODO: Name the types in the "Part" column where it is vague, such as "All but the account that the diagnose operation
+     gives" and "the refusals of Timekeeping". -->
+
+The crates and the components do not match one to one. The table lists the components that each crate realizes:
+
+| Crate                   | Realizes                                                           | Part                                                                                                                                                                             |
+|-------------------------|--------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `rollcall-core`         | Timekeeping                                                        | The instant, its offset and timezone name, and the rule for the local date. The crate also holds the calendar, whose terms every component shares                                |
+| `rollcall-inspection`   | Network inspection                                                 | All of it                                                                                                                                                                        |
+| `rollcall-detection`    | Detection                                                          | All but the account that the diagnose operation gives                                                                                                                            |
+| `rollcall-declarations` | Attendance                                                         | The content of a declaration                                                                                                                                                     |
+| `rollcall-attendance`   | Attendance                                                         | The reporting policy, qualification, effective attendance, and timestamp regressions                                                                                             |
+| `rollcall-config`       | Configuration rules, Path resolution                               | All of Path resolution, and all of Configuration rules except reading the document                                                                                               |
+| `rollcall-backup`       | Persistence                                                        | The numbering and naming of backup artifacts                                                                                                                                     |
+| `rollcall-persistence`  | Persistence                                                        | The store, and the steps of a backup                                                                                                                                             |
+| `rollcall-report`       | Detection, Attendance, Persistence, Orchestration                  | The content of the results that sample, diagnose, the reports, the listings, and backup return                                                                                   |
+| `rollcall`              | Orchestration, Command interface, Timekeeping, Configuration rules | The order of work, the command line, and the presentation; the clock source and the refusals of Timekeeping; and reading the document. The crate also holds the composition root |
+
+Each box below is a crate. The nodes inside name its main types and functions, and each arrow names what passes along
+it.
 
 ```mermaid
 graph TB
@@ -70,7 +96,7 @@ graph TB
     DEST[("Backup directory")]
     OUT(["stdout, stderr, exit code"])
 
-    subgraph Shell["Invocation shell — rollcall"]
+    subgraph Shell["rollcall"]
         MAIN["main<br/>HostEnvironment::read"]
         RUN["run → invoke<br/>Cli → OperationRequest"]
         SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
@@ -78,30 +104,30 @@ graph TB
         PRES["present<br/>Outcome → output and exit code"]
     end
 
-    subgraph Config["Configuration rules — rollcall-config"]
+    subgraph Config["rollcall-config"]
         PAV["Configuration::parse<br/>every violation at once"]
         CONF["Configuration<br/>ReportingPolicy · DetectionProfile · locations"]
         PATHS["paths<br/>ArgumentPath · ConfigDocument<br/>StoreDirectory · BackupDirectory"]
     end
 
-    subgraph Inspection["Network inspection — rollcall-inspection"]
+    subgraph Inspection["rollcall-inspection"]
         READER["reader<br/>Windows APIs · the only unsafe code"]
         TRANS["translate<br/>RawReport → Snapshot"]
     end
 
-    subgraph Detection["Detection — rollcall-detection"]
+    subgraph Detection["rollcall-detection"]
         INSP["Inspection<br/>Snapshot or InspectionFailure"]
         PROF["DetectionProfile<br/>patterns · admission · rules version"]
         CLS["classify<br/>Classification · Provenance"]
         OBS["NewObservation<br/>instant · profile · evidence · verdict"]
     end
 
-    subgraph Declarations["Declarations — rollcall-declarations"]
+    subgraph Declarations["rollcall-declarations"]
         MO["ManualOverride<br/>DeclaredStatus · OverrideReason"]
         HS["HolidayStatus<br/>none · weekday · weekend"]
     end
 
-    subgraph Attendance["Attendance — rollcall-attendance"]
+    subgraph Attendance["rollcall-attendance"]
         POL["ReportingPolicy<br/>QuarterlyQuota · DailyThreshold"]
         RV["RecordView<br/>headers · overrides · holidays of a DateRange"]
         QUAL["qualify<br/>DayCounts → DailyQualification"]
@@ -109,21 +135,21 @@ graph TB
         REG["timestamp_regressions"]
     end
 
-    subgraph Backup["Backup rules — rollcall-backup"]
+    subgraph Backup["rollcall-backup"]
         BSN["BackupSequenceNumber · next_after<br/>artifact_file_name"]
     end
 
-    subgraph Report["Report assembly — rollcall-report"]
+    subgraph Report["rollcall-report"]
         ASM["DiagnoseReport::assemble · SampleReport::assemble<br/>QuarterSummary::assemble · DailyHistory::assemble"]
     end
 
-    subgraph Persistence["Persistence — rollcall-persistence"]
+    subgraph Persistence["rollcall-persistence"]
         STORE["Store<br/>open · append_observation · record_view<br/>overrides · holidays · backup"]
         CODEC["codec<br/>snapshot and profile encodings"]
         DB[("SQLite store<br/>WAL")]
     end
 
-    subgraph Core["Core — rollcall-core"]
+    subgraph Core["rollcall-core"]
         TIME["time<br/>OffsetTimestamp<br/>ClockReading"]
         CAL["calendar<br/>CalendarDate · DateRange · Quarter"]
     end
@@ -172,7 +198,14 @@ graph TB
 
 ## Sample — Detailed Flow
 
-The sample operation touches the most components. The stages follow the order of work in [Section 10.2](technical-proposal.md#102-order-of-work): nothing reads the clock, the network, or the store before configuration and input are valid.
+<!-- TODO: Correct the diagram. `NetworkSource::inspect` takes no instant: the instant goes to `NewObservation::new`.
+     `Store::open` takes only the directory: the observation goes to `append_observation`. -->
+<!-- TODO: The diagram numbers seven stages, and the order of work in the proposal has six. Use the same stages, or remove
+     the numbers. -->
+<!-- TODO: This section and the next one draw the same operation. Consider keeping only the sequence. -->
+
+The sample operation touches the most components. The stages follow the order of work in [Section 10.2](technical-proposal.md#102-order-of-work): nothing reads the
+clock, the network, or the store before configuration and input are valid.
 
 ```mermaid
 graph LR
@@ -222,48 +255,63 @@ graph LR
 
 ## Sample — Sequence
 
-The same operation as a sequence, including the inspection-failure path. A failed inspection is stored first and reported second, so the reported error carries the observation's number.
+<!-- TODO: The first sentence is a fragment. -->
+
+The same operation as a sequence of requests between components, including the inspection-failure path. A failed
+inspection is stored first and reported second, so the reported error carries the observation's number.
 
 ```mermaid
 sequenceDiagram
-    participant Shell as Invocation shell
-    participant Config as Configuration rules
-    participant Clock as Clock
+    participant Cmd as Command interface
+    participant Orch as Orchestration
+    participant Time as Timekeeping
+    participant Conf as Configuration rules
+    participant Path as Path resolution
     participant Net as Network inspection
     participant Det as Detection
-    participant Store as Persistence
-    participant Rep as Report assembly
+    participant Pers as Persistence
+    participant Att as Attendance
 
-    Shell->>Config: ConfigDocument::resolve(--config) or beside_executable()
-    Config-->>Shell: ConfigDocument
-    Shell->>Config: Configuration::parse(text, document directory, profile directory)
-    Config-->>Shell: Configuration
-    Shell->>Clock: capture()
-    Clock-->>Shell: ClockReading
-    Shell->>Net: inspect()
-    Net-->>Shell: Inspection
-    Shell->>Det: NewObservation::new(instant, profile, inspection)
-    Det->>Det: profile.classify(snapshot)
-    Det-->>Shell: NewObservation with verdict
-    Shell->>Store: open(store directory)
-    Shell->>Store: append_observation(observation)
-    Store-->>Shell: ObservationNumber, DayCounts
+    Cmd->>Orch: sample
+    Orch->>Time: refuse a set TZ
+    Orch->>Conf: read and validate the document
+    Conf->>Path: resolve the directories
+    Path-->>Conf: store and backup directories
+    Conf-->>Orch: settings
+    Orch->>Time: capture the instant
+    Time-->>Orch: instant, offset
+    Orch->>Net: inspect
+    Net-->>Orch: snapshot or inspection failure
+    Orch->>Det: classify under the detection profile
+    Det-->>Orch: observation with its verdict
+    Orch->>Pers: open the store and add the observation
+    Pers->>Att: count the observations of the date
+    Att-->>Pers: office and total counts
+    Pers-->>Orch: observation number, counts
     alt inspection completed
-        Shell->>Rep: SampleReport::assemble(observation, counts, threshold)
-        Rep-->>Shell: SampleReport
+        Orch->>Att: compare the counts with the daily threshold
+        Att-->>Orch: daily qualification
+        Orch->>Pers: close the store
+        Orch-->>Cmd: verdict, counts, qualification
     else inspection failed
-        Shell->>Shell: SampleInspectionFailed with the observation number
+        Orch->>Pers: close the store
+        Orch-->>Cmd: failure, with the observation number
     end
-    Shell->>Store: close()
 
-    Note over Shell,Store: The store opens only after the inspection finishes,<br/>so no lock is held while Windows answers.
+    Note over Orch,Pers: The store opens only after the inspection finishes,<br/>so no lock is held while Windows answers.
 ```
 
 ---
 
 ## Other Operations — Detailed Flow
 
-Diagnose classifies exactly as sample does but never opens the store. Reports read one consistent view of the store and derive every conclusion again; only the quarter summary reads the clock, for the invocation's local date. Declarations operations write or list overrides and holidays and never touch an observation.
+<!-- TODO: Correct the diagram. In diagnose, the instant goes to `DiagnoseReport::assemble` and not to `inspect`.
+     `list_overrides` takes date bounds and `list_holidays` takes nothing, so neither takes an override or a holiday. -->
+<!-- TODO: Four groups of operations share one diagram and three sentences. Explain each group, including its failures. -->
+
+Diagnose classifies exactly as sample does but never opens the store. Reports read one consistent view of the store and
+derive every conclusion again; only the quarter summary reads the clock, for the invocation's local date. Declarations
+operations write or list overrides and holidays and never touch an observation.
 
 ```mermaid
 graph LR
@@ -303,7 +351,11 @@ graph LR
 
 ## Backup — Detailed Flow
 
-Backup rules compute the number and the name; persistence performs every step that touches a file. The proposal's [backup guarantees](technical-proposal.md#94-backup-guarantees) draw each failure path.
+<!-- TODO: The diagram shows only success. Draw the failure paths, or remove the section and link to the steps in
+     `components/persistence.md`. -->
+
+`rollcall-backup` computes the number and the name, and `rollcall-persistence` performs every step that touches a file.
+The proposal's [backup guarantees](technical-proposal.md#94-backup-guarantees) draw each failure path.
 
 ```mermaid
 graph LR
@@ -320,11 +372,16 @@ graph LR
 
 ## Data Structures
 
-The records that cross crate boundaries, by the crate that owns them. Solid arrows mean "contains"; dotted arrows mean "is derived from".
+<!-- TODO: Consider removing this section. It copies the fields of structs, and it has already drifted: `NewObservation` has
+     no verdict field, but an instant, a profile, and evidence that holds the match. -->
+<!-- TODO: If the section stays, the first sentence is a fragment. -->
+
+The records that cross crate boundaries, by the crate that owns them. Solid arrows mean "contains"; dotted arrows mean
+"is derived from".
 
 ```mermaid
 graph TB
-    subgraph DetectionData["Detection"]
+    subgraph DetectionData["rollcall-detection"]
         INSP["Inspection<br/>• Snapshot, or<br/>• InspectionFailure: step · OS error code"]
         SNAP["Snapshot<br/>• active adapters, in OS order"]
         AD["Adapter<br/>• name · description as UTF-16 OsText<br/>• suffix candidates, in OS order<br/>• IPv4 addresses"]
@@ -335,18 +392,18 @@ graph TB
         HDR["ObservationHeader<br/>• number · instant · local date · verdict"]
     end
 
-    subgraph DeclarationsData["Declarations"]
+    subgraph DeclarationsData["rollcall-declarations"]
         MO["ManualOverride<br/>• DeclaredStatus: office or remote<br/>• optional OverrideReason"]
         HSTAT["HolidayStatus<br/>none · weekday · weekend"]
     end
 
-    subgraph AttendanceData["Attendance"]
+    subgraph AttendanceData["rollcall-attendance"]
         RV["RecordView<br/>• DateRange<br/>• observation headers by date<br/>• overrides and holidays by date"]
         DC["DayCounts<br/>• date · office count · total count"]
         AS["AttendanceStatus<br/>office · remote"]
     end
 
-    subgraph CoreData["Core"]
+    subgraph CoreData["rollcall-core"]
         CR["ClockReading<br/>• OffsetTimestamp · timezone name"]
         RI["OffsetTimestamp<br/>• timestamp · offset"]
         CD["CalendarDate<br/>0000-01-01 to 9999-12-31"]
@@ -373,7 +430,11 @@ graph TB
 
 ## Store Lifecycle
 
-The states of the file at the store path, as `Store::open` finds and leaves it. A file that fails a check is reported and left unmodified.
+<!-- TODO: Consider removing this section. "Opening the store" in `components/persistence.md` covers it. -->
+<!-- TODO: If the section stays, the first sentence is a fragment. -->
+
+The states of the file at the store path, as `Store::open` finds and leaves it. A file that fails a check is reported
+and left unmodified.
 
 ```mermaid
 stateDiagram-v2
@@ -404,7 +465,11 @@ stateDiagram-v2
 
 ## Concurrent Invocations
 
-Invocations never share a process. Each one runs its stages on one thread, and SQLite's locking orders their access to the one store under a shared 10-second deadline.
+<!-- TODO: Correct "under a shared 10-second deadline". Each invocation has its own deadline, which all of its waits share. -->
+<!-- TODO: Consider removing this section. "Transactions" in `components/persistence.md` covers it. -->
+
+Invocations never share a process. Each one runs its stages on one thread, and SQLite's locking orders their access to
+the one store under a shared 10-second deadline.
 
 ```mermaid
 graph TB

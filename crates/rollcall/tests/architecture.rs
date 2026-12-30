@@ -16,6 +16,19 @@ const WORKSPACE_MEMBERS: [&str; 10] = [
 ];
 
 /// The allowed normal dependencies between workspace members, as `(from, to)`.
+///
+/// Do not add these edges, although listing one here would make the test pass:
+///
+/// - From `rollcall-declarations` to `rollcall-detection`, directly or through another crate. A
+///   declaration must not be able to refer to an observation.
+/// - From any crate except `rollcall` to `rollcall-inspection`, which holds the `unsafe` code, or to
+///   `rollcall-persistence`, which holds the SQLite code.
+///
+/// The test does not check dependencies on crates outside the workspace. Review those by hand:
+///
+/// - `rusqlite` belongs only in `rollcall-persistence`.
+/// - `toml` belongs only in `rollcall-config`.
+/// - `jiff` belongs only in `rollcall-core` and `rollcall-persistence`, except as a dev-dependency.
 const NORMAL_EDGES: [(&str, &str); 28] = [
     ("rollcall", "rollcall-attendance"),
     ("rollcall", "rollcall-config"),

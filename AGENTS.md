@@ -23,8 +23,7 @@
   | Document                     | Owns                                                                                  |
   |------------------------------|---------------------------------------------------------------------------------------|
   | `docs/technical-proposal.md` | All observable behavior, the components, and their dependencies. If another document disagrees with it, the proposal wins; to change a behavior, change the proposal |
-  | `docs/architecture.md`       | The method and principles that divide Rollcall into components, and the alternatives rejected |
-  | `docs/system-diagram.md`     | Diagrams of the components, the data that crosses them, and each operation's flow. It draws what the proposal and the code state and decides nothing; redraw it when they change |
+  | `docs/system-diagram.md`     | Diagrams of the components, the crates that realize them, the data that crosses them, and each operation's flow. It draws what the proposal and the code state and decides nothing; redraw it when they change |
   | `docs/components/persistence.md` | The design of the store and its backups. No other component has a document: a reason or rule that the code cannot show goes in a comment beside the code |
   | `docs/decisions/`            | A choice between real alternatives                                                    |
   | `docs/testing.md`            | The testing policy                                                                    |
