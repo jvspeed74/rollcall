@@ -41,7 +41,7 @@ pub enum Operation<Destination> {
 /// A request whose every input is valid, with the configuration it runs under.
 ///
 /// Only [`Request::accept`] builds one. It takes neither the clock nor the network, so no check it
-/// makes depends on them, and [`Request::perform`] calls it before passing either to an operation.
+/// makes depends on them, and [`Request::execute`] calls it before passing either to an operation.
 ///
 /// Every operation's inputs are accepted before the clock is read, and no operation checks its own.
 /// A new input is checked in `Request::accept` or by its type.
@@ -52,9 +52,9 @@ struct AcceptedRequest {
 }
 
 impl Request {
-    /// Accepts the request against `environment` and the configuration, then performs its
+    /// Accepts the request against `environment` and the configuration, then executes its
     /// operation.
-    pub fn perform(
+    pub fn execute(
         self,
         environment: &HostEnvironment,
         clock: impl Clock,

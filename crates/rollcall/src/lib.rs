@@ -76,7 +76,7 @@ pub fn run(
         Ok(cli) => cli
             .into_request()
             .map_err(InvocationError::from)
-            .and_then(|request| request.perform(environment, clock, network)),
+            .and_then(|request| request.execute(environment, clock, network)),
         Err(error)
             if matches!(
                 error.kind(),

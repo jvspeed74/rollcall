@@ -98,7 +98,7 @@ graph TB
 
     subgraph Shell["rollcall"]
         MAIN["main<br/>HostEnvironment::read"]
-        RUN["run → Request::perform<br/>Cli → Request → AcceptedRequest"]
+        RUN["run → Request::execute<br/>Cli → Request → AcceptedRequest"]
         SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
         OPS["ops<br/>evidence · reports · declarations · protection"]
         PRES["present<br/>Outcome → output and exit code"]
