@@ -6,8 +6,8 @@ use crate::error::InvocationError;
 
 /// The facts of the host that an invocation depends on, as the host reports them.
 ///
-/// Nothing here is checked. An unusable directory fails only the invocation that needs it, when it
-/// asks for that directory.
+/// Nothing here is checked when the value is built. An unusable directory fails only an invocation
+/// with a path that needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostEnvironment {
     pub working_dir: PathBuf,

@@ -40,9 +40,11 @@ pub enum Operation<Destination> {
 
 /// A request whose every input is valid, with the configuration it runs under.
 ///
-/// [`Request::accept`] is the only source of one, and it takes neither the clock nor the network.
-/// An operation that takes its inputs from here therefore cannot read the host before they are
-/// accepted, and has nothing left to check.
+/// Only [`Request::accept`] builds one. It takes neither the clock nor the network, so no check it
+/// makes depends on them, and [`Request::perform`] calls it before passing either to an operation.
+///
+/// Every operation's inputs are accepted before the clock is read, and no operation checks its own.
+/// A new input is checked in `Request::accept` or by its type.
 #[derive(Debug)]
 struct AcceptedRequest {
     operation: Operation<BackupDirectory>,
@@ -50,6 +52,8 @@ struct AcceptedRequest {
 }
 
 impl Request {
+    /// Accepts the request against `environment` and the configuration, then performs its
+    /// operation.
     pub fn perform(
         self,
         environment: &HostEnvironment,
@@ -80,8 +84,9 @@ impl Request {
 
     /// Refuses a set `TZ`, resolves the paths the caller wrote, then reads the configuration.
     ///
-    /// The order decides which failure is reported when there are several: what the caller wrote
-    /// comes before what the document says.
+    /// The order decides which failure is reported when there are several. `--destination` is
+    /// resolved before `--config`, and both before the document is read, so that what the caller
+    /// wrote is reported before what the document says.
     fn accept(self, environment: &HostEnvironment) -> Result<AcceptedRequest, InvocationError> {
         if environment.tz_set {
             return Err(InvocationError::TzSet);

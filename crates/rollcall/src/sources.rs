@@ -1,17 +1,27 @@
-#![expect(clippy::missing_errors_doc, reason = "scaffold")]
-
 use rollcall_core::time::ClockReading;
 use rollcall_detection::snapshot::Inspection;
 
 use crate::error::ClockError;
 
-/// The host clock, which one invocation reads at most once: capturing consumes the source.
+/// A source of the current instant for one invocation.
+///
+/// [`capture`](Self::capture) takes the source by value, so code that is generic over `Clock`, as
+/// [`run`](crate::run) is, reads it at most once.
 pub trait Clock {
+    /// Reads the instant, its UTC offset, and the timezone name if the host supplies one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ClockError::UnresolvableTimezone`] if the host's timezone rules cannot be
+    /// resolved, and [`ClockError::LocalDateOutOfRange`] if the local date of the instant is before
+    /// 0000-01-01.
     fn capture(self) -> Result<ClockReading, ClockError>;
 }
 
-/// The host's network adapters, which one invocation inspects at most once: inspecting consumes the
-/// source.
+/// A source of one inspection of the host's network adapters.
+///
+/// [`inspect`](Self::inspect) takes the source by value, so code that is generic over
+/// `NetworkSource`, as [`run`](crate::run) is, inspects at most once.
 pub trait NetworkSource {
     fn inspect(self) -> Inspection;
 }

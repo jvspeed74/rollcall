@@ -69,6 +69,8 @@ pub enum StatusArgument {
 }
 
 impl Cli {
+    /// Parses every date, quarter, and range, leaving the `--config` and `--destination` paths as
+    /// written.
     pub fn into_request(self) -> Result<Request, InputError> {
         Ok(Request {
             config: self.config,

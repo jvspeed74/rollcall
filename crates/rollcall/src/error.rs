@@ -19,7 +19,7 @@ pub enum ClockError {
     LocalDateOutOfRange(#[from] LocalDateOutOfRangeError),
 }
 
-/// Why a value supplied with the invocation was rejected.
+/// Why a date, a quarter, or a range supplied with the invocation was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
@@ -52,8 +52,14 @@ pub enum InvocationError {
         #[source]
         source: ConfigError,
     },
+    /// The `--destination` path does not parse or does not resolve. If the path is relative and the
+    /// working directory cannot serve as a base, the source is [`PathError::UnusableBase`], which
+    /// holds that directory and not the path.
     #[error("the path given with `--destination` is rejected")]
     DestinationPath(#[source] PathError),
+    /// The `--config` path does not parse or does not resolve to a file location, and no file has
+    /// been read. The source can name the working directory, as for
+    /// [`DestinationPath`](Self::DestinationPath).
     #[error("the path given with `--config` is rejected")]
     ConfigPath(#[source] PathError),
     /// No `--config` was given, and the directory of the executable cannot serve as a base.

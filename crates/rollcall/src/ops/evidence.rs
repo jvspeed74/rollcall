@@ -12,6 +12,12 @@ use crate::Report;
 use crate::error::{ClockError, InvocationError};
 use crate::sources::{Clock, NetworkSource};
 
+/// Reads the host once and reports how `profile` classifies what it found.
+///
+/// # Errors
+///
+/// Returns [`InvocationError::Clock`] if the clock cannot be read, and then leaves the network
+/// unread. Returns [`InvocationError::DiagnoseInspectionFailed`] if the inspection fails.
 pub(crate) fn diagnose(
     clock: impl Clock,
     network: impl NetworkSource,
@@ -28,9 +34,8 @@ pub(crate) fn diagnose(
 
 /// Captures the instant, then inspects the network once.
 ///
-/// This is the one reading that diagnose and sample both start from. The instant comes first, so
-/// that unresolvable timezone rules fail before the network is read. A failed inspection is returned
-/// as a value, because diagnose reports it and sample stores it.
+/// The instant comes first, so that a clock that cannot be read fails before the network is read. A
+/// failed inspection is returned as a value, because diagnose reports it and sample stores it.
 fn read_host(
     clock: impl Clock,
     network: impl NetworkSource,

@@ -145,7 +145,8 @@ pub struct BackupDirectory(AbsolutePath);
 /// [`RepeatedPercent`](Self::RepeatedPercent). Resolving one reports
 /// [`NoProfileDirectory`](Self::NoProfileDirectory), [`UncStore`](Self::UncStore) (store directory
 /// only), or [`NoFileName`](Self::NoFileName) (configuration document only). Checking a host
-/// directory reports [`UnusableBase`](Self::UnusableBase).
+/// directory reports [`UnusableBase`](Self::UnusableBase), which resolving a relative command-line
+/// path also returns when it is given that failed check as its working directory.
 ///
 /// A `String` in a variant is the text as written, except in [`UncStore`](Self::UncStore).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -288,7 +289,8 @@ impl WrittenPath {
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if the text begins with a profile reference and
-    /// `profile_dir` is `None`, and the error in `relative_base` if the text is relative.
+    /// `profile_dir` is `None`. If the text is relative and `relative_base` is `Err`, returns that
+    /// error.
     fn resolve_against(
         &self,
         relative_base: Result<AbsolutePath, PathError>,
@@ -508,14 +510,15 @@ impl ConfigDocument {
     /// `working_dir`.
     ///
     /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
-    /// one uses neither directory. `working_dir` is a `Result` so that an unusable working directory
-    /// fails only the text that needs it.
+    /// one uses neither directory. Pass the result of [`WorkingDirectory::new`] as `working_dir`
+    /// without unwrapping it: its error is returned only for a relative `text`.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`, [`PathError::NoFileName`] if `text` names only a drive or share
-    /// root or ends in a separator, and the error in `working_dir` if `text` is relative.
+    /// `profile_dir` is `None`, and [`PathError::NoFileName`] if `text` names only a drive or share
+    /// root or ends in a separator. If `text` is relative and `working_dir` is `Err`, returns that
+    /// error.
     pub fn resolve(
         text: &ArgumentPath,
         working_dir: Result<WorkingDirectory, PathError>,
@@ -611,14 +614,17 @@ impl BackupDirectory {
     /// Resolves a backup destination given on the command line; a relative `text` joins
     /// `working_dir`.
     ///
-    /// A `text` that begins with a profile reference joins `profile_dir` instead. Unlike the store
-    /// directory, a backup destination may be a UNC path. `working_dir` is a `Result` so that an
-    /// unusable working directory fails only the text that needs it.
+    /// A `text` that begins with a profile reference joins `profile_dir` instead, and an absolute
+    /// one uses neither directory. Pass the result of [`WorkingDirectory::new`] as `working_dir`
+    /// without unwrapping it: its error is returned only for a relative `text`.
+    ///
+    /// Unlike the store directory, a backup destination may be a UNC path.
     ///
     /// # Errors
     ///
     /// Returns [`PathError::NoProfileDirectory`] if `text` begins with a profile reference and
-    /// `profile_dir` is `None`, and the error in `working_dir` if `text` is relative.
+    /// `profile_dir` is `None`. If `text` is relative and `working_dir` is `Err`, returns that
+    /// error.
     pub fn resolve_destination(
         text: &ArgumentPath,
         working_dir: Result<WorkingDirectory, PathError>,
