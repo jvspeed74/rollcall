@@ -37,6 +37,9 @@ pub enum InvocationError {
     ExecutableDirectory(#[source] io::Error),
     #[error(transparent)]
     Usage(#[from] clap::Error),
+    // FIXME: `rollcall_config::paths::ConfigDocument` is the location of a document, and this
+    // variant is the failure to read one. Rename the variant to `UnreadableConfigDocument`, and
+    // delete this comment.
     #[error("cannot read the configuration document {}", path.display())]
     ConfigDocument {
         path: PathBuf,

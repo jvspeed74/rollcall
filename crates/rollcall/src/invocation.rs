@@ -15,6 +15,8 @@ use crate::sources::{Clock, NetworkSource};
 #[derive(Debug)]
 pub struct Request {
     /// The configuration document as the caller wrote it, or `None` for the default one.
+    // FIXME: The name says configuration, but the value is the path of its document. Rename the
+    // field to `config_path`, and delete this comment.
     pub config: Option<String>,
     pub operation: Operation<String>,
 }

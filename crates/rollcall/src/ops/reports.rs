@@ -7,6 +7,8 @@ use rollcall_persistence::Store;
 use crate::Report;
 use crate::error::InvocationError;
 
+// FIXME: `requested` and `today` are both `CalendarDate`, so a call that swaps them compiles. Take
+// the requested quarter as a `Quarter`, and delete this comment.
 pub(crate) fn quarter_summary(
     store: &mut Store,
     requested: CalendarDate,

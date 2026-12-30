@@ -14,6 +14,8 @@ use crate::error::InvocationError;
 pub struct HostEnvironment {
     pub working_dir: PathBuf,
     pub profile_dir: Option<PathBuf>,
+    // FIXME: `executable_directory` and `ExecutableDirectory` spell the word out. Rename the field
+    // to `executable_dir`, and delete this comment.
     pub exe_dir: PathBuf,
     /// Whether the environment sets `TZ`, even to an empty value.
     pub tz_set: bool,
