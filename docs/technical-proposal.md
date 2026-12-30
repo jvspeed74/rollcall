@@ -333,35 +333,37 @@ that performs it is the **backup operation**.
 
 ### 2.7 Components and settings
 
-**Core.** The component that holds the vocabulary that every other component shares: the date, the captured instant
-with its offset, the date range, and the quarter, together with the determination of the local date. It holds no rule
-by which Rollcall reaches an attendance, detection, or backup conclusion.
+**Component.** A group of related responsibilities behind one interface, which hides one design decision from every
+other component. A component is a division of responsibility; it does not state how the code is divided.
 
-**Detection.** The component that holds the snapshot, the detection profile, the matching rules and their versions,
-classification, and the observation.
+**Pure.** A rule or a component is pure when it performs no input or output, never reads the clock, and receives every
+input as a value.
 
-**Declarations.** The component that holds the declarations: manual overrides and holidays.
+**Timekeeping.** The component that captures the instant and determines its offset and its local date.
 
-**Attendance.** The component that holds the quarterly quota and the daily threshold, daily qualification,
-effective attendance, the record of a range of dates, and timestamp regressions.
+**Network inspection.** The component that performs inspections and translates the operating system's report into a
+snapshot or an inspection failure.
 
-**Configuration rules.** The component that parses and validates the configuration document, resolves its
-directories, and resolves the paths supplied with an invocation.
+**Detection.** The component that applies the matching rules, in every version, and reaches the verdict of each
+inspection.
 
-**Backup rules.** The component that holds the rules for backup sequence numbers and for the names of backup artifacts.
+**Attendance.** The component that determines the effective attendance of every date and the progress toward the
+quarterly quota.
 
-**Report assembly.** The component that assembles the result of every operation from values supplied by the other
-components.
+**Path resolution.** The component that determines the location named by a path that the user or the caller has written.
+
+**Configuration rules.** The component that reads the configuration document and reports every violation in it.
 
 **Persistence.** The component that owns the store and backups.
 
-**Network inspection.** The component that performs inspections and translates the operating system's report into
-suffix candidates.
+**Orchestration.** The component that performs each operation by ordering the work of the other components.
 
-**Invocation shell.** The component that receives the caller's request, reads the configuration and the clock, and
-orders the work of an invocation.
+**Command interface.** The component that receives the caller's request and presents its outcome.
 
-[Section 12](#12-logical-architecture) states the responsibilities and dependencies of the ten components in full.
+**Composition root.** The part of Rollcall that begins every invocation, passes to the components the facts of its
+environment as values, and connects the components to one another. It reaches no conclusion and is not a component.
+
+[Section 12](#12-logical-architecture) states the responsibilities and dependencies of the nine components in full.
 
 **Reporting policy.** The quarterly quota and the daily threshold.
 
@@ -409,8 +411,8 @@ orders the work of an invocation.
 5. **Refusal over guessing.** Rollcall never substitutes a default for something it cannot determine: unresolvable
    timezone rules, an inaccessible store, or an invalid stored value causes a reported failure, not a silent fallback.
 6. **Contained operating-system dependence.** Operating-system-specific network code is confined to one component, and
-   every other dependence on the operating system is confined to the component that owns the affected resource. The
-   rules that reach conclusions contain no operating-system-specific code.
+   every other dependence on the operating system is confined to the component that owns the affected resource or to the
+   composition root. The rules that reach conclusions contain no operating-system-specific code.
 
 ### 3.4 Success criteria
 
@@ -524,11 +526,11 @@ companion files during a read.
 ### 6.1 From the host to suffix candidates
 
 An inspection reads every active adapter and, for each, the DNS suffixes that the operating system associates with it.
-The operating system reports these in its own form; the network inspection component ([Section 12.1](#121-components)) translates that
-report into suffix candidates. The translation assigns each value its suffix source, preserves the order in which the
-operating system reports adapters and values, and reports every value, including empty and repeated values. It applies
-no judgment about which values matter: every rule that can affect a verdict belongs to classification. [Section 13.1](#131-network-sources-and-their-translation)
-records the translation.
+The operating system reports these in its own form; Network inspection ([Section 12.1](#121-components)) translates that report into suffix
+candidates. The translation assigns each value its suffix source, preserves the order in which the operating system
+reports adapters and values, and reports every value, including empty and repeated values. It applies no judgment about
+which values matter: every rule that can affect a verdict belongs to classification. [Section 13.1](#131-network-sources-and-their-translation) records the
+translation.
 
 ### 6.2 Classification and admission
 
@@ -664,9 +666,8 @@ relative to the observations of the later date is not reported.
 
 An invocation that needs the clock captures one instant and uses it throughout. The timezone rules determine the offset
 of that instant. An observation records the captured instant and its offset, and its local date is determined by them;
-one rule in Core defines that determination. Because the timezone rules are built into Rollcall, the offset
-can differ from the time that the host displays when the host has received a rule change that the Rollcall build
-predates.
+one rule in Timekeeping defines that determination. Because the timezone rules are built into Rollcall, the offset can
+differ from the time that the host displays when the host has received a rule change that the Rollcall build predates.
 
 Rollcall works with dates from 0000-01-01 through 9999-12-31. A date outside that range is invalid input, and an
 invocation that captures an instant whose local date lies outside it fails.
@@ -928,101 +929,91 @@ A backup invocation may supply its own destination directory, which applies to t
 
 ### 12.1 Components
 
-Rollcall consists of ten components. Seven of them are **pure**: Core, Detection, Declarations, Attendance,
-Configuration rules, Backup rules, and Report assembly each perform no input or output, never read the clock, and
-receive every input as a value.
+Rollcall consists of nine components. Three of them are pure: Detection, Attendance, and Path resolution.
 
-| Component               | Responsibility | Restriction |
-|-------------------------|----------------|-------------|
-| **Core**                | The vocabulary of civil time that every other component shares: the date, the captured instant with its offset, the date range, and the quarter; the determination of the local date. | Pure. Depends on no other component. |
-| **Detection**           | The snapshot and the inspection failure; the detection profile; the matching rules and their versions; classification; and the observation. | Pure. |
-| **Declarations**        | Manual overrides and their reasons, the bounds of a listing of manual overrides, and the holiday status of a date. | Pure. Cannot refer to an observation or a verdict. |
-| **Attendance**          | The reporting policy; daily qualification; effective attendance; the record of a range of dates; and timestamp regressions. | Pure. |
-| **Configuration rules** | Validation of the configuration document and of each setting in it, and the resolution of directories and of the paths supplied with an invocation. | Pure. The only component that reads TOML. |
-| **Backup rules**        | The rules for numbering backup artifacts and for naming them. | Pure. Holds no step of the backup procedure. |
-| **Report assembly**     | The result of every operation, including the quarter summary, the daily history, and the comparison of a quota with the office days of a quarter. | Pure. |
-| **Persistence**         | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, durable reservation, exclusive creation, and copying. | The only component that uses the database engine. |
-| **Network inspection**  | The reader for Windows 11, and the translation from its report to suffix candidates. | The only component that contains operating-system-specific network code, and the only component whose own code may use low-level operating-system interfaces that bypass the memory-safety checks of the implementation language ([Section 12.4](#124-technology-choices)). |
-| **Invocation shell**    | The command-line interface; locating and reading the configuration document and supplying it to Configuration rules for validation; reading the clock, the user's working and profile directories, and the directory of the running executable; ordering the stages of [Section 10.2](#102-order-of-work); and presenting results and failures. | Contains no attendance or detection rule. |
+| Component               | Hidden decision                                                   | Responsibility                                                                                                                                                                                                                                                                                                                                                                              | Restriction                                                                                                                                                                                                                                        |
+|-------------------------|-------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Timekeeping**         | How an instant acquires an offset and a local date.               | The captured instant, its offset, and its timezone name; the determination of the local date; and the refusal of timezone rules that cannot be resolved, of a local date outside the range of [Section 8](#8-time-model), and of an environment that sets the `TZ` variable.                                                                                                                                 | The only component that reads the host clock.                                                                                                                                                                                                      |
+| **Network inspection**  | How the host reports its network configuration.                   | The reader for Windows 11, and the translation from its report to a snapshot or an inspection failure.                                                                                                                                                                                                                                                                                      | The only part of Rollcall that contains operating-system-specific network code, and the only part whose own code may use low-level operating-system interfaces that bypass the memory-safety checks of the implementation language ([Section 12.4](#124-technology-choices)). |
+| **Detection**           | What counts as evidence of the office.                            | The validity of office patterns and of the admission policy; the matching rules and their versions; classification; the verdict and its provenance; the account that the diagnose operation gives of each adapter and suffix candidate; and the content of an observation.                                                                                                                  | Pure.                                                                                                                                                                                                                                              |
+| **Attendance**          | How observations and declarations determine the status of a date. | The validity of the reporting policy; the content of a declaration; office and total counts; daily qualification; effective attendance; the assessment of a quarter and of a range of dates; and timestamp regressions.                                                                                                                                                                     | Pure. Its declarations refer to no observation and to no verdict.                                                                                                                                                                                  |
+| **Path resolution**     | What a written path means.                                        | The accepted forms of a path; the directory against which each path resolves; and the refusal of a network path as the store directory.                                                                                                                                                                                                                                                     | Pure.                                                                                                                                                                                                                                              |
+| **Configuration rules** | How the user writes settings down.                                | Locating and reading the configuration document; the settings that it may contain and their defaults; and the report of a missing document and of every violation in the document.                                                                                                                                                                                                          | The only component that reads the configuration document.                                                                                                                                                                                          |
+| **Persistence**         | How records are kept and copied.                                  | The store and backups: creation, identity and structure validation, the switch into live mode, atomic changes, consistent reads, the assignment of observation numbers, durable reservation, the numbering and naming of backup artifacts, exclusive creation, copying, the integrity check, and removal after a failed copy.                                                               | The only component that uses the database engine.                                                                                                                                                                                                  |
+| **Orchestration**       | Which work each operation requires, and in what order.            | The order of the stages of [Section 10.2](#102-order-of-work), including when Timekeeping applies each of its refusals; the choice of the resources that each operation accesses ([Section 5.5](#55-resource-access-by-operation)); the quarter or the backup destination of a request that names none; the choice of the failure to report when more than one occurs; and the gathering of each result from the components that determine its parts. | Contains no attendance or detection rule.                                                                                                                                                                                                          |
+| **Command interface**   | How a caller states a request and receives its outcome.           | The command-line syntax; the rejection of an input that names no valid date, quarter, range, or attendance status; and the presentation of results and failures.                                                                                                                                                                                                                            | Contains no attendance or detection rule.                                                                                                                                                                                                          |
+
+The composition root is the one part of Rollcall that belongs to no component. It determines whether the environment
+sets the `TZ` variable, and it reads the working directory of the invocation, the user's profile directory, and the
+directory of the running executable.
 
 ### 12.2 Dependencies
 
+A component depends on another when it requests the other's work or applies the other's rules. The use of a term defined
+in [Section 2](#2-terminology) is not a dependency, and neither is the receipt of a value that another component produced.
+
 ```mermaid
 flowchart TD
-    shell["Invocation shell"]
-    persistence["Persistence"]
-    network["Network inspection"]
-    report["Report assembly"]
+    command["Command interface"]
+    orchestration["Orchestration"]
     config["Configuration rules"]
-    attendance["Attendance"]
+    persistence["Persistence"]
+    paths["Path resolution"]
     detection["Detection"]
-    declarations["Declarations"]
-    backup["Backup rules"]
-    core["Core"]
-    shell --> persistence
-    shell --> network
-    shell --> report
-    shell --> config
-    shell --> attendance
-    shell --> detection
-    shell --> declarations
-    shell --> core
-    persistence --> config
-    persistence --> attendance
-    persistence --> detection
-    persistence --> declarations
-    persistence --> backup
-    persistence --> core
-    report --> attendance
-    report --> detection
-    report --> declarations
-    report --> backup
-    report --> core
-    config --> attendance
+    attendance["Attendance"]
+    time["Timekeeping"]
+    network["Network inspection"]
+    command --> orchestration
+    orchestration --> config
+    orchestration --> persistence
+    orchestration --> paths
+    orchestration --> detection
+    orchestration --> attendance
+    orchestration --> time
+    orchestration --> network
+    config --> paths
     config --> detection
-    attendance --> detection
-    attendance --> declarations
-    attendance --> core
-    network --> detection
-    detection --> core
-    declarations --> core
-    backup --> core
+    config --> attendance
+    persistence --> detection
+    persistence --> attendance
+    persistence --> time
 ```
 
 Each arrow points from a component to a component it depends on.
 
-- **Core** depends on no other component.
-- **Detection, Declarations, and Backup rules** depend only on Core.
-- **Attendance** depends on Core, Detection, and Declarations.
-- **Configuration rules** depend on Detection and Attendance.
-- **Report assembly** depends on Core, Detection, Declarations, Attendance, and Backup rules.
-- **Network inspection** depends only on Detection.
-- **Persistence** depends on Core, Detection, Declarations, Attendance, Configuration rules, and Backup rules.
-- **The invocation shell** depends on every component except Backup rules.
+Timekeeping, Network inspection, Detection, Attendance, and Path resolution depend on no other component. Configuration
+rules depend on Detection, Attendance, and Path resolution, each of which judges the settings whose meaning it owns.
+Persistence depends on Detection, Attendance, and Timekeeping, whose rules it applies when it validates a stored value.
+Orchestration depends on every component except the Command interface, and only the Command interface depends on
+Orchestration. Neither Persistence nor Network inspection depends on the other.
 
-Only the invocation shell depends on Persistence, Network inspection, or Report assembly. Neither Persistence nor
-Network inspection depends on the other. Each component is built as a separate unit, so every dependency between
-components must be declared, an undeclared dependency fails the build, and a declared dependency that violates these
-rules is visible in review.
+The division of the code into separately built units, and the dependencies between those units, are deferred to detailed
+design ([Section 19](#19-deferred-to-detailed-design)).
 
 ### 12.3 Rationale
 
-The items below give the reasons for the restrictions in [Section 12.1](#121-components). The method and principles that
-divide Rollcall into these components, and the alternatives rejected, are in [Architecture](architecture.md).
+Each component hides a design decision that is difficult or likely to change, so that a change to the decision changes
+one component. The items below give the reasons for the boundaries and the restrictions of [Section 12.1](#121-components) that do not
+follow from the hidden decision alone.
 
-1. Every rule that produces a conclusion lives in a pure component, so none contains operating-system-specific code and
-   each can be tested on any development computer without a network or a database. The one exception is the resolution
-   of directories, which accepts only Windows paths: a test that resolves a real directory of the computer it runs on
-   passes only on Windows.
-2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it
-   can be tested on any development computer; only the reader that calls the operating system requires Windows 11.
-3. Confining the database engine to the persistence component keeps its internal mechanisms, including any concurrent
-   work within the database library, invisible to the rest of the system.
-4. Confining low-level operating-system interfaces to the network inspection component keeps the code written for the
-   other nine components free of operations that bypass memory-safety checks.
+1. Detection and Attendance are pure and contain no operating-system-specific code, so every rule that reaches a verdict
+   or an attendance status can be tested on any development computer without a network or a database. Path resolution is
+   also pure, but it accepts only Windows paths: a test that resolves a real directory of the computer it runs on passes
+   only on Windows.
+2. The translation from the operating system's report to suffix candidates does not need to run on Windows 11, so it can
+   be tested on any development computer; only the reader that calls the operating system requires Windows 11.
+3. Confining the database engine to Persistence keeps its internal mechanisms, including any concurrent work within the
+   database library, invisible to the rest of the system. Backups belong to the same component because the reservation,
+   the copy, and the integrity check of [Section 9.4](#94-backup-guarantees) all rely on the engine.
+4. Confining low-level operating-system interfaces to Network inspection keeps the code written for the other eight
+   components free of operations that bypass memory-safety checks.
 5. Within an invocation, work is sequential. Persistence completes each request before returning, so no other component
-   runs or waits on concurrent work. The invocation shell obtains the clock reading and the snapshot through replaceable
-   sources, so every operation can be exercised with controlled time and controlled network readings.
+   runs or waits on concurrent work. The composition root supplies the sources from which Timekeeping and Network
+   inspection read the host, so every operation can be exercised with controlled time and controlled network readings.
+6. Path resolution is separate from Configuration rules because the rules of [Section 11.2](#112-rules) for paths apply equally to a
+   path that the caller supplies with an invocation.
+7. Timekeeping judges whether the timezone rules can be trusted, because it alone determines an offset from them.
+   Orchestration decides when that judgment is made, because only Orchestration knows what must not happen before it.
 
 ### 12.4 Technology choices
 
@@ -1073,7 +1064,7 @@ in both runs on every value except assigned suffixes, addresses, and adapter num
 | A-2 | The adapter enumeration's suffix list holds search domains associated with the adapter, such as a list delivered by the network's address-assignment service.                                                                            | The translation drops the list or assigns it another source; search domains delivered that way may be absent from snapshots. |
 | A-3 | Virtual private network software can install the office domain on its tunnel adapter, as its connection-specific suffix or as one of its search candidates.                                                                              | The admission-policy discussion of [Section 6.2](#62-classification-and-admission) overstates the risk it addresses.                                             |
 | A-4 | On x64 processors, Windows 11 reports the values described in [Section 13.1](#131-network-sources-and-their-translation) as they were observed for x64 code under emulation on ARM64 Windows 11 and natively on x64 Windows Server 2025.                                               | The translation for x64 hosts changes; no other component changes.                                                           |
-| A-5 | The user's profile directory is given by the user-profile setting in every session that starts Rollcall, including sessions started by the scheduling facility. It was observed only in the session of a continuous-integration service. | Only the source of the profile directory changes, in the invocation shell; the resolution rule is unchanged.                 |
+| A-5 | The user's profile directory is given by the user-profile setting in every session that starts Rollcall, including sessions started by the scheduling facility. It was observed only in the session of a continuous-integration service. | Only the source of the profile directory changes, in the composition root; the resolution rule is unchanged.                |
 | A-6 | On Windows 11, a flush reaches the storage device.                                                                                                                                                                                       | The durability of [Section 9.3](#93-durability), including the durable reservation of backup sequence numbers, does not hold.                  |
 | A-7 | Exclusive creation of a file at a path that does not exist is honored on every file system that holds a backup destination. It was observed only on local NTFS volumes ([Section 13.3](#133-storage-facts)).                                                   | Backup step 2 cannot guarantee that an existing file is never overwritten.                                                   |
 | A-8 | Windows 11 provides a facility that can start a program at intervals chosen by the user.                                                                                                                                                 | The user needs a separately installed scheduler.                                                                             |
@@ -1193,14 +1184,15 @@ figures are estimates; neither has been measured.
 
 This proposal does not settle the following matters. Each has one owner:
 
-| Matter                                                                    | Owner                                                                        |
-|---------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| The representation of records in the store, and the store's structure     | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs` |
-| The bounded waiting time for store access                                 | [Persistence](components/persistence.md#4-concurrency--timeout-budgeting)          |
-| The internal structure of each component and the interfaces between them  | The code; the reasons are in [`components/`](components/)                    |
-| The command-line syntax and the defaults of operation inputs              | `crates/rollcall/src/cli.rs`; [Invocation shell](components/shell.md)        |
-| The classification of failures                                            | `StoreError`, `BackupError`, and `InvocationError` in the code               |
-| The presentation of failures, the format of results, and the exit statuses | Undecided; [Invocation shell](components/shell.md) owns the reasons once they are decided |
-| The delivery plan                                                         | Kept outside the repository                                                  |
-| The selection of libraries, and the form of distribution                  | [`decisions/`](decisions/)                                                   |
-| The testing strategy                                                      | [Testing](testing.md)                                                        |
+| Matter                                                                                  | Owner                                                                   |
+|-----------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`                |
+| The bounded waiting time for store access                                               | [Persistence](components/persistence.md#4-concurrency--timeout-budgeting)                                                             |
+| The internal structure of each component and the interfaces between them                | The code; the reasons are in [`components/`](components/)                              |
+| The division of the code into separately built units, and the dependencies between them | [Architecture](architecture.md); `crates/rollcall/tests/architecture.rs`                   |
+| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`; [`components/shell.md`](components/shell.md)                     |
+| The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code          |
+| The presentation of failures, the format of results, and the exit statuses              | Undecided; [`components/shell.md`](components/shell.md) owns the reasons once they are decided |
+| The delivery plan                                                                       | Kept outside the repository                                             |
+| The selection of libraries, and the form of distribution                                | [`decisions/`](decisions/)                                                            |
+| The testing strategy                                                                    | [Testing](testing.md)                                                                 |
