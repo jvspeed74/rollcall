@@ -46,7 +46,10 @@ impl Quarter {
     ///
     /// Returns [`YearOutOfRangeError`] if `year` is not from 0 to 9999.
     pub fn new(year: i16, number: QuarterNumber) -> Result<Self, YearOutOfRangeError> {
-        todo!()
+        if !(0..=9999).contains(&year) {
+            return Err(YearOutOfRangeError(year));
+        }
+        Ok(Self { year, number })
     }
 
     #[must_use]
@@ -97,7 +100,22 @@ impl FromStr for Quarter {
     type Err = ParseQuarterError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        todo!()
+        text.strip_prefix('Q')
+            .and_then(|rest| rest.split_once("::"))
+            .and_then(|(number, year)| {
+                let number = match number {
+                    "1" => QuarterNumber::First,
+                    "2" => QuarterNumber::Second,
+                    "3" => QuarterNumber::Third,
+                    "4" => QuarterNumber::Fourth,
+                    _ => return None,
+                };
+                // Integer parsing alone would also accept `+202` and `26`.
+                let is_four_digits = year.len() == 4 && year.bytes().all(|b| b.is_ascii_digit());
+                let year = year.parse().ok().filter(|_| is_four_digits)?;
+                Self::new(year, number).ok()
+            })
+            .ok_or_else(|| ParseQuarterError(text.to_owned()))
     }
 }
 
@@ -119,7 +137,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn new_accepts_only_years_0000_to_9999() {
         for year in [0, 2026, 9999] {
             assert!(Quarter::new(year, First).is_ok(), "year {year}");
@@ -134,7 +151,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn from_str_accepts_the_number_and_a_four_digit_year() {
         for (text, expected) in [
             ("Q3::2026", quarter(2026, Third)),
@@ -147,7 +163,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn from_str_rejects_every_other_form() {
         for text in [
             "",

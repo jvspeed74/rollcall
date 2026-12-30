@@ -74,7 +74,7 @@ impl OverrideReason {
 impl ManualOverride {
     #[must_use]
     pub fn new(status: DeclaredStatus, reason: Option<OverrideReason>) -> Self {
-        todo!()
+        Self { status, reason }
     }
 
     #[must_use]
@@ -98,7 +98,12 @@ impl OverrideBounds {
         lower: Option<CalendarDate>,
         upper: Option<CalendarDate>,
     ) -> Result<Self, InvertedBoundsError> {
-        todo!()
+        if let (Some(lower), Some(upper)) = (lower, upper)
+            && upper < lower
+        {
+            return Err(InvertedBoundsError { lower, upper });
+        }
+        Ok(Self { lower, upper })
     }
 
     #[must_use]
@@ -140,7 +145,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn override_bounds_rejects_inverted() {
         assert!(OverrideBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
         assert!(OverrideBounds::new(Some(day(2026, 12, 11)), None).is_ok());
