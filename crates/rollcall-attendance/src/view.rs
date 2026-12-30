@@ -15,6 +15,13 @@ pub struct RecordView {
 }
 
 impl RecordView {
+    /// Creates a view of the records of the dates in `range`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a header's [local date](ObservationHeader::local_date), the date of an override,
+    /// or a holiday lies outside `range`, or if two headers have the same observation number. Only
+    /// a defect in Rollcall can produce such records.
     #[must_use]
     pub fn new(
         range: DateRange,

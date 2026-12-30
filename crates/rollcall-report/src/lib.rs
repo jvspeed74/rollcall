@@ -292,6 +292,16 @@ pub struct SampleReport {
 }
 
 impl SampleReport {
+    /// Builds the report of the sample that produced `observation`.
+    ///
+    /// `counts` must tally the observations of the local date of `observation`, with `observation`
+    /// among them. Any other counts are a defect in Rollcall.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `counts` is for another date, or counts no observation with the same verdict as
+    /// `observation`. Because `counts` holds only totals, no other omission of `observation` can be
+    /// detected.
     #[must_use]
     pub fn assemble(
         observation: &NewObservation,
