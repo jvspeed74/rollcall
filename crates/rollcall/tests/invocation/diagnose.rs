@@ -1,9 +1,11 @@
 use std::ffi::OsString;
 use std::fs;
 use std::net::Ipv4Addr;
+use std::path::Path;
 
 use jiff::tz::offset;
 use rollcall::{ClockError, InvocationError, Outcome, Report};
+use rollcall_config::paths::UnusableBaseError;
 use rollcall_core::time::{ClockReading, OffsetTimestamp};
 use rollcall_detection::classify::OfficeDetectionVerdict;
 use rollcall_detection::profile::{AdapterExclusion, ExclusionText, OfficePattern};
@@ -217,4 +219,30 @@ fn default_config_is_beside_executable() {
     let outcome = harness.run_args(&["rollcall", "diagnose"].map(Into::into));
 
     diagnosed(&outcome);
+}
+
+#[test]
+#[cfg_attr(not(windows), ignore = "directory resolution passes only on Windows")]
+fn unusable_directory_fails_only_a_run_that_needs_it() {
+    // An absolute `--config` needs neither directory.
+    let mut harness = harness(empty_snapshot());
+    harness.environment.working_dir = "work".into();
+    harness.environment.exe_dir = "exe".into();
+    diagnosed(&harness.run(&["diagnose"]));
+
+    // The default document needs only the directory of the executable.
+    let mut harness = self::harness(empty_snapshot());
+    harness.environment.working_dir = "work".into();
+    fs::write(harness.path("exe/rollcall.toml"), config_toml(13)).expect("the document is written");
+    diagnosed(&harness.run_args(&["rollcall", "diagnose"].map(Into::into)));
+
+    let mut harness = Harness::new();
+    harness.environment.exe_dir = "exe".into();
+    let outcome = harness.run_args(&["rollcall", "diagnose"].map(Into::into));
+    let Err(InvocationError::DefaultConfigPath(UnusableBaseError(directory))) = &outcome.result
+    else {
+        panic!("expected an unusable executable directory: {outcome:?}");
+    };
+    assert_eq!(directory, Path::new("exe"));
+    harness.assert_untouched();
 }
