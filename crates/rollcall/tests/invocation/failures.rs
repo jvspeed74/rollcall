@@ -1,3 +1,5 @@
+use std::ffi::OsString;
+
 use rollcall::{InvocationError, Report};
 use rollcall_config::paths::PathError;
 
@@ -113,14 +115,33 @@ fn rejected_destination_is_reported_before_a_rejected_config_path() {
 }
 
 #[test]
-fn tz_set_is_reported_before_an_unusable_config_path() {
+fn tz_set_is_reported_before_a_rejected_path() {
+    for args in [
+        &["rollcall", "--config", "C:data", "diagnose"][..],
+        &["rollcall", "backup", "--destination", "C:data"],
+    ] {
+        let mut harness = Harness::new();
+        harness.environment.tz_set = true;
+        let args: Vec<OsString> = args.iter().map(OsString::from).collect();
+        let outcome = harness.run_args(&args);
+        assert!(
+            matches!(outcome.result, Err(InvocationError::TzSet)),
+            "{args:?}: {outcome:?}"
+        );
+        harness.assert_untouched();
+    }
+}
+
+#[test]
+fn rejected_date_is_reported_before_tz_set() {
     let mut harness = Harness::new();
     harness.environment.tz_set = true;
-    let outcome = harness.run_args(&["rollcall", "--config", "C:data", "diagnose"].map(Into::into));
-    assert!(
-        matches!(outcome.result, Err(InvocationError::TzSet)),
-        "{outcome:?}"
-    );
+    let outcome = harness.run(&["holiday", "add", "2026-13-01"]);
+    let Err(InvocationError::Input(error)) = &outcome.result else {
+        panic!("expected a rejected date: {outcome:?}");
+    };
+    assert!(error.to_string().contains("2026-13-01"), "{error}");
+    harness.assert_untouched();
 }
 
 #[test]
