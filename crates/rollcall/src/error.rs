@@ -5,7 +5,6 @@ use rollcall_config::ConfigError;
 use rollcall_config::paths::{PathError, UnusableBaseError};
 use rollcall_core::calendar::{InvertedRangeError, ParseDateError, ParseQuarterError};
 use rollcall_core::time::LocalDateOutOfRangeError;
-use rollcall_declarations::InvertedBoundsError;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
@@ -28,8 +27,6 @@ pub enum InputError {
     ParseQuarter(#[from] ParseQuarterError),
     #[error(transparent)]
     InvertedRange(#[from] InvertedRangeError),
-    #[error(transparent)]
-    InvertedBounds(#[from] InvertedBoundsError),
 }
 
 #[derive(Debug, thiserror::Error)]
