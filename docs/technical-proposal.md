@@ -847,11 +847,12 @@ When several failures of the first stage apply, the invocation reports the first
 
 1. a command line that is not valid, or that names no valid date, quarter, range, or attendance status;
 2. an environment that sets the `TZ` variable;
-3. a path supplied with the invocation, for the configuration document or the backup destination, that is rejected;
-4. a configuration document that cannot be located or read, or that is invalid.
+3. a path supplied with the invocation for the backup destination that is rejected;
+4. a path supplied with the invocation for the configuration document that is rejected;
+5. a configuration document that cannot be located or read, or that is invalid.
 
 What the caller supplied with the invocation is therefore reported before what the document says, whichever component
-rejects it.
+rejects it. A failure that rejects a supplied path states which of the two paths it is.
 
 ### 10.3 Interruption
 

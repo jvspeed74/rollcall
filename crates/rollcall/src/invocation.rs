@@ -87,20 +87,26 @@ impl Request {
             return Err(InvocationError::TzSet);
         }
         let profile_dir = environment.profile_directory();
-        let operation = self.operation.try_map_destination(|text| {
-            BackupDirectory::resolve_destination(
-                &text.parse()?,
-                environment.working_directory(),
-                profile_dir.as_ref(),
-            )
-        })?;
+        let working_dir = environment.working_directory();
+        let operation = self
+            .operation
+            .try_map_destination(|text| {
+                BackupDirectory::resolve_destination(
+                    &text.parse()?,
+                    working_dir.clone(),
+                    profile_dir.as_ref(),
+                )
+            })
+            .map_err(InvocationError::DestinationPath)?;
         let document = match self.config {
-            Some(text) => ConfigDocument::resolve(
-                &text.parse()?,
-                environment.working_directory(),
-                profile_dir.as_ref(),
-            )?,
-            None => ConfigDocument::beside_executable(&environment.executable_directory()?),
+            Some(text) => text
+                .parse()
+                .and_then(|path| ConfigDocument::resolve(&path, working_dir, profile_dir.as_ref()))
+                .map_err(InvocationError::ConfigPath)?,
+            None => environment
+                .executable_directory()
+                .map(|directory| ConfigDocument::beside_executable(&directory))
+                .map_err(InvocationError::DefaultConfigPath)?,
         };
         let configuration = read_configuration(&document, profile_dir.as_ref())?;
         Ok(AcceptedRequest {

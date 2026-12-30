@@ -52,8 +52,13 @@ pub enum InvocationError {
         #[source]
         source: ConfigError,
     },
-    #[error(transparent)]
-    Path(#[from] PathError),
+    #[error("the path given with `--destination` is rejected")]
+    DestinationPath(#[source] PathError),
+    #[error("the path given with `--config` is rejected")]
+    ConfigPath(#[source] PathError),
+    /// No `--config` was given, and the directory of the executable cannot serve as a base.
+    #[error("cannot locate the default configuration document")]
+    DefaultConfigPath(#[source] PathError),
     #[error(transparent)]
     Input(#[from] InputError),
     #[error(transparent)]

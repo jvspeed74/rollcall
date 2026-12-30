@@ -1,4 +1,5 @@
 use rollcall::{InvocationError, Report};
+use rollcall_config::paths::PathError;
 
 use crate::harness::{Harness, INVALID_INPUTS, OPERATIONS, config_toml};
 
@@ -29,7 +30,7 @@ fn invalid_input_is_reported_before_an_invalid_configuration() {
                 outcome.result,
                 Err(InvocationError::Usage(_)
                     | InvocationError::Input(_)
-                    | InvocationError::Path(_))
+                    | InvocationError::DestinationPath(_))
             ),
             "{operation:?}: {outcome:?}"
         );
@@ -72,9 +73,42 @@ fn backup_destination_needing_a_profile_directory_fails_in_stage_1() {
     harness.environment.profile_dir = None;
     let outcome = harness.run(&["backup", "--destination", r"~\data"]);
     assert!(
-        matches!(outcome.result, Err(InvocationError::Path(_))),
+        matches!(
+            &outcome.result,
+            Err(InvocationError::DestinationPath(PathError::NoProfileDirectory(text)))
+                if text == r"~\data"
+        ),
         "{outcome:?}"
     );
+    harness.assert_untouched();
+}
+
+#[test]
+fn rejected_destination_is_reported_before_a_rejected_config_path() {
+    let mut harness = Harness::new();
+    let config = ["rollcall", "--config", "C:config"];
+    let both = config
+        .into_iter()
+        .chain(["backup", "--destination", "C:data"]);
+    let config_only = config.into_iter().chain(["backup"]);
+
+    let outcome = harness.run_args(&both.map(Into::into).collect::<Vec<_>>());
+    let Err(error @ InvocationError::DestinationPath(PathError::AmbiguousForm(text))) =
+        &outcome.result
+    else {
+        panic!("expected a rejected destination: {outcome:?}");
+    };
+    assert_eq!(text, "C:data");
+    assert!(error.to_string().contains("`--destination`"), "{error}");
+
+    let outcome = harness.run_args(&config_only.map(Into::into).collect::<Vec<_>>());
+    let Err(error @ InvocationError::ConfigPath(PathError::AmbiguousForm(text))) = &outcome.result
+    else {
+        panic!("expected a rejected configuration path: {outcome:?}");
+    };
+    assert_eq!(text, "C:config");
+    assert!(error.to_string().contains("`--config`"), "{error}");
+
     harness.assert_untouched();
 }
 
