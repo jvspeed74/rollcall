@@ -50,6 +50,8 @@
 
 ## Comments
 
+- **Load the `rust-comments` skill before you write or change a comment in Rust source.** It holds the standards for doc
+  comments and ordinary comments. The rules below are this project's own, and they win where the two differ.
 - **Never name a document identifier in a comment:** not a decision, requirement, or question number (`D16`, `SC-1`,
   `Q-2`), not a section number, and not a path under `docs/`. State the fact itself. A reader of the code must not need a
   document to understand a comment, and a deleted document must not leave a comment behind.
