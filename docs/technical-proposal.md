@@ -1205,11 +1205,11 @@ This proposal does not settle the following matters. Each has one owner:
 |-----------------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | The representation of records in the store, and the store's structure                   | [Persistence](components/persistence.md); `crates/rollcall-persistence/src/schema.rs`            |
 | The bounded waiting time for store access                                               | [Persistence](components/persistence.md#waiting-for-the-store)                                                         |
-| The internal structure of each component and the interfaces between them                | The code; the reasons are in [`components/`](components/)                          |
+| The internal structure of each component and the interfaces between them                | The code                                                            |
 | The division of the code into separately built units, and the dependencies between them | [Architecture](architecture.md); `crates/rollcall/tests/architecture.rs`               |
-| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`; [Command interface](components/command-interface.md)                     |
+| The command-line syntax and the defaults of operation inputs                            | `crates/rollcall/src/cli.rs`                                        |
 | The classification of failures                                                          | `StoreError`, `BackupError`, and `InvocationError` in the code      |
-| The presentation of failures, the format of results, and the exit statuses              | Undecided; [Command interface](components/command-interface.md) owns the reasons once they are decided |
+| The presentation of failures, the format of results, and the exit statuses              | Undecided                                                           |
 | The delivery plan                                                                       | Kept outside the repository                                         |
 | The selection of libraries, and the form of distribution                                | [`decisions/`](decisions/)                                                        |
 | The testing strategy                                                                    | [Testing](testing.md)                                                             |
