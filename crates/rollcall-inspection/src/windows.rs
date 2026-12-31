@@ -382,8 +382,74 @@ fn read_unicast_address(
 mod tests {
     use rollcall_detection::snapshot::{Inspection, OsText};
 
+    use super::*;
+
     fn text(text: &OsText) -> String {
         format!("{:?}", String::from_utf16_lossy(text.units()))
+    }
+
+    fn region_of<T>(items: &[T]) -> Region {
+        let start = items.as_ptr().addr();
+        Region {
+            start,
+            end: start + size_of_val(items),
+        }
+    }
+
+    #[test]
+    fn holds_accepts_only_aligned_ranges_inside_the_region() {
+        let region = Region {
+            start: 0x1000,
+            end: 0x1010,
+        };
+        for (address, len, expected) in [
+            (0x1000, 16, true),
+            (0x100E, 2, true),
+            (0x0FFE, 2, false),
+            (0x1010, 2, false),
+            (0x100E, 4, false),
+            (0x1001, 2, false),
+            (0x1000, usize::MAX, false),
+        ] {
+            let p = ptr::without_provenance::<u16>(address);
+            assert_eq!(region.holds(p, len), expected, "{address:#x} + {len}");
+        }
+
+        let aligned_for_u16_only = ptr::without_provenance::<u64>(0x1002);
+        assert!(!region.holds(aligned_for_u16_only, 8));
+    }
+
+    #[test]
+    fn read_terminated_rejects_text_without_a_terminator_in_the_region() {
+        // The NUL lies outside the shorter region but inside the array, so a broken check fails the
+        // test without reading out of bounds.
+        let units = [0x0061, 0x0062, 0];
+        let whole = region_of(&units);
+        let unterminated = region_of(&units[..2]);
+
+        assert_eq!(
+            read_terminated(&whole, units.as_ptr()),
+            Ok(vec![0x0061, 0x0062])
+        );
+        assert_eq!(
+            read_terminated(&unterminated, units.as_ptr()),
+            Err(CallError::UnreadableResult)
+        );
+    }
+
+    #[test]
+    fn read_suffix_list_rejects_a_cyclic_list() {
+        let mut nodes = [IP_ADAPTER_DNS_SUFFIX::default()];
+        let region = region_of(&nodes);
+        let p = nodes.as_mut_ptr();
+        // SAFETY: `p` points to the only element of `nodes`, which is live, aligned, and not
+        // borrowed elsewhere.
+        unsafe { (*p).Next = p };
+
+        assert_eq!(
+            read_suffix_list(&region, p),
+            Err(CallError::UnreadableResult)
+        );
     }
 
     /// Run with `--nocapture` to compare the printed snapshot with `ipconfig /all`.

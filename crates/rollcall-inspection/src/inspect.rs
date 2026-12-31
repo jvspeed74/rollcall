@@ -299,6 +299,18 @@ mod tests {
     }
 
     #[test]
+    fn through_retains_empty_suffix_list_entries() {
+        let mut host = FakeHost::listing(vec![ListedAdapter {
+            suffix_list: vec![units("a.test"), Vec::new(), units("b.test")],
+            ..listed(1, "Ethernet 5")
+        }]);
+
+        let mut expected = vec![primary("")];
+        expected.extend(search(&["a.test", "", "b.test"]));
+        assert_eq!(candidates(&snapshot(&mut host)), expected);
+    }
+
+    #[test]
     fn through_emits_primary_then_interface_search_then_suffix_list() {
         let mut host = FakeHost::listing(vec![ListedAdapter {
             dns_suffix: units("p.test"),
@@ -393,6 +405,20 @@ mod tests {
                 step.as_str().parse().unwrap(),
                 Win32ErrorCode::new(ERROR_INVALID_PARAMETER).ok(),
             );
+            assert_eq!(through(&mut host), Inspection::Failed(expected), "{step:?}");
+        }
+    }
+
+    #[test]
+    fn through_reports_an_unreadable_result_without_a_code() {
+        for step in Step::iter() {
+            let mut host = FakeHost {
+                listed: vec![listed(1, "Ethernet 5")],
+                failure: Some((step, None, CallError::UnreadableResult)),
+                ..FakeHost::default()
+            };
+
+            let expected = InspectionFailure::new(step.as_str().parse().unwrap(), None);
             assert_eq!(through(&mut host), Inspection::Failed(expected), "{step:?}");
         }
     }
