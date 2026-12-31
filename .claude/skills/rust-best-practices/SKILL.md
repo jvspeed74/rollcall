@@ -95,12 +95,13 @@ struct, not through `&mut` out-parameters (reusing a caller-owned buffer, as
 `Read::read` does, is the exception).
 
 **Reserve `impl Into<T>` for chained setters and collection elements.** Take `&str` when
-the function only reads the text, and `String` when it stores it. Use `impl Into<String>`
-only when the function always keeps the value and callers pass both literals and owned
-strings, as in `.tag("urgent")` or `impl IntoIterator<Item = impl Into<String>>`. Don't
-wrap it in `Option`, because a bare `None` then fails to compile. Convert on the first
-line, and move a long body into a non-generic inner function, because the compiler
-generates a copy of the body for each argument type.
+the function only reads the text, and `String` when it stores it. In application code, use
+`impl Into<String>` in two places only: a chained setter that stores the text, as in
+`.tag("urgent")`, and a collection element whose callers pass both borrowed and owned
+text, as in `impl IntoIterator<Item = impl Into<String>>`. Don't wrap it in `Option`,
+because a bare `None` then fails to compile. Convert on the first line, and move a long
+body into a non-generic inner function, because the compiler generates a copy of the body
+for each argument type.
 
 **Prefer owned data in structs.** A struct holding `&'a T` forces a lifetime onto every
 container. Owning a `String` or `Vec<u8>` is usually simpler and rarely the bottleneck.

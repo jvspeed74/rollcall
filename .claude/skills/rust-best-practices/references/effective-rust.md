@@ -101,9 +101,9 @@ The book targets Rust 1.70 to 1.76; anything it calls "upcoming" has long since 
 18. **Don't panic.** Prefer `Result`; panic is for unrecoverable bugs or corrupted
     state. Rule of thumb: `panic!`, `unwrap()`, `expect()` are acceptable when you
     control `main`, because no further caller exists. Where a panic is justified, pair
-    an infallible function with a fallible one.
-    `catch_unwind` is not an exception substitute: it does nothing under
-    `panic = "abort"` and can leave state inconsistent. Use it at FFI boundaries only.
+    an infallible function with a fallible one. `catch_unwind` is not an exception
+    substitute: it does nothing under `panic = "abort"` and can leave state inconsistent.
+    Use it at FFI boundaries only.
 19. **Avoid reflection.** No general runtime reflection. `type_name` is diagnostic only;
     `TypeId` / `Any::downcast_ref` work only on values already wrapped as `dyn Any`.
     Encode required behavior as traits, marker traits for properties, derive macros for

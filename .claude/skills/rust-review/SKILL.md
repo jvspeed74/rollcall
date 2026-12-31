@@ -81,8 +81,9 @@ Work through these in order. The first two categories are where real bugs live.
 - Parameters: `&String`, `&Vec<T>`, or `&Box<T>` instead of `&str`, `&[T]`, or `&T`; a
   `bool` parameter in a public signature; ownership taken and then cloned, or a borrow
   cloned internally to get ownership; `impl Into<T>` on a library function too rarely
-  called to justify a copy per argument type, or in application code, except on a chained
-  setter or a collection element whose callers pass both owned and borrowed values.
+  called to justify a copy per argument type, or in application code, with two exceptions:
+  a chained setter that stores the value, and a collection element whose callers pass both
+  borrowed and owned values.
 - Return types: a library function that collects into a `Vec` only to return it, when an
   iterator would do. Owned results are fine when callers need ownership or random access,
   or when building the collection is the function's job.

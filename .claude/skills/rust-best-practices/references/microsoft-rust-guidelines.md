@@ -15,8 +15,8 @@ the spirit counts over the letter.
 - **M-STATIC-VERIFICATION**: compiler lints, clippy, rustfmt, cargo-audit, cargo-hack,
   cargo-udeps, and Miri as check-in gates. Enable `[lints.rust]` such as
   `unsafe_op_in_unsafe_fn` and `missing_debug_implementations`, the clippy groups at
-  `priority = -1`, and restriction lints like
-  `allow_attributes_without_reason` and `map_err_ignore`.
+  `priority = -1`, and restriction lints like `allow_attributes_without_reason`
+  and `map_err_ignore`.
 - **M-LINT-OVERRIDE-EXPECT**: `#[expect(clippy::x, reason = "...")]` for local
   overrides; an unfulfilled `expect` warns, so stale suppressions are caught. `#[allow]`
   only for generated code and macros.
