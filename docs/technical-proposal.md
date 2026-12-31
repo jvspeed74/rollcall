@@ -198,8 +198,9 @@ UTF-16 or if, after that removal, it is not a domain name. An empty or malformed
 
 **Snapshot.** The complete list of active adapters produced by one successful reading of the host, in the order the
 operating system reports them. For each adapter it contains the adapter name, the adapter description, the adapter's
-suffix candidates in the order the operating system reports them, and the adapter's IPv4 addresses. A snapshot may
-contain no adapters.
+suffix candidates, and the adapter's IPv4 addresses. The suffix candidates begin with the primary candidate, and the
+search candidates follow in the order that [Section 13.1](#131-network-sources-and-their-translation) states. A snapshot
+may contain no adapters.
 
 **Inspection failure.** The outcome of a reading of the host that could not be completed. It identifies the step that
 failed and, when the operating system supplies one, the operating system's error code. A partially completed reading is
