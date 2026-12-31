@@ -178,4 +178,4 @@ Add each group when its condition holds.
 | `killed_appender_leaves_whole_observations`, `killed_backup_leaves_files_and_consumes_number` | A record is found damaged after an interruption            |
 | `concurrent_first_opens_create_once`                                                      | Creating a store fails in use                                  |
 | `live_mode_switch_fails_at_once_beside_writer`, `live_mode_switch_waits_then_fails_beside_reader`, `live_mode_switch_proceeds_beside_idle_connection` | Contention is reported in use |
-| `inspect_agrees_with_get_dnsclient`, `inspect_reports_injected_suffixes_in_order`         | The check by hand disagrees, or `SystemHost` changes after it  |
+| `inspect_reports_injected_suffixes_in_order`                                              | `SystemHost` changes how it reads a search list                |
