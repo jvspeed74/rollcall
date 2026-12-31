@@ -9,7 +9,7 @@ use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
 
-/// Why [`Clock::capture`](crate::Clock::capture) returned no reading.
+/// Why [`ClockSource::now`](crate::ClockSource::now) returned no reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClockError {
     #[error("the host's timezone rules cannot be resolved")]

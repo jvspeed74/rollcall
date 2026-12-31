@@ -22,7 +22,7 @@ pub use error::{ClockError, InputError, InvocationError};
 pub use present::present;
 #[cfg(windows)]
 pub use sources::SystemNetwork;
-pub use sources::{Clock, NetworkSource, SystemClock};
+pub use sources::{ClockSource, NetworkSource, SystemClock};
 
 #[derive(Debug)]
 #[must_use = "nothing is printed until `present` is called"]
@@ -70,7 +70,7 @@ pub enum Report {
 pub fn run(
     args: &[OsString],
     environment: &HostEnvironment,
-    clock: impl Clock,
+    clock: impl ClockSource,
     network: impl NetworkSource,
 ) -> Outcome {
     let result = match Cli::try_parse_from(args) {

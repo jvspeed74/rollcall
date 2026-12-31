@@ -10,7 +10,7 @@ use rollcall_report::DiagnoseReport;
 
 use crate::Report;
 use crate::error::{ClockError, InvocationError};
-use crate::sources::{Clock, NetworkSource};
+use crate::sources::{ClockSource, NetworkSource};
 
 /// Reads the host once and reports how `profile` classifies what it found.
 ///
@@ -19,11 +19,11 @@ use crate::sources::{Clock, NetworkSource};
 /// Returns [`InvocationError::Clock`] if the clock cannot be read, and then leaves the network
 /// unread. Returns [`InvocationError::DiagnoseInspectionFailed`] if the inspection fails.
 pub(crate) fn diagnose(
-    clock: impl Clock,
+    clock: impl ClockSource,
     network: impl NetworkSource,
     profile: &DetectionProfile,
 ) -> Result<DiagnoseReport, InvocationError> {
-    let (clock_reading, inspection) = capture_then_inspect(clock, network)?;
+    let (clock_reading, inspection) = read_clock_then_network(clock, network)?;
     match inspection {
         Inspection::Completed(snapshot) => Ok(DiagnoseReport::assemble(
             clock_reading,
@@ -34,15 +34,15 @@ pub(crate) fn diagnose(
     }
 }
 
-/// Captures the instant, then inspects the network once.
+/// Reads the clock, then inspects the network once.
 ///
-/// The instant comes first, so that a clock that cannot be read fails before the network is read. A
-/// failed inspection is returned as a value, because diagnose reports it and sample stores it.
-fn capture_then_inspect(
-    clock: impl Clock,
+/// The clock comes first, so that a failure to read it leaves the network unread. A failed
+/// inspection is returned as a value, because diagnose reports it and sample stores it.
+fn read_clock_then_network(
+    clock: impl ClockSource,
     network: impl NetworkSource,
 ) -> Result<(ClockReading, Inspection), ClockError> {
-    let clock_reading = clock.capture()?;
+    let clock_reading = clock.now()?;
     Ok((clock_reading, network.inspect()))
 }
 

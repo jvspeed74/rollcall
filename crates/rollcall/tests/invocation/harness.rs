@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::PathBuf;
 
-use rollcall::{Clock, ClockError, HostEnvironment, NetworkSource, Outcome, run};
+use rollcall::{ClockError, ClockSource, HostEnvironment, NetworkSource, Outcome, run};
 use rollcall_core::time::ClockReading;
 use rollcall_detection::snapshot::Inspection;
 use tempfile::TempDir;
@@ -49,8 +49,8 @@ pub struct FixedClock {
     pub reading: Result<ClockReading, ClockError>,
 }
 
-impl Clock for &FixedClock {
-    fn capture(self) -> Result<ClockReading, ClockError> {
+impl ClockSource for &FixedClock {
+    fn now(self) -> Result<ClockReading, ClockError> {
         self.calls.set(self.calls.get() + 1);
         self.reading.clone()
     }

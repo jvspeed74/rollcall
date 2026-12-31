@@ -9,7 +9,7 @@ use crate::Report;
 use crate::environment::HostEnvironment;
 use crate::error::InvocationError;
 use crate::ops;
-use crate::sources::{Clock, NetworkSource};
+use crate::sources::{ClockSource, NetworkSource};
 
 /// What the caller asked for, before any of its paths is resolved.
 #[derive(Debug)]
@@ -59,7 +59,7 @@ impl Request {
     pub fn execute(
         self,
         environment: &HostEnvironment,
-        clock: impl Clock,
+        clock: impl ClockSource,
         network: impl NetworkSource,
     ) -> Result<Report, InvocationError> {
         let PreparedRequest {

@@ -5,9 +5,9 @@ use crate::error::ClockError;
 
 /// A source of the current instant for one invocation.
 ///
-/// [`capture`](Self::capture) takes the source by value, so code that is generic over `Clock`, as
+/// [`now`](Self::now) takes the source by value, so code that is generic over `ClockSource`, as
 /// [`run`](crate::run) is, reads it at most once.
-pub trait Clock {
+pub trait ClockSource {
     /// Reads the instant, its UTC offset, and the timezone name if the host supplies one.
     ///
     /// # Errors
@@ -15,7 +15,7 @@ pub trait Clock {
     /// Returns [`ClockError::UnresolvableTimezone`] if the host's timezone rules cannot be
     /// resolved, and [`ClockError::LocalDateOutOfRange`] if the local date of the instant is before
     /// 0000-01-01.
-    fn capture(self) -> Result<ClockReading, ClockError>;
+    fn now(self) -> Result<ClockReading, ClockError>;
 }
 
 /// A source of one inspection of the host's network adapters.
@@ -29,8 +29,8 @@ pub trait NetworkSource {
 #[derive(Debug, Clone, Copy)]
 pub struct SystemClock;
 
-impl Clock for SystemClock {
-    fn capture(self) -> Result<ClockReading, ClockError> {
+impl ClockSource for SystemClock {
+    fn now(self) -> Result<ClockReading, ClockError> {
         todo!()
     }
 }
