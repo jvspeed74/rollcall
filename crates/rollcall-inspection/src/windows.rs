@@ -473,12 +473,15 @@ mod tests {
         assert_ne!(snapshot.adapters(), []);
     }
 
-    /// Returns the connection-specific suffix and the search list that the `Get-DnsClient` cmdlet
-    /// reports for each interface, by interface name.
-    fn get_dnsclient() -> HashMap<String, (String, Vec<String>)> {
+    /// Returns the connection-specific suffix and the search list that the CIM class
+    /// `MSFT_DNSClient` reports for each interface, by interface name.
+    fn msft_dnsclient() -> HashMap<String, (String, Vec<String>)> {
+        // `Get-DnsClient` reads the same class, but PowerShell must first load the cmdlet's module,
+        // which makes the query slower.
         const SCRIPT: &str = "$ErrorActionPreference = 'Stop'; \
             [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); \
-            Get-DnsClient | ForEach-Object { \
+            Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_DNSClient | \
+            ForEach-Object { \
             ($_.InterfaceAlias, $_.ConnectionSpecificSuffix, \
             ($_.ConnectionSpecificSuffixSearchList -join ' ')) -join [char]9 }";
         let output = Command::new("powershell.exe")
@@ -487,7 +490,7 @@ mod tests {
             .unwrap();
         assert!(
             output.status.success(),
-            "Get-DnsClient failed: {}",
+            "the MSFT_DNSClient query failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
         String::from_utf8(output.stdout)
@@ -506,7 +509,7 @@ mod tests {
     #[test]
     fn inspect_agrees_with_get_dnsclient() {
         let inspection = crate::inspect();
-        let reported = get_dnsclient();
+        let reported = msft_dnsclient();
 
         let Inspection::Completed(snapshot) = inspection else {
             panic!("the inspection failed: {inspection:?}");
@@ -520,7 +523,7 @@ mod tests {
                 .collect();
             let (suffix, search_list) = reported
                 .get(&name)
-                .unwrap_or_else(|| panic!("Get-DnsClient does not report {name:?}"));
+                .unwrap_or_else(|| panic!("MSFT_DNSClient does not report {name:?}"));
 
             assert_eq!(&candidates[0], suffix, "primary suffix of {name:?}");
             // Names from the `FirstDnsSuffix` list can follow the search list, so only the start is
