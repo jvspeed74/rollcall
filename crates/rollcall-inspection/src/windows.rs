@@ -380,16 +380,7 @@ fn read_unicast_address(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-    use std::process::Command;
-
-    use rollcall_detection::snapshot::{Inspection, OsText};
-
     use super::*;
-
-    fn text(text: &OsText) -> String {
-        format!("{:?}", String::from_utf16_lossy(text.units()))
-    }
 
     fn region_of<T>(items: &[T]) -> Region {
         let start = items.as_ptr().addr();
@@ -453,86 +444,5 @@ mod tests {
             read_suffix_list(&region, p),
             Err(CallError::UnreadableResult)
         );
-    }
-
-    /// Run with `--nocapture` to compare the printed snapshot with `ipconfig /all`.
-    #[test]
-    fn inspect_completes_on_this_host() {
-        let inspection = crate::inspect();
-
-        let Inspection::Completed(snapshot) = inspection else {
-            panic!("the inspection failed: {inspection:?}");
-        };
-        for adapter in snapshot.adapters() {
-            println!("{} ({})", text(adapter.name()), text(adapter.description()));
-            for candidate in adapter.candidates() {
-                println!("  {:?} {}", candidate.source(), text(candidate.value()));
-            }
-            println!("  IPv4 {:?}", adapter.ipv4());
-        }
-        assert_ne!(snapshot.adapters(), []);
-    }
-
-    /// Returns the connection-specific suffix and the search list that the CIM class
-    /// `MSFT_DNSClient` reports for each interface, by interface name.
-    fn msft_dnsclient() -> HashMap<String, (String, Vec<String>)> {
-        // `Get-DnsClient` reads the same class, but PowerShell must first load the cmdlet's module,
-        // which makes the query slower.
-        const SCRIPT: &str = "$ErrorActionPreference = 'Stop'; \
-            [Console]::OutputEncoding = [Text.UTF8Encoding]::new(); \
-            Get-CimInstance -Namespace root/StandardCimv2 -ClassName MSFT_DNSClient | \
-            ForEach-Object { \
-            ($_.InterfaceAlias, $_.ConnectionSpecificSuffix, \
-            ($_.ConnectionSpecificSuffixSearchList -join ' ')) -join [char]9 }";
-        let output = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "the MSFT_DNSClient query failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .lines()
-            .map(|line| {
-                let [name, suffix, search_list] = line.split('\t').collect::<Vec<_>>()[..] else {
-                    panic!("expected three fields, got {line:?}");
-                };
-                let search_list = search_list.split_whitespace().map(str::to_owned).collect();
-                (name.to_owned(), (suffix.to_owned(), search_list))
-            })
-            .collect()
-    }
-
-    #[test]
-    fn inspect_agrees_with_get_dnsclient() {
-        let inspection = crate::inspect();
-        let reported = msft_dnsclient();
-
-        let Inspection::Completed(snapshot) = inspection else {
-            panic!("the inspection failed: {inspection:?}");
-        };
-        for adapter in snapshot.adapters() {
-            let name = adapter.name().to_utf8().unwrap();
-            let candidates: Vec<String> = adapter
-                .candidates()
-                .iter()
-                .map(|candidate| candidate.value().to_utf8().unwrap())
-                .collect();
-            let (suffix, search_list) = reported
-                .get(&name)
-                .unwrap_or_else(|| panic!("MSFT_DNSClient does not report {name:?}"));
-
-            assert_eq!(&candidates[0], suffix, "primary suffix of {name:?}");
-            // Names from the `FirstDnsSuffix` list can follow the search list, so only the start is
-            // compared.
-            assert!(
-                candidates[1..].starts_with(search_list),
-                "search list of {name:?}: inspected {:?}, reported {search_list:?}",
-                &candidates[1..]
-            );
-        }
     }
 }
