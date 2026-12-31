@@ -5,7 +5,7 @@
     reason = "scaffold"
 )]
 
-use rollcall_core::calendar::{CalendarDate, DateRange};
+use rollcall_core::calendar::{CalendarDate, DateRange, InvertedRangeError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OverrideReason(String);
@@ -34,14 +34,6 @@ pub struct ManualOverride {
 pub struct OverrideBounds {
     lower: Option<CalendarDate>,
     upper: Option<CalendarDate>,
-}
-
-/// The two bounds that [`OverrideBounds::new`] rejected because `upper` is before `lower`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("the range from {lower} to {upper} is inverted")]
-pub struct InvertedBoundsError {
-    pub lower: CalendarDate,
-    pub upper: CalendarDate,
 }
 
 // FIXME: The crate has no type for a declared holiday. A holiday is a bare `CalendarDate`, held by
@@ -74,7 +66,7 @@ impl OverrideReason {
 impl ManualOverride {
     #[must_use]
     pub fn new(status: DeclaredStatus, reason: Option<OverrideReason>) -> Self {
-        todo!()
+        Self { status, reason }
     }
 
     #[must_use]
@@ -93,12 +85,15 @@ impl OverrideBounds {
     ///
     /// # Errors
     ///
-    /// Returns [`InvertedBoundsError`] if both dates are present and `upper` is before `lower`.
+    /// Returns [`InvertedRangeError`] if both dates are present and `upper` is before `lower`.
     pub fn new(
         lower: Option<CalendarDate>,
         upper: Option<CalendarDate>,
-    ) -> Result<Self, InvertedBoundsError> {
-        todo!()
+    ) -> Result<Self, InvertedRangeError> {
+        if let (Some(lower), Some(upper)) = (lower, upper) {
+            DateRange::new(lower, upper)?;
+        }
+        Ok(Self { lower, upper })
     }
 
     #[must_use]
@@ -140,7 +135,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn override_bounds_rejects_inverted() {
         assert!(OverrideBounds::new(Some(day(2026, 12, 11)), Some(day(2026, 12, 9))).is_err());
         assert!(OverrideBounds::new(Some(day(2026, 12, 11)), None).is_ok());

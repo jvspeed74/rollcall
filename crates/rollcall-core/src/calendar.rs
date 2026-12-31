@@ -42,7 +42,10 @@ impl DateRange {
     ///
     /// Returns [`InvertedRangeError`] if `last` is before `first`.
     pub fn new(first: CalendarDate, last: CalendarDate) -> Result<Self, InvertedRangeError> {
-        todo!()
+        if last < first {
+            return Err(InvertedRangeError { first, last });
+        }
+        Ok(Self { first, last })
     }
 
     #[must_use]
@@ -81,7 +84,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "scaffold"]
     fn date_range_rejects_inverted() {
         assert!(DateRange::new(day(2026, 12, 11), day(2026, 12, 9)).is_err());
         assert!(DateRange::new(day(2026, 12, 9), day(2026, 12, 9)).is_ok());

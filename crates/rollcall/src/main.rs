@@ -9,7 +9,7 @@ fn main() -> ExitCode {
     let outcome = match HostEnvironment::read() {
         Ok(environment) => {
             let args: Vec<OsString> = std::env::args_os().collect();
-            run(&args, &environment, &SystemClock, &mut SystemNetwork)
+            run(&args, &environment, SystemClock, SystemNetwork)
         }
         Err(error) => Outcome { result: Err(error) },
     };

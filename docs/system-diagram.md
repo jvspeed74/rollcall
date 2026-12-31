@@ -98,7 +98,7 @@ graph TB
 
     subgraph Shell["rollcall"]
         MAIN["main<br/>HostEnvironment::read"]
-        RUN["run → invoke<br/>Cli → OperationRequest"]
+        RUN["run → Request::execute<br/>Cli → Request → PreparedRequest"]
         SRC["Clock · NetworkSource<br/>SystemClock · SystemNetwork"]
         OPS["ops<br/>evidence · reports · declarations · protection"]
         PRES["present<br/>Outcome → output and exit code"]
@@ -160,7 +160,7 @@ graph TB
     PAV --> CONF
     CONF --> PATHS
     RUN -->|"command-line paths, host directories"| PATHS
-    RUN -->|"OperationRequest"| OPS
+    RUN -->|"checked inputs, settings, sources"| OPS
     CLOCK --> SRC
     SRC -->|"ClockReading"| OPS
     NET --> READER
@@ -210,10 +210,10 @@ clock, the network, or the store before configuration and input are valid.
 ```mermaid
 graph LR
     subgraph S1["① Validate"]
-        A["Cli parse"]
+        A["Cli parse · into_request<br/>dates, quarters, ranges, statuses"]
         B["TZ guard"]
-        C["Configuration::parse"]
-        D["into_request"]
+        C["resolve command-line paths<br/>document · backup destination"]
+        D["Configuration::parse"]
     end
 
     subgraph S2["② Capture"]
@@ -242,7 +242,7 @@ graph LR
     end
 
     A --> B --> C --> D
-    D -->|"OperationRequest::Sample"| E
+    D -->|"PreparedRequest"| E
     E -->|"OffsetTimestamp"| F
     F -->|"Snapshot or failure"| G
     G -->|"NewObservation"| H

@@ -2,10 +2,9 @@ use std::io;
 use std::path::PathBuf;
 
 use rollcall_config::ConfigError;
-use rollcall_config::paths::PathError;
+use rollcall_config::paths::{PathError, UnusableBaseError};
 use rollcall_core::calendar::{InvertedRangeError, ParseDateError, ParseQuarterError};
 use rollcall_core::time::LocalDateOutOfRangeError;
-use rollcall_declarations::InvertedBoundsError;
 use rollcall_detection::observation::ObservationNumber;
 use rollcall_detection::snapshot::InspectionFailure;
 use rollcall_persistence::{BackupError, StoreError};
@@ -19,7 +18,7 @@ pub enum ClockError {
     LocalDateOutOfRange(#[from] LocalDateOutOfRangeError),
 }
 
-/// Why a value supplied with the invocation was rejected.
+/// Why a date, a quarter, or a range supplied with the invocation was rejected.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
     #[error(transparent)]
@@ -28,8 +27,6 @@ pub enum InputError {
     ParseQuarter(#[from] ParseQuarterError),
     #[error(transparent)]
     InvertedRange(#[from] InvertedRangeError),
-    #[error(transparent)]
-    InvertedBounds(#[from] InvertedBoundsError),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -40,6 +37,9 @@ pub enum InvocationError {
     ExecutableDirectory(#[source] io::Error),
     #[error(transparent)]
     Usage(#[from] clap::Error),
+    // FIXME: `rollcall_config::paths::ConfigDocument` is the location of a document, and this
+    // variant is the failure to read one. Rename the variant to `UnreadableConfigDocument`, and
+    // delete this comment.
     #[error("cannot read the configuration document {}", path.display())]
     ConfigDocument {
         path: PathBuf,
@@ -52,8 +52,16 @@ pub enum InvocationError {
         #[source]
         source: ConfigError,
     },
-    #[error(transparent)]
-    Path(#[from] PathError),
+    /// The `--destination` path does not parse or does not resolve.
+    #[error("the path given with `--destination` is rejected")]
+    DestinationPath(#[source] PathError),
+    /// The `--config` path does not parse or does not resolve to a file location, and no file has
+    /// been read.
+    #[error("the path given with `--config` is rejected")]
+    ConfigPath(#[source] PathError),
+    /// No `--config` was given, and the directory of the executable cannot serve as a base.
+    #[error("cannot locate the default configuration document")]
+    DefaultConfigPath(#[source] UnusableBaseError),
     #[error(transparent)]
     Input(#[from] InputError),
     #[error(transparent)]

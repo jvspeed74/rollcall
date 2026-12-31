@@ -1,12 +1,9 @@
-#![expect(dead_code, unused_variables, reason = "scaffold")]
-
 use clap::{Parser, Subcommand, ValueEnum};
-use rollcall_config::paths::{BackupDirectory, ProfileDirectory, WorkingDirectory};
-use rollcall_core::calendar::Quarter;
-use rollcall_core::calendar::{CalendarDate, DateRange};
-use rollcall_declarations::{ManualOverride, OverrideBounds};
+use rollcall_core::calendar::{CalendarDate, DateRange, Quarter};
+use rollcall_declarations::{DeclaredStatus, ManualOverride, OverrideBounds, OverrideReason};
 
-use crate::error::InvocationError;
+use crate::error::InputError;
+use crate::invocation::{Operation, Request};
 
 #[derive(Debug, Parser)]
 #[command(name = "rollcall", version)]
@@ -71,28 +68,73 @@ pub enum StatusArgument {
     Remote,
 }
 
-#[derive(Debug)]
-pub enum OperationRequest {
-    Sample,
-    Diagnose,
-    QuarterSummary(Option<Quarter>),
-    DailyHistory(DateRange),
-    SetOverride(CalendarDate, ManualOverride),
-    RemoveOverride(CalendarDate),
-    ListOverrides(OverrideBounds),
-    AddHoliday(CalendarDate),
-    RemoveHoliday(CalendarDate),
-    ListHolidays,
-    Backup(Option<BackupDirectory>),
+impl Cli {
+    /// Parses every date, quarter, and range, leaving the `--config` and `--destination` paths as
+    /// written.
+    pub fn into_request(self) -> Result<Request, InputError> {
+        Ok(Request {
+            config: self.config,
+            operation: self.command.into_operation()?,
+        })
+    }
 }
 
 impl Command {
-    pub fn into_request(
-        self,
-        working_dir: &WorkingDirectory,
-        profile_dir: Option<&ProfileDirectory>,
-    ) -> Result<OperationRequest, InvocationError> {
-        todo!()
+    fn into_operation(self) -> Result<Operation<String>, InputError> {
+        Ok(match self {
+            Self::Sample => Operation::Sample,
+            Self::Diagnose => Operation::Diagnose,
+            Self::Summary { quarter } => {
+                let quarter = quarter.map(|text| text.parse::<Quarter>()).transpose()?;
+                Operation::QuarterSummary(quarter)
+            }
+            Self::List { from, to } => {
+                Operation::DailyHistory(DateRange::new(from.parse()?, to.parse()?)?)
+            }
+            Self::Override(command) => command.into_operation()?,
+            Self::Holiday(command) => command.into_operation()?,
+            Self::Backup { destination } => Operation::Backup(destination),
+        })
+    }
+}
+
+impl OverrideCommand {
+    fn into_operation(self) -> Result<Operation<String>, InputError> {
+        Ok(match self {
+            Self::Set {
+                date,
+                status,
+                reason,
+            } => {
+                let reason = reason.and_then(OverrideReason::from_input);
+                Operation::SetOverride(date.parse()?, ManualOverride::new(status.into(), reason))
+            }
+            Self::Remove { date } => Operation::RemoveOverride(date.parse()?),
+            Self::List { from, to } => {
+                let from = from.map(|text| text.parse::<CalendarDate>()).transpose()?;
+                let to = to.map(|text| text.parse::<CalendarDate>()).transpose()?;
+                Operation::ListOverrides(OverrideBounds::new(from, to)?)
+            }
+        })
+    }
+}
+
+impl HolidayCommand {
+    fn into_operation(self) -> Result<Operation<String>, InputError> {
+        Ok(match self {
+            Self::Add { date } => Operation::AddHoliday(date.parse()?),
+            Self::Remove { date } => Operation::RemoveHoliday(date.parse()?),
+            Self::List => Operation::ListHolidays,
+        })
+    }
+}
+
+impl From<StatusArgument> for DeclaredStatus {
+    fn from(status: StatusArgument) -> Self {
+        match status {
+            StatusArgument::Office => Self::Office,
+            StatusArgument::Remote => Self::Remote,
+        }
     }
 }
 
