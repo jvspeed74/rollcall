@@ -95,6 +95,8 @@ impl ClockReading {
     /// Returns the timezone name, or `None` if the host supplied none.
     ///
     /// The name is an IANA identifier.
+    // FIXME: Nothing makes the name an IANA identifier: `new` stores any string, even an empty one.
+    // Delete that sentence, or make `new` reject every other name.
     #[must_use]
     pub fn timezone_name(&self) -> Option<&str> {
         self.timezone_name.as_deref()
