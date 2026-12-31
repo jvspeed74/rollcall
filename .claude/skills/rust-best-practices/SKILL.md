@@ -174,9 +174,13 @@ whenever every field supports it: `Debug` (on every public type; hand-write it t
 secrets), `Clone` (except unique resources and key material), `Copy` (only small
 bitwise-copyable types, because the compiler copies silently), `PartialEq` / `Eq`,
 `PartialOrd` / `Ord` (never ship `PartialOrd` without `Ord` when a total order exists),
-`Hash` (consistent with `Eq`), `Default`. Implement `Display` for anything meant to be
-read: error types, string-like wrappers. Add `#[must_use]` to pure functions and to
-types, such as errors and lazy values, whose discarding is a bug.
+and `Hash` (consistent with `Eq`). Implement `Display` for anything meant to be read:
+error types, string-like wrappers. Add `#[must_use]` to pure functions and to types, such
+as errors and lazy values, whose discarding is a bug.
+
+Implement `Default` only when the type has a meaningful default state, such as an options
+struct or a type whose `new()` takes no arguments. Don't derive it on a type whose
+constructor enforces a rule, unless the derived value satisfies that rule.
 
 Implement `From` / `TryFrom`, never `Into` / `TryInto` directly (blanket impls give you
 those). Prefer `from` / `into` over `as`, which silently allows lossy casts. Implement
@@ -195,8 +199,8 @@ If you hand-write `Ord`, hand-write `PartialEq`, `PartialOrd`, and `Hash` to agr
 ### Constructors, builders, defaults
 
 - Provide `new()` even when `Default` exists, and make them agree (one delegates to the
-  other). Derive or implement `Default` so callers can write `..Default::default()`;
-  bag-of-options structs with public fields should always have it.
+  other). Bag-of-options structs with public fields should always implement `Default`, so
+  callers can write `..Default::default()`.
 - Up to two optional parameters: inherent constructors (`new`, `with_a`, `with_b`).
   Beyond that, or when construction validates or has side effects, add a builder:
   `Foo::builder()` returns `FooBuilder`, setters are named after fields (`timeout(d)`,
