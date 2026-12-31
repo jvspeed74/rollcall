@@ -16,9 +16,12 @@ strum.workspace = true
 windows-sys.workspace = true
 
 [lints.clippy]
-undocumented_unsafe_blocks = { level = "deny" }
-multiple_unsafe_ops_per_block = { level = "deny" }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+dbg_macro = "warn"
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
 
 [lints.rust]
-unsafe_code = { level = "deny" }
-unsafe_op_in_unsafe_fn = { level = "deny" }
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"

@@ -358,6 +358,10 @@ fn read_unicast_address(
     if family != AF_INET {
         return Ok(UnicastAddress::Other { family });
     }
+    #[expect(
+        clippy::cast_ptr_alignment,
+        reason = "`Region::holds` checks the alignment for `SOCKADDR_IN` before the read"
+    )]
     let p = p.cast::<SOCKADDR_IN>();
     let long_enough = usize::try_from(address.iSockaddrLength)
         .is_ok_and(|length| length >= size_of::<SOCKADDR_IN>());
@@ -397,6 +401,6 @@ mod tests {
             }
             println!("  IPv4 {:?}", adapter.ipv4());
         }
-        assert!(!snapshot.adapters().is_empty());
+        assert_ne!(snapshot.adapters(), []);
     }
 }
