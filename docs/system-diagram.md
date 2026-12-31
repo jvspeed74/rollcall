@@ -111,8 +111,8 @@ graph TB
     end
 
     subgraph Inspection["rollcall-inspection"]
-        READER["reader<br/>Windows APIs · the only unsafe code"]
-        TRANS["translate<br/>RawReport → Snapshot"]
+        THROUGH["inspect::through<br/>active adapters · suffix candidates · failed step"]
+        HOST["Host · SystemHost<br/>one method per Windows call · the only unsafe code"]
     end
 
     subgraph Detection["rollcall-detection"]
@@ -163,10 +163,10 @@ graph TB
     RUN -->|"checked inputs, settings, sources"| OPS
     CLOCK --> SRC
     SRC -->|"ClockReading"| OPS
-    NET --> READER
-    READER -->|"RawReport"| TRANS
-    TRANS -->|"Snapshot"| INSP
-    SRC -->|"inspect()"| READER
+    SRC -->|"inspect()"| THROUGH
+    NET -->|"adapter list, DNS settings"| HOST
+    HOST -->|"ListedAdapter, search list, CallError"| THROUGH
+    THROUGH -->|"Snapshot or InspectionFailure"| INSP
     OPS -->|"Inspection, profile, instant"| OBS
     PROF --> CLS
     INSP --> CLS

@@ -618,6 +618,7 @@ name = "rollcall-inspection"
 version = "0.1.0"
 dependencies = [
  "rollcall-detection",
+ "strum",
  "windows-sys",
 ]
 

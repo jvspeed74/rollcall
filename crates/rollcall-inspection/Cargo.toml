@@ -9,6 +9,9 @@ rollcall-detection = {
     path = "../rollcall-detection"
 }
 
+[dev-dependencies]
+strum.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 

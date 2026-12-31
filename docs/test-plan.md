@@ -85,20 +85,6 @@ ms. The upper bound must stay below $2D$, to tell one deadline from two consecut
 
 ## Diagnose
 
-### Inspection
-
-Build raw reports by hand from observed values: `Ethernet 5`, `Loopback Pseudo-Interface 1`,
-`Microsoft Hyper-V Network Adapter #3`, `PROBE-UPPER.Rollcall.Test`, `probe-dot.rollcall.test.`.
-
-- `translate_drops_adapters_that_are_not_up`, `translate_preserves_adapter_order`,
-  `translate_preserves_case_and_trailing_dot`, `translate_retains_empty_primary`, `translate_retains_repeated_values`.
-- `translate_emits_primary_then_interface_search_then_enumeration_suffixes`: `p.test`, then `c.test a.test` split on the
-  space, then `e.test`.
-- `translate_keeps_ill_formed_utf16`: the name `[0x0045, 0xD800]` is unchanged.
-- `translate_empty_and_double_space`: blocked until it is decided what an empty search list and a doubled space produce.
-- `read_error_maps_to_inspection_failure`: code 87, and every step name passes Detection's check.
-- `inspect_completes_on_this_host` (Windows): at least 1 adapter; prints the snapshot for the check by hand.
-
 ### Shell
 
 - `system_clock_captures_with_resolvable_timezone` and `binary_diagnose_runs_with_real_sources` (Windows).
@@ -184,7 +170,7 @@ Add each group when its condition holds.
 | The decoder rejects every malformed snapshot and profile, with fuzz targets for both; replay over generated sequences of appends | An operation decodes stored snapshots or profiles |
 | `OffsetTimestamp::local_date` over the whole range of `jiff`, including instants before 1970 | An instant comes from a source other than the system clock     |
 | Reports and timestamp regressions against a simple model, over generated records          | A defect is found that the examples miss                       |
-| `translate` against a model                                                               | The empty and doubled separators are decided                   |
+| `inspect::through` against a model                                                        | A defect is found that the examples miss                       |
 | A state-machine model of the store                                                        | A defect is found that only a sequence of operations reveals   |
 | Sample and diagnose agree over generated inputs                                           | They disagree in use                                           |
 | `backup_artifact_passes_integrity_check_with_concurrent_writer`, `concurrent_backups_receive_distinct_numbers` | Backups are scheduled                     |
@@ -192,4 +178,4 @@ Add each group when its condition holds.
 | `killed_appender_leaves_whole_observations`, `killed_backup_leaves_files_and_consumes_number` | A record is found damaged after an interruption            |
 | `concurrent_first_opens_create_once`                                                      | Creating a store fails in use                                  |
 | `live_mode_switch_fails_at_once_beside_writer`, `live_mode_switch_waits_then_fails_beside_reader`, `live_mode_switch_proceeds_beside_idle_connection` | Contention is reported in use |
-| `reader_agrees_with_get_dnsclient`, `reader_reports_injected_suffixes_in_order`           | The check by hand disagrees, or the reader changes after it    |
+| `inspect_agrees_with_get_dnsclient`, `inspect_reports_injected_suffixes_in_order`         | The check by hand disagrees, or `SystemHost` changes after it  |
