@@ -177,6 +177,36 @@ jobs:
           Start-Sleep -Seconds 5
           & $env:PROBE_EXE adapters unspec | Tee-Object -FilePath $f -Append
 
+      # Each case writes a search list with SetInterfaceDnsSettings and reads it back, to show
+      # whether Windows keeps commas and spacing as written and whether empty text reads back as
+      # empty text or as null. Each case uses distinct names, so a stale reading is recognizable.
+      - name: "Search-list separators: commas, empty text, repeated and edge spaces"
+        if: ${{ !cancelled() && env.PROBE_TARGET_GUID != '' }}
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # A case whose write fails must not stop the cases after it; its exit code is recorded.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $f = Join-Path $env:PROBE_OUT '60-separators.txt'
+          "pwsh=$($PSVersionTable.PSVersion) argument_passing=$PSNativeCommandArgumentPassing" |
+            Tee-Object -FilePath $f
+          $cases = [ordered]@{
+            'comma'          = 'probe-c1.rollcall.test,probe-c2.rollcall.test'
+            'comma-space'    = 'probe-d1.rollcall.test, probe-d2.rollcall.test'
+            'empty'          = ''
+            'double-space'   = 'probe-s1.rollcall.test  probe-s2.rollcall.test'
+            'leading-space'  = ' probe-l1.rollcall.test'
+            'trailing-space' = 'probe-t1.rollcall.test '
+          }
+          foreach ($name in $cases.Keys) {
+            "case=$name" | Tee-Object -FilePath $f -Append
+            & $env:PROBE_EXE set-dns $env:PROBE_TARGET_GUID 'probe-primary.rollcall.test' $cases[$name] |
+              Tee-Object -FilePath $f -Append
+            "case=$name set_exit_code=$LASTEXITCODE" | Tee-Object -FilePath $f -Append
+            Start-Sleep -Seconds 5
+            & $env:PROBE_EXE adapters unspec | Tee-Object -FilePath $f -Append
+          }
+
       - name: Upload probe output
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
