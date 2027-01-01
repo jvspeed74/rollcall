@@ -1,6 +1,7 @@
 #![cfg(windows)]
 
 use std::collections::HashMap;
+use std::net::Ipv4Addr;
 use std::process::Command;
 
 use rollcall_detection::snapshot::{Inspection, OsText};
@@ -25,7 +26,13 @@ fn inspect_completes_on_this_host() {
         }
         println!("  IPv4 {:?}", adapter.ipv4());
     }
-    assert_ne!(snapshot.adapters(), []);
+    assert!(
+        snapshot
+            .adapters()
+            .iter()
+            .any(|adapter| adapter.ipv4().contains(&Ipv4Addr::LOCALHOST)),
+        "no adapter has the loopback address 127.0.0.1"
+    );
 }
 
 /// Returns each interface's connection-specific suffix and search list, keyed by interface name,
