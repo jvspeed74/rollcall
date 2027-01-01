@@ -1,24 +1,69 @@
-//! Paths the user writes, the host directories they resolve against, and the directories they
-//! resolve to.
+//! Decides which location a path written by the user names.
 //!
-//! Paths follow Windows syntax on every host. `\` and `/` both separate the *segments* of a path,
-//! except that a path beginning with `\\?\` cannot contain `/`. An *absolute path* starts at a
-//! drive (`C:\`) or a share (`\\server\share`), written plainly or as `\\?\C:\` or
-//! `\\?\UNC\server\share`. A resolved path is written with `\` separators: repeated separators
-//! after the drive or share collapse to one, and trailing ones are dropped.
+//! A path arrives on the command line or in the configuration document, and its text alone rarely
+//! says where it is. `data` could sit under any directory, `~` is a different directory for
+//! each user, and some Windows forms depend on state that the text never mentions. This module
+//! fixes what each accepted text means and rejects the rest.
 //!
-//! Where a path was written decides the directory a relative path resolves against, and the type of
-//! the parsed text records it. A path given on the command line is an [`ArgumentPath`], and a
-//! relative one joins the [`WorkingDirectory`]. A directory setting in the configuration document
-//! is a crate-private `ConfiguredPath`, and a relative one joins the [`DocumentDirectory`]. A
-//! profile reference (`~` or `%USERPROFILE%`) joins the [`ProfileDirectory`] instead, from either
-//! source.
+//! # Path syntax
 //!
-//! Each `resolve` function takes one kind of text and the one base it allows, so a command-line
-//! path cannot reach a function for settings, and no function accepts the wrong base.
+//! Paths follow Windows syntax on every platform. This module parses and joins the text itself, so
+//! tests that use literal paths run anywhere. `std::path` would instead follow the rules of the
+//! platform it is compiled for.
 //!
-//! Nothing here reads the file system or the environment. The caller supplies the host directories,
-//! and resolving a path does not check that it exists.
+//! An *absolute path* starts at a drive (`C:\`) or a share (`\\server\share`), written plainly or
+//! with the `\\?\` prefix (`\\?\C:\` or `\\?\UNC\server\share`). `\` and `/` both separate the
+//! *segments* of a path, except that a path with the `\\?\` prefix cannot contain `/`.
+//!
+//! # Path resolution
+//!
+//! A path is handled in two steps. *Parsing* judges the text alone. *Resolving* joins it to a
+//! *base directory*, which depends on how the text begins and where it came from:
+//!
+//! | The text is | Base on the command line | Base in the document |
+//! |---|---|---|
+//! | An absolute path | None | None |
+//! | A *profile reference* (`~` or `%USERPROFILE%`) and a path | User's profile | User's profile |
+//! | Any other relative path | Working directory | Directory of the document |
+//!
+//! With the working directory `C:\work`, the document in `C:\config`, and the profile
+//! `C:\Users\me`, the results look like this:
+//!
+//! | Written | On the command line | In the document |
+//! |---|---|---|
+//! | `data` | `C:\work\data` | `C:\config\data` |
+//! | `~/data` | `C:\Users\me\data` | `C:\Users\me\data` |
+//! | `D:/data//x` | `D:\data\x` | `D:\data\x` |
+//!
+//! A relative setting uses the document's directory, so one document names the same directories
+//! from any working directory, which a scheduler may set differently from a terminal. The default
+//! document is found beside the executable, so it does not depend on the working directory either.
+//! A document named on the command line is resolved like any other path given there, and it has to
+//! name a file.
+//!
+//! The host reports the working, profile, and executable directories, and each is checked before it
+//! serves as a base. An unusable one matters only to a path that needs it, so an absolute path
+//! still resolves when the working directory is unusable.
+//!
+//! # Rejected paths
+//!
+//! - Windows would complete `\data` from the current drive and `C:data` from the current directory
+//!   of drive `C`, and neither text says what those are.
+//! - With a `.` or `..` segment, one text could name two directories. Windows resolves such a
+//!   segment in an ordinary path and takes it literally after `\\?\`.
+//! - Only a leading profile reference is expanded. A segment with two or more `%`, such as
+//!   `%APPDATA%`, is rejected so that it is never used as a directory name.
+//! - A network path is accepted for a backup directory and rejected for the store directory, even
+//!   when only the base makes it a network path.
+//!
+//! # Resolved path guarantees
+//!
+//! A resolved path is absolute, uses `\`, and has no `.` or `..` segment. Repeated separators after
+//! the drive or share collapse to one, and trailing ones are dropped.
+//!
+//! The path is computed from the text and the base alone, so the location may not exist, and
+//! Windows may still refuse one of its names when the path is opened. Two different results can
+//! also name one directory, because Windows can drop a dot or a space at the end of a name.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
