@@ -13,7 +13,7 @@ uv run --no-project python -I .claude/skills/rust-comments/scripts/blank_slate.p
 
 A comment you have already read becomes the comment you write. The command saves a copy of the file and removes its doc comments, so you can open and edit the file without seeing them. It keeps the comments in test modules and the comments on functions that are still `todo!()`. Do not read the saved copy or the file's diff until step 6 of the method.
 
-If you are also changing the code, finish the code before you run the command. The final check reports any change to a line that is not a doc comment.
+If you are also changing the code, finish the code before you run the command. The final check reports any change to a line that is not a comment.
 
 If you only review comments, or you change one comment in passing, skip the command. It is for writing.
 
@@ -93,7 +93,7 @@ Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Do
    - `cargo test --doc --locked` passes every example you wrote.
    - `cargo clippy --all-targets --locked -- -D warnings` shows no new warning.
 
-   Then replace `start` with `finish` in the command. It checks that only doc comments changed and deletes the saved copy. If you have to abandon the work, `restore` puts the old comments back.
+   Then replace `start` with `finish` in the command. It checks that only comments changed and deletes the saved copy. If you have to abandon the work, `restore` puts the old comments back.
 
 ## Documentation tiers
 

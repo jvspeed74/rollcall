@@ -2,7 +2,7 @@
 
   start FILE...    save a copy of each file, then remove its doc comments
   old FILE         print the path of the saved copy
-  finish FILE...   check that only doc comments changed, then delete the copies
+  finish FILE...   check that only comments changed, then delete the copies
   restore FILE...  put the saved copies back
 
 Doc comments in `#[cfg(test)]` modules stay, and so do those on functions whose body
@@ -69,7 +69,7 @@ def body_is_unfinished(lines: list[str], start: int) -> bool:
     return False
 
 
-def strip(lines: list[str], keep_unfinished: bool) -> list[str]:
+def strip(lines: list[str]) -> list[str]:
     raw, out, i = in_raw_string(lines), [], 0
     while i < len(lines):
         if lines[i].strip() == "#[cfg(test)]" and any(TEST_MODULE.match(l) for l in lines[i + 1 : i + 4]):
@@ -84,14 +84,16 @@ def strip(lines: list[str], keep_unfinished: bool) -> list[str]:
         item = end
         while item < len(lines) and (lines[item].lstrip().startswith("#") or DOC.match(lines[item])):
             item += 1
-        if keep_unfinished and item < len(lines) and FUNCTION.match(lines[item]) and body_is_unfinished(lines, item):
+        if item < len(lines) and FUNCTION.match(lines[item]) and body_is_unfinished(lines, item):
             out += lines[i:end]
         i = end
     return out
 
 
 def code_only(lines: list[str]) -> list[str]:
-    return [line for line in strip(lines, keep_unfinished=False) if line.strip()]
+    """The lines that are not comments, without line endings, which tools can rewrite."""
+    raw = in_raw_string(lines)
+    return [l.rstrip("\r\n") for l, text in zip(lines, raw) if text or (l.strip() and not l.lstrip().startswith("//"))]
 
 
 def main() -> int:
@@ -109,7 +111,7 @@ def main() -> int:
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(file.read_bytes())
             before = read(file)
-            after = strip(before, keep_unfinished=True)
+            after = strip(before)
             file.write_bytes("".join(after).encode("utf-8"))
             print(f"{file}: removed {len(before) - len(after)} doc comment lines")
         elif not copy.exists():
@@ -122,11 +124,11 @@ def main() -> int:
             copy.unlink()
             print(f"{file}: restored")
         elif code_only(read(file)) != code_only(read(copy)):
-            print(f"{file}: something other than a doc comment changed. The copy is {copy}")
+            print(f"{file}: something other than a comment changed. The copy is {copy}")
             failed = True
         else:
             copy.unlink()
-            print(f"{file}: only doc comments changed")
+            print(f"{file}: only comments changed")
     return int(failed)
 
 
