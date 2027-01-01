@@ -13,7 +13,7 @@ uv run --no-project python -I .claude/skills/rust-comments/scripts/blank_slate.p
 
 A comment you have already read becomes the comment you write. The command saves a copy of the file and removes its doc comments, so you can open and edit the file without seeing them. It keeps the comments in test modules and the comments on functions that are still `todo!()`. Do not read the saved copy or the file's diff until step 6 of the method.
 
-If you are also changing the code, finish the code before you run the command. The final check reports any change to a line that is not a comment.
+If you are also changing the code, finish the code before you run the command. The final check reports any change to the code.
 
 If you only review comments, or you change one comment in passing, skip the command. It is for writing.
 
@@ -23,11 +23,12 @@ One belief stands above the others: **a sentence earns its place only if a reade
 
 ## Where facts come from
 
-A comment documents behavior and does not decide it. Take every fact from the code, its tests, or a specification supplied with the task. The reason for a choice is a fact when you made that choice in this change, or when the user stated it.
+A comment documents behavior and does not decide it. Take every fact from the code, its tests, the project's documentation, or a specification supplied with the task. The reason for a choice is a fact when you made that choice in this change, or when the user stated it.
 
-Label each fact as one of these two kinds:
+Label each fact as *observed* or *inferred*:
 
 - An *observed* fact is visible in the code or promised by a dependency. A loop that visits every element is observed. A dependency's documented contract that the body relies on is also observed, such as `str::trim` removing leading and trailing Unicode whitespace. Write these facts.
+- A fact is also observed when the project's documentation records a measurement, a test result, or a decision that establishes it. This covers what the code relies on and cannot show, such as how an operating system behaves. A plan, an assumption, or a description of intended behavior establishes nothing. Where a document and the code disagree, follow the code and report the difference.
 - An *inferred* fact feels obvious but nothing establishes it. Report it with the sentence you would write, and let someone who knows confirm it.
 
 Inferred facts are easy to miss. These three are common:
@@ -58,7 +59,7 @@ A name that needs a comment to explain it is a problem in the code, and so is be
 
 ## Unfinished code
 
-Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Documentation describes behavior, and this item has none yet. Do not fill the gap from a proposal, a plan, or the item's name. A comment written that way is a guess, and nothing fails when the finished code does something else.
+Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Documentation describes behavior, and this item has none yet. Do not fill the gap from the project's documentation, a plan, or the item's name. A comment written that way is a guess, and nothing fails when the finished code does something else. The project's documentation is evidence for finished code only.
 
 - Skip a type when every method that gives it meaning is unfinished. Skip a module that holds only such items.
 - Leave an existing comment on an unfinished item as it is. It can record a decision that the finished code must follow.
@@ -69,41 +70,60 @@ Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Do
 
 1. **Read the code without its doc comments**, after you run the command at the top of this skill.
 
-   Read each item's body, its error types, its tests, and its call sites (`grep -rnw 'name' --include='*.rs' . | grep -vE ':[[:space:]]*//[/!]'`). The body and the tests are your sources of fact. Comments elsewhere in the project are not a style guide, and neither is their structure. Record the lint configuration, which can be in any of these places:
+   Read each item's body, its error types, its tests, and its call sites (`grep -rnw 'name' --include='*.rs' . | grep -vE ':[[:space:]]*//[/!]'`). Comments elsewhere in the project are not a style guide, and neither is their structure. Record the lint configuration, which can be in any of these places:
    - `[workspace.lints]` and `[lints]` in manifests
    - `#![warn(...)]` and `#![deny(...)]` attributes such as `missing_docs`
    - `doc-valid-idents` in `clippy.toml`
    - `comment_width` and `wrap_comments` in `rustfmt.toml`
-2. **Write down what the declaration hides.** Do this before you think about wording. Look in the body and the tests for the conditions that decide a result, the order in which things happen, the guarantees a value carries, and the behavior that would surprise someone. These notes become the comment. An item with no such notes is a candidate for T0.
-3. **Collect facts.** For each function and method that has a contract to state, walk the list under "Contract facts a systems programmer checks" one entry at a time. Skipping the walk is how a cost such as one system call per item goes unstated. For each type, trait, crate, and module, answer the questions under "Describing a type or a module". Record the `path:line` that shows each observed fact.
+2. **Write down what the declaration hides.** Do this before you think about wording. Look in the body and the tests for the conditions that decide a result, the order in which things happen, the guarantees a value carries, and the behavior that would surprise someone. Write them in the file that `start` named, one line for each fact, and begin each line with the item. Put any scratch file in the same folder, because `finish` deletes that folder. These notes become the comment. An item with no such notes is a candidate for T0.
+3. **Collect facts.** For each function and method that has a contract to state, walk the list under "Contract facts a systems programmer checks" one entry at a time. Skipping the walk is how a cost such as one system call per item goes unstated. For each type, trait, crate, and module, answer the questions under "Describing a type or a module". Search the project's documentation for what the code relies on and cannot show. Record the `path:line` that shows each observed fact.
 4. **Triage.** Assign each item in scope the tier that fits its facts (see Documentation tiers). Record the reason.
 5. **Draft** in reading order. Start with the summary line, then write explanatory paragraphs, sections, and an example if the item earns one.
 6. **Compare with the old comments.** Replace `start` with `old` in the command to print the path of the saved copy. Take from it only facts that the code cannot show, such as a decision or a warning, and check each one. Write each fact in your own words. If an old comment belongs to a type or a module that is unfinished, put it back as it was.
-7. **Edit.** Read each comment as a hover popup shows it, with only the item's name and declaration beside it. Then check it against these questions, revise it, and check again until every answer is yes:
-   - Does the comment say something that the declaration does not?
-   - Does it still say so when you cover every name that it links to?
-   - Does every sentence pass the sentence test?
-   - Does every fact, including those in the summary line, trace to an observed fact? Nouns such as "a byte count" or "a log record" can smuggle facts in.
-   - Is every term defined before it is used, or linked to its definition?
-   - Does every quantity have a bound, a condition, or a number?
-   - Read it aloud. Would an engineer say it this way to a colleague?
+7. **Edit.** These rules are requirements, and the only exceptions are the ones written here. Every item must meet these:
+   - Give every function that returns a `Result` an `# Errors` section, and every function that can panic a `# Panics` section. Name each condition that the body can reach. For a trait method, name each condition that an implementation can report. Link to another item's section only if every condition there applies here too. Otherwise list the conditions. The exceptions are an unfinished function, an impl of a trait method that the trait documents, and test code.
+   - Put every hidden fact from your notes in exactly one comment, on the item that owns it.
+
+   Every sentence must meet these:
+   - Do not say what an item is not, or what it does not do. Delete the sentence. The exceptions are a warning that prevents damage, and a condition that decides a result or an error.
+   - Do not state a fact twice. If a change to the code would force you to edit two sentences, merge them into one.
+   - Do not repeat the name, the signature, or the fields.
+   - Do not write a fact that the reader would guess from the API.
+   - Do not send the reader to another item. Cover every name that the sentence links to, and delete the sentence if what remains says nothing.
+   - Do not mention code that the item has no relation to.
+   - Do not write a fact that you have not observed. Search the project's documentation for it, and report it if nothing there establishes it. State the fact itself in the comment, and do not name the document. Check the nouns too, because "a byte count" or "a log record" can carry a fact that nothing establishes.
+   - Do not use a term that the project coined unless the comment defines it or links to its definition.
+   - Do not write volatile information. A detail is volatile if someone can change it in another place, or inside the body, and leave this comment false while the contract stays the same. Examples are the value of a constant, the number of calls, variants, or callers, the steps that the body takes, and the contents of another item. Write the rule that stays true: "A list that exceeds the limit is unreadable."
+   - Do not use a vague quantity. Give a condition or a bound. Give a number only if this item defines it.
+
+   Then read each comment aloud, with only the item's name and declaration beside it. Rewrite any sentence that an engineer would not say to a colleague.
 8. **Challenge every one-sentence comment.** List them all. Keep a lone sentence when it states a fact that the declaration hides. Delete it when it rearranges the name. Do not pad it with directions to other items.
-9. **Verify.** Run the commands that the project documents for building documentation, testing, and linting. For any of the three that it does not document, use its command below:
+9. **Review the finished comments.** Replace `start` with `show` in the command, and name every file that you changed. It prints each comment you wrote with the item it belongs to. Review that output, and not your memory of the draft.
+
+   - Take one rule from step 7 at a time. Check every sentence against it before you go to the next rule.
+   - Then look for what is missing. `show` prints your notes after the comments. Find the comment that states each fact, and add each fact that has none. Find every function that returns a `Result` or can panic, and add each section that is missing.
+   - Then look across items. Find each fact that appears on more than one of them, and keep it on the item that owns it.
+   - Then check every claim against the code again. Open the lines that establish it.
+   - Fix what you found, run `show` again, and repeat the whole review. Stop when one full pass changes nothing. A fix can break a rule that the sentence passed before. The last line of the output is a review code, which `finish` needs. Read the whole output before you use the code.
+   - Report each pass with the sentences that it changed or deleted, and the rule that each one broke.
+10. **Verify.** Run the commands that the project documents for building documentation, testing, and linting. For any of the three that it does not document, use its command below:
    - `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked` builds with no new warning. Broken intra-doc links surface here.
    - `cargo test --doc --locked` passes every example you wrote.
    - `cargo clippy --all-targets --locked -- -D warnings` shows no new warning.
 
-   Then replace `start` with `finish` in the command. It checks that only comments changed and deletes the saved copy. If you have to abandon the work, `restore` puts the old comments back.
+   If the formatter asks to change the layout of code because a comment is gone, make that change. Never write a comment to keep the old layout. If any check makes you edit a file, go back to step 9.
+
+   Run `finish` last, as a command of its own, after every check above has passed. Replace `start` with `finish` in the command, and put the code from the last `show` before the files. It checks that the code is the same and that you reviewed the final text. Then it deletes the saved copies, the notes, and your scratch files. Do not edit a file after it. To abandon the work, use `restore`, which puts the old comments back.
 
 ## Documentation tiers
 
 Let the facts choose the tier. Collect what the declaration hides, then assign the tier that has room for every fact you found. The tier says what the documentation must contain. It does not limit the length, and any further sentence belongs if it passes the sentence test.
 
-A fact is *hidden* when an engineer who can see the whole API could not work it out. The API includes the item's name, its signature, the types it uses, and the names of its methods. A `HolidayList` with a method that returns dates obviously holds holiday dates. A comment that says so has no reason to exist, even though it is true. Before you write a fact down, ask whether the reader would have guessed it. If they would, leave it out.
+A fact is *hidden* when an engineer who can see the whole API could not work it out. The API includes the item's name, its signature, the types it uses, and the names of its methods. A `HolidayList` with a method that returns dates obviously holds holiday dates. A comment that says so has no reason to exist, even though it is true. Do not write a fact that the reader would have guessed.
 
 When the best summary you can write only rearranges the item's name, write no comment. A comment that says nothing is worse than no comment, because it costs the reader a moment and teaches them to skip the comments that matter.
 
-T0 is a conclusion that you reach after looking. It is never available for a function that can fail or panic, or for a type that callers can misuse. Before you settle on it, check that no real fact is hiding in the call sites, in the body, or in an ordinary comment nearby.
+T0 is a conclusion that you reach after looking. It is never available for a type that callers can misuse, or for a function that needs an `# Errors` or `# Panics` section by the rules in step 7 of the method. Before you settle on it, check that no real fact is hiding in the call sites, in the body, or in an ordinary comment nearby.
 
 ### Types and traits
 
@@ -140,7 +160,7 @@ These facts matter most for functions and methods:
 
 - **Failure:** errors and their conditions, panics, and aborts.
 - **Cost:** time and space complexity in terms of a named input, and allocation, including whether it is proportional to an input.
-- **I/O:** blocking and system calls, including how many calls into a `Read` or `Write` each unit of input costs. One `write_all` per item reaches the operating system once per item when the writer is unbuffered.
+- **I/O:** blocking and system calls, and the input that their number grows with. One `write_all` per item reaches the operating system once per item when the writer is unbuffered.
 - **Input:** units (bytes or elements, seconds or milliseconds), valid ranges, and behavior on empty, zero, or maximum input.
 - **State:** ordering guarantees, idempotence, whether arguments are retained after the call returns, and side effects on global state, the file system, or the environment.
 - **Concurrency:** thread safety, the reason for a manual `Send` or `Sync` implementation, and cancellation safety of an `async fn`.
@@ -187,7 +207,7 @@ Each one is true, and each one is useless. They describe the wiring between item
 
 To test a sentence, cover every name that it links to and read what is left. "Pass it to ▇ with ▇" says nothing. "Its adapter is not excluded" still states a condition. When only directions survive, delete the sentence. When the fact lives on another item, document it there and leave it out here.
 
-Name another item only when the reader would otherwise make a mistake, and say what the mistake is. "All of the records are held in memory at once. If they might not fit, use `Reader::records` to process one at a time." passes, because the reader learns when this function is the wrong choice.
+Name another item only when the reader would otherwise make a mistake, and say what the mistake is. "Holds all of the records in memory at once. For a file larger than memory, use `Reader::records` to process one at a time." passes, because the reader learns when this function is the wrong choice.
 
 ### Define a shared rule once
 
@@ -219,12 +239,12 @@ Type parameters need the same care, because a declaration names them without exp
 /// `T` is the type of the value when the check passes. A failed check holds one violation for
 /// each problem.
 ///
-/// Do not join independent checks with the `?` operator. It returns at the first failure, and
-/// the problems that later checks would have found are lost.
+/// The `?` operator returns at the first failed check. Use it when the next check needs the
+/// value.
 type Checked<T> = Result<T, Vec<Violation>>;
 ```
 
-"A parsed value, or the violations that prevented it" was the first attempt at this comment. It reads the declaration aloud. It does not explain `T`, why the error is a list, or what goes wrong with the operator that every Rust engineer reaches for.
+"A parsed value, or the violations that prevented it" was the first attempt at this comment. It reads the declaration aloud. It does not explain `T`, why the error is a list, or when to use the operator that every Rust engineer reaches for.
 
 ### Choosing the summary
 
@@ -242,7 +262,7 @@ The noun does the most work, because it tells the reader what to predict:
 
 - "RAII guard" promises that a resource is released on drop.
 - "Owned copy" promises that the value does not borrow from its source.
-- "Calendar date" promises a year, a month, and a day, with no time or timezone.
+- "Calendar date" promises a year, a month, and a day.
 - "Settings", "result", and "data" promise nothing.
 
 A useful noun can come from Rust, from the platform, or from the domain. Some types have no such noun, and a forced or invented one misleads. For those, say what the type lets the caller do. This enum has one variant for each operating-system call that a network inspection makes:
@@ -251,7 +271,7 @@ A useful noun can come from Rust, from the platform, or from the domain. Some ty
 /// Identifies the Win32 call that failed during an inspection.
 ///
 /// Never change a string that [`as_str`](Self::as_str) returns once a release has shipped it.
-/// The store saves these strings in its failure records and never rewrites them.
+/// The store keeps these strings in its failure records permanently.
 pub(crate) enum Step
 ```
 
@@ -265,7 +285,7 @@ The useful detail is usually the one that the declaration cannot show. These que
 - What does holding a value guarantee?
 - What does each type parameter stand for?
 - What happens in the case that the name does not mention, such as empty, repeated, or partial input?
-- What is the natural mistake?
+- Which behavior would surprise someone who has read only the declaration?
 - Does something outside this code, such as stored data or another process, limit how it can change?
 
 A module's reader is deciding whether to look inside. Tell them the idea that its items share, or a rule that covers all of them. A tour of the items repeats what rustdoc already lists. When you have neither an idea nor a rule, write nothing.
@@ -279,9 +299,9 @@ Keep a sentence when it does one of these things:
 - It changes what a caller would do. Without it, they would write different code, handle a different case, or expect a different result. "Returns `None` if the key was evicted" passes.
 - It states a rule, a condition, or a guarantee of this item that the name and declaration do not show.
 
-Delete a sentence that does neither. When a weak sentence is covering for a real fact, write the fact:
+Delete a sentence that does neither. The left column lists sentences that you must not write. If one of them is covering for a real fact, write what the right column says:
 
-| A sentence that | Becomes |
+| Do not write a sentence that | Write instead |
 |---|---|
 | Repeats the signature, as `# Arguments` and `# Returns` lists do | The range, unit, or edge case that the types leave out |
 | Rearranges the item's name | The property that the name leaves out, or no comment |
@@ -290,9 +310,9 @@ Delete a sentence that does neither. When a weak sentence is covering for a real
 | Opens with "This function" or "This struct" | The verb or noun that follows it |
 | Names a call inside the body, such as "parsed with `u32::from_str_radix`" | The rule the caller can observe, such as "accepts lowercase and uppercase hexadecimal digits" |
 | Opens with "Note that", "Basically", or "Simply" | The statement on its own |
-| Uses a vague quantity, such as "may be slow for large inputs" | A bound, a condition, or a number, such as "runs in O(n²) time in `items.len()`" |
+| Uses a vague quantity, such as "may be slow for large inputs" | A condition or a bound, such as "runs in O(n²) time in `items.len()`" |
+| Gives a value that another item defines, such as "reads at most 4,096 entries" | The rule that holds for any value, such as "a list that exceeds the limit is unreadable" |
 | Describes history, such as "now" or "no longer" | What is true. Version control records what changed. |
-| Reports an absence, such as a `# Panics` section reading "Does not panic" | No section |
 
 Mention a mechanism in the documentation only when the caller must satisfy it or rely on it, as with a trait bound. Any other mechanism goes in a `//` comment inside the item, when the code does not already make it clear.
 
@@ -306,15 +326,19 @@ If a lint demands a `# Panics` section for a panic that cannot happen, report th
 
 - "One path component: nonempty, never `.` or `..`, with no separator." This is a label with facts hung on it. The parts after the colon are not sentences, and the reader has to assemble them.
 - "One name in a path. It is never empty. It has no separator." This is a telegram. Each sentence is complete, and together they sound like a machine reading a list.
-- "One name in a path. A name cannot be empty or contain a separator, and `.` and `..` are rejected." This is how an engineer would say it.
+- "One name in a path. It can be any text except `.`, `..`, an empty text, and a text with a separator." This is how an engineer would say it.
 
-**Use conjunctions to show how facts relate.** "And", "but", "because", "so", "if", "unless", and "even after" each tell the reader something that two separate sentences leave out. "The payment has cleared but the warehouse has not shipped the order" describes one situation. "The payment has cleared. The warehouse has not shipped the order." leaves the reader to connect the two. Choose the word that names the real relationship. When there is no relationship, the facts belong in separate sentences.
+**Use conjunctions to show how facts relate.** "And", "but", "because", "so", "if", "unless", and "even after" each tell the reader something that two separate sentences leave out. "The payment has cleared and the order is waiting to ship" describes one situation. "The payment has cleared. The order is waiting to ship." leaves the reader to connect the two. Choose the word that names the real relationship. When there is no relationship, the facts belong in separate sentences.
 
 **Finish each clause.** A clause needs a subject and a verb to stand beside another one. "A pattern's position in the list, counted from 0" ends in a scrap that belongs to nothing. "Positions in the list start at 0" says it whole. Vary the length of your sentences, as speech does.
 
-**Put the action before the reason.** Start with what the reader must do or know. Give the reason after it. "The caller must ensure that `date` is not before `MIN`. This function does not check it." puts the obligation first. "Wraps `date` without checking it, so `date` must not be before `MIN`" leaves the obligation in a trailing clause, where a skimming reader misses it. "So" is a fine word when what follows it is a result and not an instruction.
+**Put the action before the reason.** Start with what the reader must do or know. Give the reason after it. "The caller must ensure that `date` is `MIN` or later. This function trusts it." puts the obligation first. "Wraps `date` without checking it, so `date` must not be before `MIN`" leaves the obligation in a trailing clause, where a skimming reader misses it. "So" is a fine word when what follows it is a result and not an instruction.
 
-**Name the actor.** "The store saves these strings" tells the reader where to look. "These strings are persisted" hides it.
+**Do not say what an item is not.** Say what it is and does, and stop there. "Spaces and commas separate the names." is complete. It already tells the reader how a tab is treated. A second sentence that rules out the other characters repeats the first one from the other side, and the two can drift apart. Someone who adds a separator will edit the first sentence and leave the second one false.
+
+Write the positive form. "Accepts dates from `MIN` onward" covers every date before `MIN`. There are two exceptions. A warning that prevents damage can be negative, such as "Never change a string that a release has shipped". So can a condition that decides a result or an error, such as "its adapter is not excluded" or "if the text contains no NUL".
+
+**Be direct.** Give the sentence a subject that acts and a verb that says what it does. "Owns the settings and frees them on drop" is direct. "Settings that Windows allocated, which are freed on drop" has the same facts, but the reader has to work out who does what. When two versions carry the same facts, choose the shorter one.
 
 **Let the layout show the structure.** When a sentence packs a series behind a colon, or stacks conditions between commas, the reader has to rebuild a list in their head. Write the list for them. Number it when order matters. Use bullets when three or more items include one with its own condition or explanation. A short series such as "`s`, `m`, and `h`" stays in the sentence.
 
@@ -419,16 +443,14 @@ An ordinary comment states what the code cannot. It can say why this approach wa
 
 ## Questions to ask yourself
 
-These questions are a starting set. **They are not exhaustive, and answering all of them is not evidence that the documentation is sound.** Ask also what this particular code raises that the list does not.
+The rules in step 7 of the method are requirements. These questions are for judgment, and they are a starting set. **They are not exhaustive, and answering all of them is not evidence that the documentation is sound.** Ask also what this particular code raises that the list does not.
 
 1. What would a reader get wrong with only the declaration? Does the comment prevent it?
-2. What does the signature already say? Which sentences in the draft say it again?
-3. Which contract facts can the types not express? Which of them are *observed*, and which only *inferred*?
-4. Does the comment make sense in a hover popup, to someone who has not read the rest of the project?
-5. Would an example show the reader something the prose cannot?
-6. Would a better name, a newtype, or an enum make a sentence unnecessary? Make or report that change.
-7. Is this hard to explain because the behavior is complicated? Then the difficulty is a finding about the design.
-8. Does the markup help in both the raw and the rendered form?
+2. Which contract facts can the types not express? Which of them are *observed*, and which only *inferred*?
+3. Would an example show the reader something the prose cannot?
+4. Would a better name, a newtype, or an enum make a sentence unnecessary? Make or report that change.
+5. Is this hard to explain because the behavior is complicated? Then the difficulty is a finding about the design.
+6. Does the markup help in both the raw and the rendered form?
 
 ## Worked examples
 
@@ -439,8 +461,7 @@ Each example shows the version to write, then what a weaker version did. The fac
 ```rust
 /// Parses a duration written as an integer followed by a unit.
 ///
-/// The unit must be `s`, `m`, or `h`, as in `90s` or `15m`. Whitespace is not allowed anywhere in
-/// `input`.
+/// The unit is `s`, `m`, or `h`, and it follows the number directly, as in `90s` or `15m`.
 ///
 /// # Errors
 ///
@@ -456,7 +477,7 @@ The weaker version said "This function parses the given string and returns the r
 ```rust
 /// Reads every record from the current position to the end of the file.
 ///
-/// All of the records are held in memory at once. If they might not fit, use
+/// Holds all of the records in memory at once. For a file larger than memory, use
 /// [`Reader::records`] to process one at a time.
 ```
 
@@ -495,7 +516,7 @@ The weaker version was one sentence: "Returns the log level from the argument if
 /// An instant paired with a UTC offset, such as `2026-03-01T09:30:00-05:00`.
 ///
 /// To compare two moments, compare their [`timestamp`](Self::timestamp) values. `==` also
-/// compares the offsets, so the same moment recorded at two offsets is not equal.
+/// compares the offsets, so it treats the same moment at two offsets as different.
 pub struct OffsetTimestamp
 ```
 
@@ -504,7 +525,8 @@ pub struct OffsetTimestamp
 ```rust
 /// An error from reading the host's clock or resolving its timezone.
 ///
-/// An operation that returns this error has stored nothing, so the caller can safely retry it.
+/// The caller can safely retry, because every operation reads the clock before it stores
+/// anything.
 pub enum ClockError
 ```
 
@@ -515,8 +537,8 @@ The weaker version said "Why `ClockSource::now` returned no reading." The reader
 ```rust
 /// A clock that can be read once.
 ///
-/// [`now`](Self::now) consumes the clock. In code that is generic over `ClockSource`, a
-/// second read does not compile.
+/// [`now`](Self::now) consumes the clock, so the compiler limits code that is generic over
+/// `ClockSource` to a single read.
 pub trait ClockSource {
     fn now(self) -> Result<ClockReading, ClockError>;
 }
@@ -533,15 +555,14 @@ pub trait ClockSource {
 /// - A *subdomain* pattern is `*.` followed by a domain name. It matches every name that adds one
 ///   or more labels in front of that domain name.
 ///
-/// `*.corp.example` matches `host.corp.example`, but not `corp.example` or
-/// `evil-corp.example`.
+/// `*.corp.example` matches `host.corp.example` and `a.b.corp.example`.
 ///
 /// # Matching
 ///
 /// Matching first removes one trailing dot from the suffix. ASCII letters match in either case,
 /// but every other character must be identical.
 ///
-/// A suffix that is empty or is not valid UTF-16 matches no pattern.
+/// The suffix must have at least one character and be valid UTF-16 to match a pattern.
 pub struct OfficePattern(String);
 ```
 
@@ -563,10 +584,10 @@ The weaker version said "The office patterns and the admission policy. Build one
 **A module.** The overview gives the idea that the items share, and one rule that covers all of them:
 
 ```rust
-//! Money arithmetic without rounding.
+//! Exact money arithmetic.
 //!
 //! Every amount is a whole number of cents. Splitting an amount returns the leftover cents to
-//! the caller instead of dropping them.
+//! the caller.
 ```
 
 A module that holds one function behind a clear name needs no such overview. "The inspection itself, run through any `Host`" was written for one, and deleting it lost nothing.
@@ -576,7 +597,7 @@ A module that holds one function behind a clear name needs no such overview. "Th
 ```rust
 pub enum OrderStatus {
     Pending,
-    /// The payment has cleared but the warehouse has not shipped the order.
+    /// The payment has cleared and the order is waiting to ship.
     Paid,
     Shipped,
 }
@@ -601,7 +622,7 @@ Groups as of clippy 0.1.100. A project enables a group or lint in `[lints]` or w
 - RFC 1574, "More API documentation conventions". https://rust-lang.github.io/rfcs/1574-more-api-documentation-conventions.html
 - Rust API Guidelines, "Documentation" (C-CRATE-DOC, C-EXAMPLE, C-QUESTION-MARK, C-FAILURE, C-LINK, C-HIDDEN). https://rust-lang.github.io/api-guidelines/documentation.html
 - Rust standard library developers guide, "Writing documentation", "Doc alias policy", and "Safety comments". https://std-dev-guide.rust-lang.org/
-- Microsoft, Pragmatic Rust Guidelines, "Documentation" (M-FIRST-DOC-SENTENCE, M-MODULE-DOCS, M-CANONICAL-DOCS, M-DOC-INLINE). https://microsoft.github.io/rust-guidelines/guidelines/docs/
+- Microsoft, Pragmatic Rust Guidelines, "Documentation" (M-MODULE-DOCS, M-CANONICAL-DOCS, M-DOC-INLINE). https://microsoft.github.io/rust-guidelines/guidelines/docs/
 - Clippy lint list. https://rust-lang.github.io/rust-clippy/master/index.html
 - Ousterhout, *A Philosophy of Software Design*, 2nd ed., 2021, chapters 12–16 on comments; and his CS 190 notes on writing comments. https://web.stanford.edu/~ouster/cgi-bin/cs190-spring15/lecture.php?topic=comments
 - Clark and Haviland, "Comprehension and the Given-New Contract," in Freedle (ed.), *Discourse Production and Comprehension*, 1977. https://web.stanford.edu/~clark/1970s/
