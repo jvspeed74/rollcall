@@ -126,22 +126,11 @@ impl DnsSettings {
         if !start.is_aligned() {
             return Err(CallError::UnreadableResult);
         }
-        let mut units = Vec::new();
-        let mut next = start;
-        while units.len() < MAX_DNS_STRING_UNITS {
-            // SAFETY: `GetInterfaceDnsSettings` succeeded, so the non-null `SearchList` points to
-            // a NUL-terminated UTF-16 string that stays allocated until `drop` frees it, which
-            // cannot happen while `self` is borrowed. `start` is aligned, and `next` advances one
-            // unit at a time without passing the terminator, because the loop stops at the first
-            // NUL. Every bit pattern is a valid `u16`.
-            let unit = unsafe { next.read() };
-            if unit == 0 {
-                return Ok(Some(units));
-            }
-            units.push(unit);
-            next = next.wrapping_add(1);
-        }
-        Err(CallError::UnreadableResult)
+        // SAFETY: `GetInterfaceDnsSettings` succeeded, so the non-null `SearchList` points to a
+        // NUL-terminated UTF-16 string. `self` owns that string, so nothing else writes it, and
+        // it stays allocated until `drop` frees it, which cannot happen while `self` is borrowed.
+        // `start` is aligned, as checked above.
+        unsafe { copy_terminated(start) }.map(Some)
     }
 }
 
@@ -152,6 +141,32 @@ impl Drop for DnsSettings {
         // string it reads.
         unsafe { FreeInterfaceDnsSettings(&raw mut self.0) };
     }
+}
+
+/// Copies the UTF-16 text at `start`, without its NUL.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] if no NUL comes within [`MAX_DNS_STRING_UNITS`] code units.
+///
+/// # Safety
+///
+/// `start` must be aligned. Every code unit from `start` to the first NUL, or to the limit if that
+/// comes first, must be initialized, and nothing may write or free it during the call.
+unsafe fn copy_terminated(start: *const u16) -> Result<Vec<u16>, CallError> {
+    let mut units = Vec::new();
+    let mut next = start;
+    while units.len() < MAX_DNS_STRING_UNITS {
+        // SAFETY: the caller guarantees that `next` is aligned and initialized, because the loop
+        // stops at the first NUL or at the limit. Every bit pattern is a valid `u16`.
+        let unit = unsafe { next.read() };
+        if unit == 0 {
+            return Ok(units);
+        }
+        units.push(unit);
+        next = next.wrapping_add(1);
+    }
+    Err(CallError::UnreadableResult)
 }
 
 /// The byte range of the buffer that `GetAdaptersAddresses` filled.
@@ -457,6 +472,33 @@ mod tests {
         assert!(holds::<u64>(0x1000), "at the start");
         assert!(!holds::<u64>(0x1008), "across the end");
         assert!(!holds::<u64>(0x1002), "aligned only for `u16`");
+    }
+
+    #[test]
+    fn copy_terminated_stops_at_the_first_nul() {
+        let units = [0x0061, 0x002C, 0, 0x0062, 0];
+
+        // SAFETY: `units` is a live, initialized array that contains a NUL.
+        let copied = unsafe { copy_terminated(units.as_ptr()) };
+
+        assert_eq!(copied, Ok(vec![0x0061, 0x002C]));
+    }
+
+    #[test]
+    fn copy_terminated_counts_the_nul_toward_the_limit() {
+        // The NUL lies one unit past the limit but inside the array, so a broken limit fails the
+        // test without reading out of bounds.
+        let mut units = vec![0x0061; MAX_DNS_STRING_UNITS];
+        units.push(0);
+        let at_the_limit = &units[1..];
+
+        // SAFETY: `units` is live and initialized, and ends with a NUL.
+        let past = unsafe { copy_terminated(units.as_ptr()) }.map(|text| text.len());
+        // SAFETY: as above, because `at_the_limit` is the end of `units`.
+        let within = unsafe { copy_terminated(at_the_limit.as_ptr()) }.map(|text| text.len());
+
+        assert_eq!(past, Err(CallError::UnreadableResult));
+        assert_eq!(within, Ok(MAX_DNS_STRING_UNITS - 1));
     }
 
     #[test]
