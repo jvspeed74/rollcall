@@ -5,6 +5,7 @@
 //! Windows exposed it.
 #![expect(unsafe_code, reason = "this module calls the Windows functions")]
 
+use std::marker::PhantomData;
 use std::mem::{align_of, offset_of, size_of};
 use std::net::Ipv4Addr;
 use std::ptr;
@@ -17,9 +18,7 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
     IP_ADAPTER_ADDRESSES_LH, IP_ADAPTER_DNS_SUFFIX, IP_ADAPTER_UNICAST_ADDRESS_LH,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::{IfOperStatusUp, NET_LUID_LH};
-use windows_sys::Win32::Networking::WinSock::{
-    AF_INET, AF_UNSPEC, SOCKADDR, SOCKADDR_IN, SOCKET_ADDRESS,
-};
+use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_UNSPEC, SOCKADDR_IN, SOCKET_ADDRESS};
 use windows_sys::core::GUID;
 
 use crate::host::{self, CallError, Host, ListedAdapter, UnicastAddress};
@@ -156,18 +155,23 @@ impl Drop for DnsSettings {
 }
 
 /// The byte range of the buffer that `GetAdaptersAddresses` filled.
-struct Region {
+///
+/// Borrows the buffer for `'a`, so safe code cannot free it or write to it while the region is in
+/// use.
+struct Region<'a> {
     start: usize,
     end: usize,
+    buffer: PhantomData<&'a [u64]>,
 }
 
-impl Region {
-    /// Returns `true` if `p` is aligned for `T` and the `len` bytes that start at it lie inside the
-    /// region.
-    fn holds<T>(&self, p: *const T, len: usize) -> bool {
+impl Region<'_> {
+    /// Returns `true` if `p` is aligned for `T` and a whole `T` at `p` lies inside the region.
+    fn holds<T>(&self, p: *const T) -> bool {
         let address = p.addr();
         address >= self.start
-            && address.checked_add(len).is_some_and(|end| end <= self.end)
+            && address
+                .checked_add(size_of::<T>())
+                .is_some_and(|end| end <= self.end)
             && address.is_multiple_of(align_of::<T>())
     }
 }
@@ -232,11 +236,12 @@ impl AdapterBuffer {
         Err(CallError::from_code(ERROR_BUFFER_OVERFLOW))
     }
 
-    fn region(&self) -> Region {
+    fn region(&self) -> Region<'_> {
         let start = self.first.addr();
         Region {
             start,
             end: start + self.words.len() * size_of::<u64>(),
+            buffer: PhantomData,
         }
     }
 }
@@ -248,10 +253,10 @@ impl AdapterBuffer {
 /// [`CallError::UnreadableResult`] if `region` does not hold the whole structure at `p`, or if
 /// the structure's `Length` does not cover `FirstDnsSuffix`.
 fn read_adapter(
-    region: &Region,
+    region: &Region<'_>,
     p: *const IP_ADAPTER_ADDRESSES_LH,
 ) -> Result<IP_ADAPTER_ADDRESSES_LH, CallError> {
-    if !region.holds(p, size_of::<IP_ADAPTER_ADDRESSES_LH>()) {
+    if !region.holds(p) {
         return Err(CallError::UnreadableResult);
     }
     // SAFETY: `holds` showed that `p` is aligned for IP_ADAPTER_ADDRESSES_LH and that all its
@@ -279,14 +284,14 @@ fn read_adapter(
 ///
 /// [`CallError::UnreadableResult`] if `p` is misaligned, or if the text leaves `region` before a
 /// NUL.
-fn read_terminated(region: &Region, p: *const u16) -> Result<Vec<u16>, CallError> {
+fn read_terminated(region: &Region<'_>, p: *const u16) -> Result<Vec<u16>, CallError> {
     let mut units = Vec::new();
     if p.is_null() {
         return Ok(units);
     }
     let mut next = p;
     loop {
-        if !region.holds(next, size_of::<u16>()) {
+        if !region.holds(next) {
             return Err(CallError::UnreadableResult);
         }
         // SAFETY: `holds` showed that `next` is aligned for `u16` and that its 2 bytes lie inside
@@ -311,12 +316,12 @@ fn read_terminated(region: &Region, p: *const u16) -> Result<Vec<u16>, CallError
 /// - The list has more than [`MAX_NODES`] nodes.
 /// - An entry has no NUL.
 fn read_suffix_list(
-    region: &Region,
+    region: &Region<'_>,
     mut p: *const IP_ADAPTER_DNS_SUFFIX,
 ) -> Result<Vec<Vec<u16>>, CallError> {
     let mut suffixes = Vec::new();
     while !p.is_null() {
-        if suffixes.len() == MAX_NODES || !region.holds(p, size_of::<IP_ADAPTER_DNS_SUFFIX>()) {
+        if suffixes.len() == MAX_NODES || !region.holds(p) {
             return Err(CallError::UnreadableResult);
         }
         // SAFETY: `holds` showed that `p` is aligned for IP_ADAPTER_DNS_SUFFIX and that its bytes
@@ -345,7 +350,7 @@ fn read_suffix_list(
 /// - A node's `Length` does not cover `Address`.
 /// - [`read_unicast_address`] rejects an address.
 fn read_unicast_addresses(
-    region: &Region,
+    region: &Region<'_>,
     mut p: *const IP_ADAPTER_UNICAST_ADDRESS_LH,
 ) -> Result<Vec<UnicastAddress>, CallError> {
     // `Address` lies after every other field that is read, so a structure that reaches it has
@@ -353,9 +358,7 @@ fn read_unicast_addresses(
     let needed = offset_of!(IP_ADAPTER_UNICAST_ADDRESS_LH, Address) + size_of::<SOCKET_ADDRESS>();
     let mut addresses = Vec::new();
     while !p.is_null() {
-        if addresses.len() == MAX_NODES
-            || !region.holds(p, size_of::<IP_ADAPTER_UNICAST_ADDRESS_LH>())
-        {
+        if addresses.len() == MAX_NODES || !region.holds(p) {
             return Err(CallError::UnreadableResult);
         }
         // SAFETY: `holds` showed that `p` is aligned for IP_ADAPTER_UNICAST_ADDRESS_LH and that
@@ -386,11 +389,11 @@ fn read_unicast_addresses(
 /// - The family is `AF_INET`, and either `iSockaddrLength` is shorter than a `SOCKADDR_IN` or
 ///   `region` does not hold one.
 fn read_unicast_address(
-    region: &Region,
+    region: &Region<'_>,
     address: &SOCKET_ADDRESS,
 ) -> Result<UnicastAddress, CallError> {
     let p = address.lpSockaddr.cast_const();
-    if p.is_null() || !region.holds(p, size_of::<SOCKADDR>()) {
+    if p.is_null() || !region.holds(p) {
         return Err(CallError::UnreadableResult);
     }
     // SAFETY: `holds` showed that the 16 bytes at `p` are aligned and inside the buffer, which is
@@ -407,7 +410,7 @@ fn read_unicast_address(
     let p = p.cast::<SOCKADDR_IN>();
     let long_enough = usize::try_from(address.iSockaddrLength)
         .is_ok_and(|length| length >= size_of::<SOCKADDR_IN>());
-    if !long_enough || !region.holds(p, size_of::<SOCKADDR_IN>()) {
+    if !long_enough || !region.holds(p) {
         return Err(CallError::UnreadableResult);
     }
     // SAFETY: Windows reports this address as AF_INET with at least `size_of::<SOCKADDR_IN>()`
@@ -424,35 +427,36 @@ fn read_unicast_address(
 mod tests {
     use super::*;
 
-    fn region_of<T>(items: &[T]) -> Region {
+    fn region_of<T>(items: &[T]) -> Region<'_> {
         let start = items.as_ptr().addr();
         Region {
             start,
             end: start + size_of_val(items),
+            buffer: PhantomData,
         }
     }
 
     #[test]
-    fn holds_accepts_only_aligned_ranges_inside_the_region() {
-        let region = Region {
-            start: 0x1000,
-            end: 0x1010,
-        };
-        for (address, len, expected) in [
-            (0x1000, 16, true),
-            (0x100E, 2, true),
-            (0x0FFE, 2, false),
-            (0x1010, 2, false),
-            (0x100E, 4, false),
-            (0x1001, 2, false),
-            (0x1000, usize::MAX, false),
-        ] {
-            let p = ptr::without_provenance::<u16>(address);
-            assert_eq!(region.holds(p, len), expected, "{address:#x} + {len}");
+    fn holds_accepts_only_aligned_values_inside_the_region() {
+        fn holds<T>(address: usize) -> bool {
+            let region = Region {
+                start: 0x1000,
+                end: 0x100E,
+                buffer: PhantomData,
+            };
+            region.holds(ptr::without_provenance::<T>(address))
         }
 
-        let aligned_for_u16_only = ptr::without_provenance::<u64>(0x1002);
-        assert!(!region.holds(aligned_for_u16_only, 8));
+        assert!(holds::<u16>(0x1000), "at the start");
+        assert!(holds::<u16>(0x100C), "up to the end");
+        assert!(!holds::<u16>(0x0FFE), "before the start");
+        assert!(!holds::<u16>(0x100E), "at the end");
+        assert!(!holds::<u16>(0x1001), "misaligned for `u16`");
+        assert!(!holds::<u16>(usize::MAX - 1), "past the last address");
+
+        assert!(holds::<u64>(0x1000), "at the start");
+        assert!(!holds::<u64>(0x1008), "across the end");
+        assert!(!holds::<u64>(0x1002), "aligned only for `u16`");
     }
 
     #[test]
@@ -476,14 +480,13 @@ mod tests {
     #[test]
     fn read_suffix_list_rejects_a_cyclic_list() {
         let mut nodes = [IP_ADAPTER_DNS_SUFFIX::default()];
-        let region = region_of(&nodes);
         let p = nodes.as_mut_ptr();
         // SAFETY: `p` points to the only element of `nodes`, which is live, aligned, and not
         // borrowed elsewhere.
         unsafe { (*p).Next = p };
 
         assert_eq!(
-            read_suffix_list(&region, p),
+            read_suffix_list(&region_of(&nodes), p),
             Err(CallError::UnreadableResult)
         );
     }
