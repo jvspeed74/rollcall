@@ -53,10 +53,10 @@ use windows_sys::Win32::NetworkManagement::Ndis::{IfOperStatusUp, NET_LUID_LH};
 use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_UNSPEC, SOCKADDR_IN, SOCKET_ADDRESS};
 use windows_sys::core::GUID;
 
-use crate::host::{self, CallError, Host, ListedAdapter, UnicastAddress};
+use crate::inspect::{self, CallError, Host, ListedAdapter, UnicastAddress};
 
-const _: () = assert!(host::IF_OPER_STATUS_UP == IfOperStatusUp);
-const _: () = assert!(host::ERROR_NO_DATA == windows_sys::Win32::Foundation::ERROR_NO_DATA);
+const _: () = assert!(inspect::IF_OPER_STATUS_UP == IfOperStatusUp);
+const _: () = assert!(inspect::ERROR_NO_DATA == windows_sys::Win32::Foundation::ERROR_NO_DATA);
 
 // The buffer is a `Vec<u64>`. These assertions tie its start alignment to what the bindings
 // declare for the structures that Windows places in it.

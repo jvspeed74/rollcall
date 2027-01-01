@@ -2,10 +2,8 @@
 //!
 //! `inspect` exists only when the target is Windows.
 
-// `inspect::through` reads the host through `host::Host`, so its tests run on any platform against
-// a fake host. Only the `windows` module calls Windows.
-#[cfg(any(windows, test))]
-mod host;
+// `inspect::through` reads the host through `inspect::Host`, so its tests run on any platform
+// against a fake host. Only the `windows` module calls Windows.
 #[cfg(any(windows, test))]
 mod inspect;
 #[cfg(windows)]
