@@ -1,4 +1,3 @@
-//! Runs an inspection on the computer that runs the tests.
 #![cfg(windows)]
 
 use std::collections::HashMap;
@@ -29,8 +28,8 @@ fn inspect_completes_on_this_host() {
     assert_ne!(snapshot.adapters(), []);
 }
 
-/// Returns the connection-specific suffix and the search list that the CIM class
-/// `MSFT_DNSClient` reports for each interface, by interface name.
+/// Returns each interface's connection-specific suffix and search list, keyed by interface name,
+/// as the CIM class `MSFT_DNSClient` reports them.
 fn msft_dnsclient() -> HashMap<String, (String, Vec<String>)> {
     // `Get-DnsClient` reads the same class, but PowerShell must first load the cmdlet's module,
     // which makes the query slower.

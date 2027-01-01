@@ -1,8 +1,8 @@
-//! The [`Host`] that calls Windows: the only code in Rollcall that uses `unsafe`.
+//! A pointer that Windows writes into the adapter buffer is followed only after
+//! [`Region::holds`] shows that it lies inside the buffer.
 //!
-//! Pointers that Windows stores inside the buffer passed to `GetAdaptersAddresses` are treated as
-//! carrying the provenance of that buffer, which was exposed to Windows by passing it. No such
-//! pointer is followed unless [`Region::holds`] shows that it lies inside that buffer.
+//! Such a pointer is treated as having the buffer's provenance, because passing the buffer to
+//! Windows exposed it.
 #![expect(unsafe_code, reason = "this module calls the Windows functions")]
 
 use std::mem::{align_of, offset_of, size_of};
@@ -33,22 +33,22 @@ const _: () = assert!(align_of::<IP_ADAPTER_ADDRESSES_LH>() <= align_of::<u64>()
 const _: () = assert!(align_of::<IP_ADAPTER_UNICAST_ADDRESS_LH>() <= align_of::<u64>());
 const _: () = assert!(align_of::<IP_ADAPTER_DNS_SUFFIX>() <= align_of::<u64>());
 
-/// The initial buffer size that Microsoft recommends for `GetAdaptersAddresses`, in bytes.
+/// The size in bytes that Microsoft recommends for the first buffer passed to
+/// `GetAdaptersAddresses`.
 const WORKING_BUFFER_BYTES: usize = 15_000;
 
-/// The most calls made to `GetAdaptersAddresses`; `ERROR_BUFFER_OVERFLOW` from the last is a
-/// failure. The size it needs can grow between calls, when an adapter or address is added.
+/// The most calls made to `GetAdaptersAddresses`. The adapter list can grow between calls, so a
+/// retry can find its larger buffer too small.
 const MAX_ATTEMPTS: u32 = 3;
 
-/// The most nodes read from one linked list. A longer list is a
-/// [`CallError::UnreadableResult`], so a cyclic one cannot hang the inspection.
+/// The most nodes read from one linked list, so that reading a list that loops ends in an error.
 const MAX_NODES: usize = 4096;
 
-/// The most UTF-16 code units, NUL included, read from a string that `GetInterfaceDnsSettings`
-/// returns. It stops a runaway read, but does not make reading an unterminated string sound.
+/// The most UTF-16 code units read from an interface's search list, counting its NUL.
+///
+/// The limit stops a runaway read, but it does not make reading an unterminated string sound.
 const MAX_DNS_STRING_UNITS: usize = 65_536;
 
-/// The [`Host`] that calls the Windows functions its methods are named after.
 pub(crate) struct SystemHost;
 
 impl Host for SystemHost {
@@ -108,11 +108,17 @@ impl Host for SystemHost {
     }
 }
 
-/// Settings that `GetInterfaceDnsSettings` filled, freed with `FreeInterfaceDnsSettings` on drop.
+/// Owns the settings from `GetInterfaceDnsSettings` and frees them with
+/// `FreeInterfaceDnsSettings` on drop, so wrap only a value that a successful call filled.
 struct DnsSettings(DNS_INTERFACE_SETTINGS);
 
 impl DnsSettings {
-    /// Returns a copy of the search list, or `None` if it is null.
+    /// Copies the search list, or returns `None` if its pointer is null.
+    ///
+    /// # Errors
+    ///
+    /// [`CallError::UnreadableResult`] if the pointer is misaligned, or if no NUL comes within
+    /// [`MAX_DNS_STRING_UNITS`] code units.
     fn search_list(&self) -> Result<Option<Vec<u16>>, CallError> {
         let start = self.0.SearchList.cast_const();
         if start.is_null() {
@@ -156,9 +162,8 @@ struct Region {
 }
 
 impl Region {
-    /// Returns `true` if `len` bytes at `p` lie inside the buffer and `p` is aligned for `T`.
-    ///
-    /// Compares addresses only, and never dereferences `p`.
+    /// Returns `true` if `p` is aligned for `T` and the `len` bytes that start at it lie inside the
+    /// region.
     fn holds<T>(&self, p: *const T, len: usize) -> bool {
         let address = p.addr();
         address >= self.start
@@ -167,27 +172,24 @@ impl Region {
     }
 }
 
-/// A buffer that a successful `GetAdaptersAddresses` filled.
+/// The buffer that a successful `GetAdaptersAddresses` call filled.
 ///
-/// `words` owns the only memory into which a pointer in the adapter list is followed. After the
-/// call it is never indexed, written, or resized; it is only kept alive and asked for its length,
-/// which does not create a reference to its elements.
+/// The pointers in the adapter list are followed into `words`, so never index, write, or resize
+/// it after the call. Reading its length is fine, because that creates no reference to an
+/// element.
 struct AdapterBuffer {
     words: Vec<u64>,
     first: *const IP_ADAPTER_ADDRESSES_LH,
 }
 
 impl AdapterBuffer {
-    /// Fills a buffer with the adapters of every address family.
-    ///
-    /// Calls `GetAdaptersAddresses` again with a larger buffer while it returns
-    /// `ERROR_BUFFER_OVERFLOW`, up to [`MAX_ATTEMPTS`] calls in all. Each call allocates a zeroed
-    /// buffer, at first [`WORKING_BUFFER_BYTES`] long.
+    /// Asks Windows for the adapters, and retries with a larger buffer while Windows reports that
+    /// the buffer is too small.
     ///
     /// # Errors
     ///
-    /// Returns [`CallError::Failed`] with `ERROR_BUFFER_OVERFLOW` if the last call still asked for
-    /// more space, and with the returned code for any other failure.
+    /// [`CallError::Failed`] with the code that Windows returns, which is `ERROR_BUFFER_OVERFLOW` if
+    /// the buffer is still too small after [`MAX_ATTEMPTS`] calls.
     fn fetch() -> Result<Self, CallError> {
         let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
         let mut request = WORKING_BUFFER_BYTES;
@@ -239,8 +241,12 @@ impl AdapterBuffer {
     }
 }
 
-/// Copies the adapter at `p`, after checking that it lies in the buffer and that its `Length`
-/// covers the fields up to `FirstDnsSuffix`, the last one read.
+/// Copies the adapter at `p` out of the buffer.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] if `region` does not hold the whole structure at `p`, or if
+/// the structure's `Length` does not cover `FirstDnsSuffix`.
 fn read_adapter(
     region: &Region,
     p: *const IP_ADAPTER_ADDRESSES_LH,
@@ -256,6 +262,8 @@ fn read_adapter(
     // SAFETY: both variants of this union are plain integers over the same 8 initialized bytes,
     // so reading the {Length, IfIndex} variant yields valid integers.
     let length = unsafe { adapter.Anonymous1.Anonymous.Length };
+    // `FirstDnsSuffix` lies after every other field that is read, so a structure that reaches it
+    // has them all.
     let needed = offset_of!(IP_ADAPTER_ADDRESSES_LH, FirstDnsSuffix)
         + size_of::<*mut IP_ADAPTER_DNS_SUFFIX>();
     if usize::try_from(length).is_ok_and(|length| length >= needed) {
@@ -265,7 +273,12 @@ fn read_adapter(
     }
 }
 
-/// Copies the NUL-terminated UTF-16 string at `p` from the buffer. A null `p` gives an empty text.
+/// Copies the NUL-terminated UTF-16 text at `p`, without the NUL.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] if `p` is misaligned, or if the text leaves `region` before a
+/// NUL.
 fn read_terminated(region: &Region, p: *const u16) -> Result<Vec<u16>, CallError> {
     let mut units = Vec::new();
     if p.is_null() {
@@ -288,7 +301,15 @@ fn read_terminated(region: &Region, p: *const u16) -> Result<Vec<u16>, CallError
     }
 }
 
-/// Copies the texts of the `FirstDnsSuffix` list that starts at `p`.
+/// Copies the entries of the DNS suffix list that starts at `p`.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] in any of these cases:
+///
+/// - `region` does not hold a node.
+/// - The list has more than [`MAX_NODES`] nodes.
+/// - An entry has no NUL.
 fn read_suffix_list(
     region: &Region,
     mut p: *const IP_ADAPTER_DNS_SUFFIX,
@@ -313,11 +334,22 @@ fn read_suffix_list(
     Ok(suffixes)
 }
 
-/// Copies the addresses of the unicast address list that starts at `p`.
+/// Reads the addresses of the unicast address list that starts at `p`.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] in any of these cases:
+///
+/// - `region` does not hold a node.
+/// - The list has more than [`MAX_NODES`] nodes.
+/// - A node's `Length` does not cover `Address`.
+/// - [`read_unicast_address`] rejects an address.
 fn read_unicast_addresses(
     region: &Region,
     mut p: *const IP_ADAPTER_UNICAST_ADDRESS_LH,
 ) -> Result<Vec<UnicastAddress>, CallError> {
+    // `Address` lies after every other field that is read, so a structure that reaches it has
+    // them all.
     let needed = offset_of!(IP_ADAPTER_UNICAST_ADDRESS_LH, Address) + size_of::<SOCKET_ADDRESS>();
     let mut addresses = Vec::new();
     while !p.is_null() {
@@ -343,6 +375,16 @@ fn read_unicast_addresses(
     Ok(addresses)
 }
 
+/// Reads the family of the socket address that `address` points to, and the address itself if it
+/// is IPv4.
+///
+/// # Errors
+///
+/// [`CallError::UnreadableResult`] in either of these cases:
+///
+/// - The pointer is null, or `region` does not hold a `SOCKADDR` there.
+/// - The family is `AF_INET`, and either `iSockaddrLength` is shorter than a `SOCKADDR_IN` or
+///   `region` does not hold one.
 fn read_unicast_address(
     region: &Region,
     address: &SOCKET_ADDRESS,
@@ -351,9 +393,9 @@ fn read_unicast_address(
     if p.is_null() || !region.holds(p, size_of::<SOCKADDR>()) {
         return Err(CallError::UnreadableResult);
     }
-    // SAFETY: `holds` showed 16 in-buffer, aligned, initialized bytes at `p`. SOCKADDR is a `u16`
-    // and an `i8` array, valid for any bytes. Reading only the 16-byte SOCKADDR prefix of a
-    // longer IPv6 address is in bounds by the same check.
+    // SAFETY: `holds` showed that the 16 bytes at `p` are aligned and inside the buffer, which is
+    // fully initialized. SOCKADDR is a `u16` and an `i8` array, valid for any bytes. Reading only
+    // the 16-byte SOCKADDR prefix of a longer IPv6 address is in bounds by the same check.
     let family = unsafe { p.read() }.sa_family;
     if family != AF_INET {
         return Ok(UnicastAddress::Other { family });
@@ -369,8 +411,8 @@ fn read_unicast_address(
         return Err(CallError::UnreadableResult);
     }
     // SAFETY: Windows reports this address as AF_INET with at least `size_of::<SOCKADDR_IN>()`
-    // bytes, and `holds` showed that they are in the buffer, aligned, and initialized. SOCKADDR_IN
-    // holds only integers and an integer union.
+    // bytes, and `holds` showed that they are aligned and inside the buffer, which is fully
+    // initialized. SOCKADDR_IN holds only integers and an integer union.
     let ipv4 = unsafe { p.read() };
     // SAFETY: every variant of the IN_ADDR union is integers over the same 4 initialized bytes.
     let s_addr = unsafe { ipv4.sin_addr.S_un.S_addr };

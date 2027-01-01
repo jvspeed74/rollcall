@@ -1,5 +1,3 @@
-//! The inspection itself, run through any [`Host`].
-
 use rollcall_detection::snapshot::{
     Adapter, Inspection, InspectionFailure, OsText, Snapshot, SuffixCandidate, SuffixSource,
 };
@@ -8,24 +6,6 @@ use crate::host::{
     CallError, ERROR_NO_DATA, Host, IF_OPER_STATUS_UP, ListedAdapter, Step, UnicastAddress,
 };
 
-/// Runs an inspection through `host`, and returns a snapshot of its active adapters or the first
-/// failure that stops the inspection.
-///
-/// An adapter is *active* if its operational status is up. `host` is asked for the interface
-/// identifier and search list of active adapters only, so neither call can fail for an inactive
-/// adapter. [`get_adapters_addresses`](Host::get_adapters_addresses) reads inactive adapters too,
-/// so one that cannot be read still fails the inspection.
-///
-/// [`ERROR_NO_DATA`] from that call gives a snapshot with no adapters. Any other error gives a
-/// failure, never a snapshot of the adapters already read.
-///
-/// Each adapter's suffix candidates are its connection-specific suffix as the primary candidate,
-/// even when it is empty, then the names of its search list, then its `FirstDnsSuffix` list, both
-/// as search candidates. Of its unicast addresses, only the IPv4 addresses are kept.
-///
-/// Adapter order is preserved. Names, descriptions, connection-specific suffixes, and
-/// `FirstDnsSuffix` texts are kept as reported, including empty, repeated, and ill-formed text. A
-/// search list is split into its names, and empty names are dropped.
 pub(crate) fn through<H: Host>(host: &mut H) -> Inspection {
     match read_snapshot(host) {
         Ok(snapshot) => Inspection::Completed(snapshot),
@@ -33,6 +13,13 @@ pub(crate) fn through<H: Host>(host: &mut H) -> Inspection {
     }
 }
 
+/// Builds a snapshot from what `host` reports.
+///
+/// # Errors
+///
+/// The [`InspectionFailure`] for the first `host` call that returns a [`CallError`], except that
+/// [`ERROR_NO_DATA`] from [`get_adapters_addresses`](Host::get_adapters_addresses) counts as an
+/// empty list.
 fn read_snapshot<H: Host>(host: &mut H) -> Result<Snapshot, InspectionFailure> {
     let listed = match host.get_adapters_addresses() {
         Ok(listed) => listed,
@@ -53,8 +40,6 @@ fn read_snapshot<H: Host>(host: &mut H) -> Result<Snapshot, InspectionFailure> {
     Ok(Snapshot::new(adapters))
 }
 
-/// Returns the non-empty names in `search_list`, in order, where U+0020 and U+002C each separate
-/// names.
 fn search_names(search_list: &[u16]) -> impl Iterator<Item = &[u16]> {
     const SPACE: u16 = 0x0020;
     const COMMA: u16 = 0x002C;
