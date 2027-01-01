@@ -48,12 +48,42 @@
 //! it found nothing to list, and it gives an empty snapshot.
 
 use rollcall_detection::snapshot::{
-    Adapter, Inspection, InspectionFailure, OsText, Snapshot, SuffixCandidate, SuffixSource,
+    Adapter, Inspection, InspectionFailure, InspectionStep, OsText, Snapshot, SuffixCandidate,
+    SuffixSource,
 };
 
 use crate::host::{
-    CallError, ERROR_NO_DATA, Host, IF_OPER_STATUS_UP, ListedAdapter, Step, UnicastAddress,
+    CallError, ERROR_NO_DATA, Host, IF_OPER_STATUS_UP, ListedAdapter, UnicastAddress,
 };
+
+/// Identifies the Win32 call that failed during an inspection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
+enum Step {
+    GetAdaptersAddresses,
+    ConvertInterfaceLuidToGuid,
+    GetInterfaceDnsSettings,
+}
+
+impl Step {
+    // A stored inspection failure names its step with this text, and stored observations are never
+    // rewritten. Once a release has stored a name, never change it or use it for a different call.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Step::GetAdaptersAddresses => "get_adapters_addresses",
+            Step::ConvertInterfaceLuidToGuid => "convert_interface_luid_to_guid",
+            Step::GetInterfaceDnsSettings => "get_interface_dns_settings",
+        }
+    }
+}
+
+impl From<Step> for InspectionStep {
+    fn from(step: Step) -> Self {
+        step.as_str()
+            .parse()
+            .expect("every step name to be a valid inspection step")
+    }
+}
 
 pub(crate) fn through<H: Host>(host: &mut H) -> Inspection {
     match read_snapshot(host) {
@@ -455,5 +485,22 @@ mod tests {
             let expected = InspectionFailure::new(step.as_str().parse().unwrap(), None);
             assert_eq!(through(&mut host), Inspection::Failed(expected), "{step:?}");
         }
+    }
+
+    #[test]
+    fn as_str_keeps_the_stored_name_of_every_step() {
+        let names: Vec<_> = Step::iter().map(|step| (step, step.as_str())).collect();
+
+        assert_eq!(
+            names,
+            [
+                (Step::GetAdaptersAddresses, "get_adapters_addresses"),
+                (
+                    Step::ConvertInterfaceLuidToGuid,
+                    "convert_interface_luid_to_guid"
+                ),
+                (Step::GetInterfaceDnsSettings, "get_interface_dns_settings"),
+            ]
+        );
     }
 }

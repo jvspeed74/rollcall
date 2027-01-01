@@ -1,6 +1,6 @@
 use std::net::Ipv4Addr;
 
-use rollcall_detection::snapshot::{InspectionStep, Win32ErrorCode};
+use rollcall_detection::snapshot::Win32ErrorCode;
 
 // Declared here because `windows-sys` is a dependency only on Windows, and this module also
 // compiles in tests on other platforms. The `windows` module asserts that both values match.
@@ -78,63 +78,10 @@ pub(crate) enum CallError {
     UnreadableResult,
 }
 
-/// Identifies the Win32 call that failed during an inspection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(test, derive(strum::EnumIter))]
-pub(crate) enum Step {
-    GetAdaptersAddresses,
-    ConvertInterfaceLuidToGuid,
-    GetInterfaceDnsSettings,
-}
-
 impl CallError {
     /// Returns [`Failed`](Self::Failed) with `code`, or
     /// [`UnreadableResult`](Self::UnreadableResult) if `code` is 0, which is `NO_ERROR`.
     pub(crate) fn from_code(code: u32) -> Self {
         Win32ErrorCode::new(code).map_or(Self::UnreadableResult, Self::Failed)
-    }
-}
-
-impl Step {
-    // A stored inspection failure names its step with this text, and stored observations are never
-    // rewritten. Once a release has stored a name, never change it or use it for a different call.
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Step::GetAdaptersAddresses => "get_adapters_addresses",
-            Step::ConvertInterfaceLuidToGuid => "convert_interface_luid_to_guid",
-            Step::GetInterfaceDnsSettings => "get_interface_dns_settings",
-        }
-    }
-}
-
-impl From<Step> for InspectionStep {
-    fn from(step: Step) -> Self {
-        step.as_str()
-            .parse()
-            .expect("every step name to be a valid inspection step")
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use strum::IntoEnumIterator;
-
-    use super::*;
-
-    #[test]
-    fn as_str_keeps_the_stored_name_of_every_step() {
-        let names: Vec<_> = Step::iter().map(|step| (step, step.as_str())).collect();
-
-        assert_eq!(
-            names,
-            [
-                (Step::GetAdaptersAddresses, "get_adapters_addresses"),
-                (
-                    Step::ConvertInterfaceLuidToGuid,
-                    "convert_interface_luid_to_guid"
-                ),
-                (Step::GetInterfaceDnsSettings, "get_interface_dns_settings"),
-            ]
-        );
     }
 }
