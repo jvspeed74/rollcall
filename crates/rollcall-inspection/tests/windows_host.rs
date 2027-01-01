@@ -79,6 +79,7 @@ fn inspect_agrees_with_get_dnsclient() {
     let Inspection::Completed(snapshot) = inspection else {
         panic!("the inspection failed: {inspection:?}");
     };
+    let mut compared_a_search_list = false;
     for adapter in snapshot.adapters() {
         let name = adapter.name().to_utf8().unwrap();
         let candidates: Vec<String> = adapter
@@ -98,5 +99,10 @@ fn inspect_agrees_with_get_dnsclient() {
             "search list of {name:?}: inspected {:?}, reported {search_list:?}",
             &candidates[1..]
         );
+        compared_a_search_list |= !search_list.is_empty();
     }
+    assert!(
+        compared_a_search_list,
+        "no adapter that is up has a search list; configure one on an adapter and run this again"
+    );
 }
