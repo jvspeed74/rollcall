@@ -1,9 +1,10 @@
-//! Decides which location a path written by the user names.
+//! Resolves the paths that a user supplies to absolute Windows paths.
 //!
-//! A path arrives on the command line or in the configuration document, and its text alone rarely
-//! says where it is. `data` could sit under any directory, `~` is a different directory for
-//! each user, and some Windows forms depend on state that the text never mentions. This module
-//! fixes what each accepted text means and rejects the rest.
+//! A user supplies a path on the command line or in the configuration document, and its text may
+//! not be enough to identify a location. `data` is relative to a directory that the text does not
+//! state, `~` depends on the current user, and `C:data` depends on the current directory of drive
+//! `C`. This module defines which forms are accepted and which directory each one is resolved
+//! against. It rejects every other form.
 //!
 //! # Path syntax
 //!
