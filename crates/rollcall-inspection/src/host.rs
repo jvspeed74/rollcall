@@ -114,3 +114,27 @@ impl From<Step> for InspectionStep {
             .expect("every step name to be a valid inspection step")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use strum::IntoEnumIterator;
+
+    use super::*;
+
+    #[test]
+    fn as_str_keeps_the_stored_name_of_every_step() {
+        let names: Vec<_> = Step::iter().map(|step| (step, step.as_str())).collect();
+
+        assert_eq!(
+            names,
+            [
+                (Step::GetAdaptersAddresses, "get_adapters_addresses"),
+                (
+                    Step::ConvertInterfaceLuidToGuid,
+                    "convert_interface_luid_to_guid"
+                ),
+                (Step::GetInterfaceDnsSettings, "get_interface_dns_settings"),
+            ]
+        );
+    }
+}
