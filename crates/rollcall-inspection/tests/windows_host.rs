@@ -68,8 +68,6 @@ fn msft_dnsclient() -> HashMap<String, (String, Vec<String>)> {
         .collect()
 }
 
-// TODO: Consider an integration-test CI job that runs this test with `--ignored`, separate from the
-// job that runs on every pull request.
 #[test]
 #[ignore = "starts PowerShell, which took up to 12.5 s in CI"]
 fn inspect_agrees_with_get_dnsclient() {
