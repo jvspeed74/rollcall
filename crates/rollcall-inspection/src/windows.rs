@@ -1,8 +1,40 @@
-//! A pointer that Windows writes into the adapter buffer is followed only after
-//! [`Region::holds`] shows that it lies inside the buffer.
+//! Reads the network configuration from Windows and copies it into owned Rust values.
 //!
-//! Such a pointer is treated as having the buffer's provenance, because passing the buffer to
-//! Windows exposed it.
+//! [`SystemHost`] is the [`Host`] that asks the real computer. The difficulty is that Windows
+//! answers with raw memory: linked lists of structures and NUL-terminated UTF-16 strings, all
+//! joined by pointers. Everything that leaves the module is copied out of that memory first, so no
+//! caller ever holds a pointer into it.
+//!
+//! # Windows API usage
+//!
+//! `GetAdaptersAddresses` writes the whole adapter list into one buffer that the caller supplies.
+//! The size it needs is unknown in advance and can grow between calls, so when Windows finds the
+//! buffer too small, the call is repeated with a larger one.
+//!
+//! The adapter list identifies each interface by a LUID, but `GetInterfaceDnsSettings`, which
+//! reports an interface's search list, takes a GUID. `ConvertInterfaceLuidToGuid` translates one
+//! into the other. Windows allocates the strings that come back with the settings, and
+//! `FreeInterfaceDnsSettings` releases them.
+//!
+//! # Memory safety
+//!
+//! The adapter buffer belongs to this module, so its bounds are known. Windows writes it once, and
+//! it is only read after that. Before a pointer found in it is followed, its target must be aligned
+//! and lie wholly inside the buffer. That check compares addresses, so the reads also assume that
+//! the pointer has the buffer's provenance. A list longer than a fixed limit is rejected too,
+//! because a list that loops would otherwise never end.
+//!
+//! The adapter and address structures state their own length, and one too short to hold every field
+//! that is read is rejected. When you read another field from either, make sure that the required
+//! length still covers it.
+//!
+//! The search list is different. Windows allocates it and reports no length, so its alignment can
+//! be checked, but its terminating NUL is taken on trust. The limit on its length stops a runaway
+//! read, but reading past the end of an unterminated string would already be undefined behavior.
+//!
+//! Anything that fails a check makes the whole result unreadable, so every list and string that
+//! comes out is complete.
+
 #![expect(unsafe_code, reason = "this module calls the Windows functions")]
 
 use std::marker::PhantomData;

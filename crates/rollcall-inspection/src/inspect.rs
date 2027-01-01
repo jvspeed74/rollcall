@@ -1,3 +1,52 @@
+//! Turns what a [`Host`] reports about the network adapters into an [`Inspection`].
+//!
+//! Windows reports more than a snapshot holds, and in other shapes. Adapters that are not up are
+//! listed beside the active ones, an adapter's DNS suffixes come from more than one place, and one
+//! of those places is a single text that has to be split. This module selects, splits, and orders
+//! that report.
+//!
+//! It reaches Windows only through [`Host`], so its tests run on any platform against a fake host.
+//! A rule about what enters a snapshot belongs here, where those tests can check it.
+//!
+//! # Snapshot construction
+//!
+//! An inspection starts with the list of every adapter. Adapters that are not up are dropped before
+//! anything else is asked about them, so a failing query for one of them cannot fail the
+//! inspection. For each remaining adapter, the interface's GUID is looked up first and then its DNS
+//! search list.
+//!
+//! # Suffix candidates
+//!
+//! A *suffix candidate* is one DNS suffix of one adapter, together with the role in which Windows
+//! reports it. The *primary* candidate is the connection-specific suffix, and every adapter has
+//! one, even if its value is empty. *Search* candidates are domains that Windows appends to
+//! unqualified names, and they come from two lists.
+//!
+//! The search list of the adapter's interface is one text, so its names have to be split apart. An
+//! example is `corp.example, lab.corp.example`. Windows returns the text exactly as it was
+//! configured, so doubled or stray separators can occur, and the empty pieces between them are not
+//! names. The entries of the adapter's `FirstDnsSuffix` list are already separate values, so an
+//! empty entry is kept.
+//!
+//! The `FirstDnsSuffix` list cannot replace the search list. It arrives with the adapters, so it
+//! looks like a way to save the extra queries, but it stayed empty in every configuration that was
+//! measured, including ones with a configured search list.
+//!
+//! Suffix values are passed on as Windows reports them, with their letter case, trailing dots,
+//! repeats, and unpaired surrogates. Choosing which values count as evidence is the job of
+//! classification, and a value dropped here would be lost before it could be recorded.
+//!
+//! **Never add the computer's global search list to an adapter's candidates.** It is set for the
+//! whole computer, so it is present at every location, and counting it would detect the office
+//! wherever the computer connects.
+//!
+//! # Error handling
+//!
+//! An inspection is all or nothing. The first call that fails ends it, even after some adapters
+//! have been read, so a completed snapshot holds every adapter that was up when Windows listed
+//! them. The one exception is [`ERROR_NO_DATA`] from the adapter list. Windows uses it to say that
+//! it found nothing to list, and it gives an empty snapshot.
+
 use rollcall_detection::snapshot::{
     Adapter, Inspection, InspectionFailure, OsText, Snapshot, SuffixCandidate, SuffixSource,
 };
