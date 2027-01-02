@@ -221,7 +221,7 @@ impl Adapter {
         &self.description
     }
 
-    /// Returns the adapter's suffix candidates in the order the operating system reported them.
+    /// Returns the adapter's suffix candidates, in the order given to [`new`](Self::new).
     ///
     /// Empty and repeated values are retained.
     #[must_use]

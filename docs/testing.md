@@ -18,8 +18,6 @@ the workspace members and the dependencies between them, and costs 0.04 s per ru
 ## What is never faked
 
 - **SQLite and the file system.** Store tests use a real store in their own temporary directory.
-- **Only the clock and the network have doubles,** in the invocation harness. They count their calls, which is how a
-  test proves that an operation did not read them. A store that was not opened is proved by its directory not existing.
 
 ## Rules
 
@@ -58,6 +56,6 @@ Required jobs have no path filter on pull requests, because a skipped required c
 | The network reader works                    | Run it on the developer's own computer, native x64. Compare adapter names, primary suffixes, and search lists with `Get-NetAdapter` and `Get-DnsClient`, then repeat with `rollcall diagnose` |
 | A module that decides or encodes is finished | `cargo mutants --file <module>` once, for classification, matching rules, attendance, time, backup numbering, and the codec. Each missed mutant becomes a test, or the pull request records it as equivalent |
 | Every operation works                       | `cargo llvm-cov` once, to find error variants that no test reaches. There is no percentage target |
-| Before a release, on Windows                | `cargo test --workspace --locked -- --list --ignored` lists nothing, and `cargo clippy --workspace --tests -- -W clippy::todo` reports nothing |
+| Before a release, on Windows                | `git grep 'ignore = "scaffold"' -- crates` finds nothing, `cargo clippy --workspace --tests -- -W clippy::todo` reports nothing, and `cargo test -p rollcall-inspection --test windows_host --locked -- --ignored` passes |
 
 Not testable here: survival of a power loss, office and VPN networks, and scheduled sessions.
