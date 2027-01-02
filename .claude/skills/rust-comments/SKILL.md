@@ -76,7 +76,7 @@ Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Do
    - `doc-valid-idents` in `clippy.toml`
    - `comment_width` and `wrap_comments` in `rustfmt.toml`
 2. **Write down what the declaration hides.** Do this before you think about wording. Look in the body and the tests for the conditions that decide a result, the order in which things happen, the guarantees a value carries, and the behavior that would surprise someone. Write them in the file that `start` named, one line for each fact, and begin each line with the item. Put any scratch file in the same folder, because `finish` deletes that folder. These notes become the comment. An item with no such notes is a candidate for T0.
-3. **Collect facts.** For each function and method that has a contract to state, walk the list under "Contract facts a systems programmer checks" one entry at a time. Skipping the walk is how a cost such as one system call per item goes unstated. For each type, trait, crate, and module, answer the questions under "Describing a type or a module". Search the project's documentation for what the code relies on and cannot show. Record the `path:line` that shows each observed fact.
+3. **Collect facts.** For each function and method that has a contract to state, walk the list under "Contract facts a systems programmer checks" one entry at a time. Skipping the walk is how a cost such as one system call per item goes unstated. For each type and trait, answer the questions under "Describing a type". For each crate and module, answer the questions under "Crate and module docs". Search the project's documentation for what the code relies on and cannot show. Record the `path:line` that shows each observed fact.
 4. **Triage.** Assign each item in scope the tier that fits its facts (see Documentation tiers). Record the reason.
 5. **Draft** in reading order. Start with the summary line, then write explanatory paragraphs, sections, and an example if the item earns one.
 6. **Compare with the old comments.** Replace `start` with `old` in the command to print the path of the saved copy. Take from it only facts that the code cannot show, such as a decision or a warning, and check each one. Write each fact in your own words. If an old comment belongs to a type or a module that is unfinished, put it back as it was.
@@ -94,7 +94,10 @@ Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Do
    - Do not write a fact that you have not observed. Search the project's documentation for it, and report it if nothing there establishes it. State the fact itself in the comment, and do not name the document. Check the nouns too, because "a byte count" or "a log record" can carry a fact that nothing establishes.
    - Do not use a term that the project coined unless the comment defines it or links to its definition.
    - Do not write volatile information. A detail is volatile if someone can change it in another place, or inside the body, and leave this comment false while the contract stays the same. Examples are the value of a constant, the number of calls, variants, or callers, the steps that the body takes, and the contents of another item. Write the rule that stays true: "A list that exceeds the limit is unreadable."
+   - Do not write a heading that is a clause, a question, or a general word. Use the established technical term for the topic, as "Sections" describes.
    - Do not use a vague quantity. Give a condition or a bound. Give a number only if this item defines it.
+
+   One exception applies to crate and module comments, because they explain a subject to a reader who has not read the items. They may name the module's own items, and they may explain in general terms a behavior whose exact contract is on one of those items.
 
    Then read each comment aloud, with only the item's name and declaration beside it. Rewrite any sentence that an engineer would not say to a colleague.
 8. **Challenge every one-sentence comment.** List them all. Keep a lone sentence when it states a fact that the declaration hides. Delete it when it rearranges the name. Do not pad it with directions to other items.
@@ -102,7 +105,7 @@ Leave an item undocumented while its body is `todo!()` or `unimplemented!()`. Do
 
    - Take one rule from step 7 at a time. Check every sentence against it before you go to the next rule.
    - Then look for what is missing. `show` prints your notes after the comments. Find the comment that states each fact, and add each fact that has none. Find every function that returns a `Result` or can panic, and add each section that is missing.
-   - Then look across items. Find each fact that appears on more than one of them, and keep it on the item that owns it.
+   - Then look across items. Find each fact that appears on more than one of them, and keep it on the item that owns it. A general explanation in a crate or module comment is not a second copy.
    - Then check every claim against the code again. Open the lines that establish it.
    - Fix what you found, run `show` again, and repeat the whole review. Stop when one full pass changes nothing. A fix can break a rule that the sentence passed before. The last line of the output is a review code, which `finish` needs. Read the whole output before you use the code.
    - Report each pass with the sentences that it changed or deleted, and the rule that each one broke.
@@ -121,7 +124,7 @@ Let the facts choose the tier. Collect what the declaration hides, then assign t
 
 A fact is *hidden* when an engineer who can see the whole API could not work it out. The API includes the item's name, its signature, the types it uses, and the names of its methods. A `HolidayList` with a method that returns dates obviously holds holiday dates. A comment that says so has no reason to exist, even though it is true. Do not write a fact that the reader would have guessed.
 
-When the best summary you can write only rearranges the item's name, write no comment. A comment that says nothing is worse than no comment, because it costs the reader a moment and teaches them to skip the comments that matter.
+When the best summary you can write only rearranges the item's name, write no comment. A comment that says nothing is worse than no comment, because it costs the reader a moment and teaches them to skip the comments that matter. A crate or a module is different, because its comment explains a subject and always has more to say than the name.
 
 T0 is a conclusion that you reach after looking. It is never available for a type that callers can misuse, or for a function that needs an `# Errors` or `# Panics` section by the rules in step 7 of the method. Before you settle on it, check that no real fact is hiding in the call sites, in the body, or in an ordinary comment nearby.
 
@@ -141,10 +144,10 @@ A type needs no invariant to earn a comment. An excluded adapter whose suffixes 
 
 | Tier | Content | Typical items |
 |---|---|---|
-| T0 | Nothing | A variant, a field, a getter, or a module whose name and declaration already tell the whole story. A derived trait impl, or an impl whose behavior is the trait's documented contract. |
+| T0 | Nothing | A variant, a field, or a getter whose name and declaration already tell the whole story. A derived trait impl, or an impl whose behavior is the trait's documented contract. |
 | T1 | A summary, the hidden contract facts, and the required sections | A fallible or panicking function. A field with a unit. A getter, a constructor, or a variant that hides something. |
 | T2 | T1, plus explanatory paragraphs or examples | A call sequence the reader must follow. A result that surprises. A protocol. |
-| T3 | An overview that gives the idea the items share and the rules that cover all of them. An overview with two or more topics has a section for each. | A crate root (`//!` in `lib.rs`). A module that groups two or more public items. |
+| T3 | A full explanation of the subject, as "Crate and module docs" describes | A crate root (`//!` in `lib.rs`). Every other module. |
 
 Raise the tier of any item for these reasons:
 
@@ -166,9 +169,9 @@ These facts matter most for functions and methods:
 - **Concurrency:** thread safety, the reason for a manual `Send` or `Sync` implementation, and cancellation safety of an `async fn`.
 - **Platform:** behavior that differs between platforms.
 
-## Describing a type or a module
+## Describing a type
 
-Most types and modules have few of the facts above. Their comment answers a different question. **What is true of this type that its declaration does not show?**
+Most types have few of the facts above. Their comment answers a different question. **What is true of this type that its declaration does not show?**
 
 This comment answers it well:
 
@@ -288,8 +291,6 @@ The useful detail is usually the one that the declaration cannot show. These que
 - Which behavior would surprise someone who has read only the declaration?
 - Does something outside this code, such as stored data or another process, limit how it can change?
 
-A module's reader is deciding whether to look inside. Tell them the idea that its items share, or a rule that covers all of them. A tour of the items repeats what rustdoc already lists. When you have neither an idea nor a rule, write nothing.
-
 A hover popup shows one comment with nothing around it. A phrase such as "fails the reader's checks" means nothing there if "reader" is a word that the project coined somewhere else. Link the term, define it in the comment, or use ordinary words.
 
 ## The sentence test
@@ -298,8 +299,9 @@ Keep a sentence when it does one of these things:
 
 - It changes what a caller would do. Without it, they would write different code, handle a different case, or expect a different result. "Returns `None` if the key was evicted" passes.
 - It states a rule, a condition, or a guarantee of this item that the name and declaration do not show.
+- In a crate or module comment, it explains the subject. It defines a term, follows a step of the work, or gives a reason that the reader needs to follow the code.
 
-Delete a sentence that does neither. The left column lists sentences that you must not write. If one of them is covering for a real fact, write what the right column says:
+Delete a sentence that does none of these. The left column lists sentences that you must not write. If one of them is covering for a real fact, write what the right column says:
 
 | Do not write a sentence that | Write instead |
 |---|---|
@@ -374,7 +376,7 @@ A one-sentence paragraph is better than one that mixes these. On a type, define 
 
 The first paragraph is the summary. It must stand alone, because rustdoc reuses it in module item lists and search results. It must also be true on its own, and later paragraphs may narrow it but never correct it. If a function also accepts hostnames, "Parses an IPv4 address or a hostname" is true and "Parses an IPv4 address" is false.
 
-For a function, say what it does for the caller in the third-person present, such as "Returns the number of bytes read." Use plain words and as many sentences as the point takes. Two facts that both matter do not have to share one sentence. "Computes the CRC-32 checksum of `data`." is a summary. A formula or a code expression belongs in a later paragraph. For a type, see "Describing a type or a module".
+For a function, say what it does for the caller in the third-person present, such as "Returns the number of bytes read." Use plain words and as many sentences as the point takes. Two facts that both matter do not have to share one sentence. "Computes the CRC-32 checksum of `data`." is a summary. A formula or a code expression belongs in a later paragraph. For a type, see "Describing a type".
 
 Rustdoc shows the whole first paragraph in its item lists, where the reader is scanning many items at once. Put the main point there, and give conditions and edge cases a paragraph of their own below it. If the project enables clippy's `too_long_first_doc_paragraph`, keep the first paragraph to 200 characters or fewer.
 
@@ -382,7 +384,16 @@ Rustdoc shows the whole first paragraph in its item lists, where the reader is s
 
 Sections let a reader find one topic without reading the rest. The documentation of `Vec` has sections named "Indexing", "Slicing", and "Capacity and reallocation". Someone who wants to know when a `Vec` reallocates goes straight to the third.
 
-Write your own sections when a comment covers two or more topics that a reader would look up separately. Name each one after its topic, in the words that reader would search for. Keep the summary and the main idea above the first heading. A comment with one topic needs no heading.
+Write your own sections when a comment covers two or more topics that a reader would look up separately. Keep the summary and the main idea above the first heading. A comment with one topic needs no heading.
+
+**Use an established technical term as the heading.** Write a short noun phrase in the vocabulary of professional API documentation. The standard library uses "Provenance", "Path normalization", "Memory model for atomic accesses", and "Platform-specific behavior". A reader who sees only the heading in a table of contents must be able to tell what the section covers.
+
+| Do not write | Write instead | Why |
+|---|---|---|
+| "The calls" | "Windows API usage" | The heading is vague. It does not say which calls. |
+| "How far the memory is trusted" | "Memory safety" | The heading is a clause. The established term is shorter, and a reader would search for it. |
+| "From adapters to a snapshot" | "Snapshot construction" | The heading narrates. It does not name the operation. |
+| "Why some paths are rejected" | "Rejected paths" | The heading is a clause. The heading names the topic, and the section gives the reasons. |
 
 Your own sections come first. The standard sections follow them as level-one headings, in this order when present: `# Errors`, `# Panics`, `# Safety`, `# Aborts`, `# Examples`. Use the plural `# Examples` and `# Aborts` even for one. Explain parameters in prose.
 
@@ -392,7 +403,27 @@ Your own sections come first. The standard sections follow them as level-one hea
 
 ### Crate and module docs
 
-Module documentation goes in `//!` at the top of `lib.rs` or of the module file. For an inline `mod name { ... }`, it goes in `///` on the `mod` line. Not every module needs it. "Finding the useful detail" says what an overview contains. Each item still documents its own contract, because a reader who hovers over it does not see the module.
+Module documentation goes in `//!` at the top of `lib.rs` or of the module file. For an inline `mod name { ... }`, it goes in `///` on the `mod` line.
+
+The comment on an item states its contract. The comment on a crate or a module explains a *subject*: the problem that the code solves, and how it solves it. Write it for an engineer who has not read any of the items. After reading it, they should be able to predict what the items do, follow the code, and change it without breaking a rule that no single item shows.
+
+Give every crate and every module this comment, unless all of its items are unfinished. Read the module's callers before you write, because they show what it is for. Then explain the subject in full. Answer each of these questions that applies:
+
+- **Purpose.** What does this code do for the rest of the program? What makes that harder than it looks?
+- **Concepts.** Which ideas and terms is the code built on? Define each term, and show a real value.
+- **Processing.** What happens to an input from start to finish? Which decisions are made on the way, and in what order?
+- **Guarantees.** What is always true of a result? How is invalid input handled?
+- **External dependencies.** Which system calls, files, or formats does the code rely on, and what does it assume about them?
+- **Design rationale.** Which choice would a maintainer undo if nobody explained it?
+- **Alternatives.** Could a reader choose the wrong module? What would go wrong?
+
+Open with a summary of what the module does. A rule does not replace it. Then write paragraphs that build on each other, and give each topic a section if there are two or more. The labels above are prompts for you. Name each section after its own topic.
+
+**Explain the subject, and not the items.** "`Amount` holds cents, `split` divides an amount, and `Rate` converts one, but nothing here formats text" goes through the items one by one. Rustdoc already lists them, and the reader still does not know how any of it works. To test a passage, remove the item names and read what is left. An explanation still teaches the reader something. A tour falls apart. Name an item at the point where the explanation reaches it, so that the reader knows where to look.
+
+Leave exact conditions, error lists, and limits on the item that owns them, because a reader who hovers over it does not see the module.
+
+If all you have is a summary, or a summary and one rule, go through the questions again before you keep it.
 
 ### Links
 
@@ -581,16 +612,36 @@ pub struct DetectionProfile {
 
 The weaker version said "The office patterns and the admission policy. Build one with `new` and call `classify`." It listed the fields and then the methods.
 
-**A module.** The overview gives the idea that the items share, and one rule that covers all of them:
+**A module.** The reader learns how the arithmetic works, and why, before meeting any of the items:
 
 ```rust
-//! Exact money arithmetic.
+//! Exact money arithmetic for invoices.
 //!
-//! Every amount is a whole number of cents. Splitting an amount returns the leftover cents to
-//! the caller.
+//! An amount is a whole number of its currency's smallest unit, such as cents, so adding and
+//! subtracting never round. Dividing an amount and converting it to another currency can both
+//! leave a fraction of a cent. An invoice is rejected if its lines do not add up to its total, so
+//! this module decides where every fraction goes.
+//!
+//! # Splitting
+//!
+//! Splitting 10.00 three ways gives 3.34, 3.33, and 3.33. Each part starts as the amount divided
+//! by the number of parts, rounded down to a cent. The cents that remain go to the first parts,
+//! one each. The parts therefore always add up to the original amount, and no two of them differ
+//! by more than one cent.
+//!
+//! # Conversion
+//!
+//! A conversion multiplies an amount by a [`Rate`] and rounds the result once, with a half going
+//! to the even cent. To convert through a third currency, combine the two rates and then apply
+//! the result. Converting twice would round twice.
+//!
+//! # Overflow
+//!
+//! An operation whose result does not fit in an `i64` returns an error. A wrapped total would
+//! look like a valid amount, and an invoice could be sent with it.
 ```
 
-A module that holds one function behind a clear name needs no such overview. "The inspection itself, run through any `Host`" was written for one, and deleting it lost nothing.
+The weaker version said "`Amount` holds cents, `split` divides an amount, and `Rate` converts one. Nothing here formats text." It went through the items, and the reader still did not know where the remaining cent goes.
 
 **A type that needs no summary.** "The status of an order" would only rearrange the name. One variant leaves out a fact, and it gets the only comment:
 
